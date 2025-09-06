@@ -1,0 +1,105 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { MongoClient, ObjectId } from 'mongodb'
+
+const uri = process.env.MONGODB_URI!
+const client = new MongoClient(uri)
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: { id: string; meetingId: string } }
+) {
+  try {
+    const body = await request.json()
+    const { title, description, meetLink, scheduledAt, duration } = body
+
+    if (!title || !meetLink || !scheduledAt) {
+      return NextResponse.json(
+        { success: false, message: 'Thiếu thông tin bắt buộc' },
+        { status: 400 }
+      )
+    }
+
+    // Validate Google Meet URL
+    if (!meetLink.includes('meet.google.com')) {
+      return NextResponse.json(
+        { success: false, message: 'Link Google Meet không hợp lệ' },
+        { status: 400 }
+      )
+    }
+
+    await client.connect()
+    const db = client.db('ctut_test')
+    const meetings = db.collection('meetings')
+
+    const result = await meetings.updateOne(
+      { _id: new ObjectId(params.meetingId), classroomId: params.id },
+      {
+        $set: {
+          title,
+          description: description || '',
+          meetLink,
+          scheduledAt: new Date(scheduledAt).toISOString(),
+          duration: duration || 60,
+          isActive: new Date(scheduledAt) > new Date(),
+          updatedAt: new Date().toISOString()
+        }
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Không tìm thấy phòng họp' },
+        { status: 404 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Cập nhật phòng họp thành công'
+    })
+  } catch (error) {
+    console.error('Error updating meeting:', error)
+    return NextResponse.json(
+      { success: false, message: 'Lỗi khi cập nhật phòng họp' },
+      { status: 500 }
+    )
+  } finally {
+    await client.close()
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string; meetingId: string } }
+) {
+  try {
+    await client.connect()
+    const db = client.db('ctut_test')
+    const meetings = db.collection('meetings')
+
+    const result = await meetings.deleteOne({
+      _id: new ObjectId(params.meetingId),
+      classroomId: params.id
+    })
+
+    if (result.deletedCount === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Không tìm thấy phòng họp' },
+        { status: 404 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Xóa phòng họp thành công'
+    })
+  } catch (error) {
+    console.error('Error deleting meeting:', error)
+    return NextResponse.json(
+      { success: false, message: 'Lỗi khi xóa phòng họp' },
+      { status: 500 }
+    )
+  } finally {
+    await client.close()
+  }
+}

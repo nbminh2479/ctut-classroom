@@ -1,0 +1,546 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import { Question } from '../types'
+import { MdClose, MdDragIndicator, MdPreview, MdArrowForward, MdArrowBack } from 'react-icons/md'
+
+interface QuestionClassificationModalProps {
+  isOpen: boolean
+  onClose: () => void
+  questions: Question[]
+  onSave: (classifiedQuestions: {
+    easy: Question[]
+    medium: Question[]
+    hard: Question[]
+  }) => void
+}
+
+interface ClassifiedQuestions {
+  easy: Question[]
+  medium: Question[]
+  hard: Question[]
+}
+
+export default function QuestionClassificationModal({
+  isOpen,
+  onClose,
+  questions,
+  onSave
+}: QuestionClassificationModalProps) {
+  const [allQuestions, setAllQuestions] = useState<Question[]>([])
+  const [classifiedQuestions, setClassifiedQuestions] = useState<ClassifiedQuestions>({
+    easy: [],
+    medium: [],
+    hard: []
+  })
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  // Initialize questions when modal opens
+  useEffect(() => {
+    if (isOpen && questions.length > 0) {
+      setAllQuestions([...questions])
+      setClassifiedQuestions({ easy: [], medium: [], hard: [] })
+      setCurrentQuestionIndex(0)
+      setSearchQuery('')
+    }
+  }, [isOpen, questions])
+
+  const currentQuestion = allQuestions[currentQuestionIndex]
+  const totalQuestions = questions.length
+  const remainingQuestions = allQuestions.length
+  const classifiedCount = classifiedQuestions.easy.length + classifiedQuestions.medium.length + classifiedQuestions.hard.length
+
+  // Add question to level and remove from main array
+  const addQuestionToLevel = (level: 'easy' | 'medium' | 'hard') => {
+    if (!currentQuestion) return
+
+    const updatedClassified = {
+      ...classifiedQuestions,
+      [level]: [...classifiedQuestions[level], currentQuestion]
+    }
+    setClassifiedQuestions(updatedClassified)
+
+    // Remove from main array
+    const updatedAll = allQuestions.filter((_, index) => index !== currentQuestionIndex)
+    setAllQuestions(updatedAll)
+
+    // Adjust current index
+    if (updatedAll.length === 0) {
+      setCurrentQuestionIndex(0)
+    } else if (currentQuestionIndex >= updatedAll.length) {
+      setCurrentQuestionIndex(updatedAll.length - 1)
+    }
+  }
+
+  // Add multiple questions to level
+  const addMultipleToLevel = (level: 'easy' | 'medium' | 'hard', count: number) => {
+    const questionsToMove = allQuestions.slice(0, Math.min(count, allQuestions.length))
+    
+    const updatedClassified = {
+      ...classifiedQuestions,
+      [level]: [...classifiedQuestions[level], ...questionsToMove]
+    }
+    setClassifiedQuestions(updatedClassified)
+
+    // Remove from main array
+    const updatedAll = allQuestions.slice(questionsToMove.length)
+    setAllQuestions(updatedAll)
+    setCurrentQuestionIndex(0)
+  }
+
+  // Remove question from level and add back to main array
+  const removeFromLevel = (level: 'easy' | 'medium' | 'hard', questionIndex: number) => {
+    const questionToMove = classifiedQuestions[level][questionIndex]
+    
+    const updatedClassified = {
+      ...classifiedQuestions,
+      [level]: classifiedQuestions[level].filter((_, index) => index !== questionIndex)
+    }
+    setClassifiedQuestions(updatedClassified)
+
+    // Add back to main array
+    setAllQuestions([...allQuestions, questionToMove])
+  }
+
+  // Navigation functions
+  const goToNext = () => {
+    if (currentQuestionIndex < allQuestions.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1)
+    }
+  }
+
+  const goToPrevious = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(currentQuestionIndex - 1)
+    }
+  }
+
+  // Handle save
+  const handleSave = () => {
+    onSave(classifiedQuestions)
+    onClose()
+  }
+
+  // Skip classification and use all remaining as medium
+  const skipClassification = () => {
+    const finalClassified = {
+      ...classifiedQuestions,
+      medium: [...classifiedQuestions.medium, ...allQuestions]
+    }
+    onSave(finalClassified)
+    onClose()
+  }
+
+  // Get question type display
+  const getQuestionTypeDisplay = (question: Question) => {
+    const type = question.type || '1A'
+    switch (type) {
+      case '1A':
+        return { label: 'Trắc nghiệm 1 đáp án', color: 'bg-blue-100 text-blue-800' }
+      case '2A':
+        return { label: 'Trắc nghiệm 2 đáp án', color: 'bg-green-100 text-green-800' }
+      case 'Form':
+        return { label: 'Điền khuyết', color: 'bg-purple-100 text-purple-800' }
+      default:
+        return { label: 'Trắc nghiệm', color: 'bg-gray-100 text-gray-800' }
+    }
+  }
+
+  // Filtered questions for search
+  const getFilteredQuestions = (questionsList: Question[]) => {
+    if (!searchQuery.trim()) return questionsList
+    return questionsList.filter(q => 
+      q.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      q.answer.some(ans => ans.toLowerCase().includes(searchQuery.toLowerCase()))
+    )
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 bg-black bg-opacity-50"
+        onClick={onClose}
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-7xl mx-4 h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800">🏷️ Phân loại câu hỏi theo mức độ</h2>
+            <p className="text-gray-600 mt-1">
+              Tổng số: {totalQuestions} | Đã phân loại: {classifiedCount} | Còn lại: {remainingQuestions}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 rounded-lg transition"
+          >
+            <MdClose size={24} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 flex overflow-hidden">
+          {/* Left: Current Question */}
+          <div className="w-1/2 p-6 border-r border-gray-200 flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-800">
+                📝 Câu hỏi hiện tại ({currentQuestionIndex + 1}/{remainingQuestions})
+              </h3>
+              
+              <div className="flex gap-2">
+                <button
+                  onClick={goToPrevious}
+                  disabled={currentQuestionIndex === 0}
+                  className="p-2 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition"
+                >
+                  <MdArrowBack size={16} />
+                </button>
+                <button
+                  onClick={goToNext}
+                  disabled={currentQuestionIndex >= allQuestions.length - 1}
+                  className="p-2 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition"
+                >
+                  <MdArrowForward size={16} />
+                </button>
+              </div>
+            </div>
+
+            {currentQuestion ? (
+              <div className="flex-1 overflow-y-auto">
+                {/* Question Type */}
+                <div className="mb-3">
+                  <span className={`px-3 py-1 rounded-full text-sm font-medium ${getQuestionTypeDisplay(currentQuestion).color}`}>
+                    {getQuestionTypeDisplay(currentQuestion).label}
+                  </span>
+                </div>
+
+                {/* Question Content */}
+                <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                  <h4 className="font-medium text-gray-800 mb-3">
+                    {currentQuestion.question}
+                  </h4>
+
+                  {/* Question Image */}
+                  {currentQuestion.image && (
+                    <div className="mb-3">
+                      <img 
+                        src={currentQuestion.image} 
+                        alt="Question Image" 
+                        className="max-w-full h-auto rounded border"
+                        style={{ maxHeight: '200px' }}
+                      />
+                    </div>
+                  )}
+
+                  {/* Answers */}
+                  {currentQuestion.type === 'Form' ? (
+                    <div className="space-y-2">
+                      <p className="text-sm text-gray-600">Đáp án mẫu:</p>
+                      <div className="bg-blue-50 p-3 rounded border">
+                        <strong>{currentQuestion.formAnswer || currentQuestion.correctAnswer}</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {currentQuestion.answer.map((answer, index) => {
+                        const letter = String.fromCharCode(65 + index)
+                        const isCorrect = Array.isArray(currentQuestion.correctAnswer) 
+                          ? currentQuestion.correctAnswer.includes(answer)
+                          : currentQuestion.correctAnswer === answer
+                        
+                        return (
+                          <div 
+                            key={index}
+                            className={`p-3 rounded border ${
+                              isCorrect 
+                                ? 'bg-green-50 border-green-300' 
+                                : 'bg-white border-gray-200'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2">
+                              <span className={`font-medium min-w-[24px] ${
+                                isCorrect ? 'text-green-700' : 'text-gray-600'
+                              }`}>
+                                {letter}.
+                              </span>
+                              <div 
+                                className="flex-1"
+                                dangerouslySetInnerHTML={{ __html: answer }}
+                              />
+                              {isCorrect && (
+                                <span className="text-green-600 font-bold">✓</span>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Classification Buttons */}
+                <div className="space-y-3">
+                  <p className="font-medium text-gray-700">Chọn mức độ cho câu hỏi này:</p>
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      onClick={() => addQuestionToLevel('easy')}
+                      className="p-3 bg-green-100 hover:bg-green-200 text-green-800 rounded-lg font-medium transition flex items-center justify-center gap-2"
+                    >
+                      <span>🟢</span> Dễ
+                    </button>
+                    <button
+                      onClick={() => addQuestionToLevel('medium')}
+                      className="p-3 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded-lg font-medium transition flex items-center justify-center gap-2"
+                    >
+                      <span>🟡</span> Trung bình
+                    </button>
+                    <button
+                      onClick={() => addQuestionToLevel('hard')}
+                      className="p-3 bg-red-100 hover:bg-red-200 text-red-800 rounded-lg font-medium transition flex items-center justify-center gap-2"
+                    >
+                      <span>🔴</span> Khó
+                    </button>
+                  </div>
+
+                  {/* Bulk Add Buttons */}
+                  <div className="pt-3 border-t border-gray-200">
+                    <p className="text-sm text-gray-600 mb-2">Thêm nhiều câu:</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                        <input
+                          type="number"
+                          min="1"
+                          max={allQuestions.length}
+                          placeholder="Số lượng"
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter') {
+                              const count = parseInt((e.target as HTMLInputElement).value)
+                              if (count > 0) addMultipleToLevel('easy', count)
+                            }
+                          }}
+                        />
+                        <button
+                          onClick={() => {
+                            const input = document.querySelector('input[type="number"]') as HTMLInputElement
+                            const count = parseInt(input?.value || '1')
+                            if (count > 0) addMultipleToLevel('easy', count)
+                          }}
+                          className="w-full px-2 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 transition"
+                        >
+                          → Dễ
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <input
+                          type="number"
+                          min="1"
+                          max={allQuestions.length}
+                          placeholder="Số lượng"
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter') {
+                              const count = parseInt((e.target as HTMLInputElement).value)
+                              if (count > 0) addMultipleToLevel('medium', count)
+                            }
+                          }}
+                        />
+                        <button
+                          onClick={() => {
+                            const inputs = document.querySelectorAll('input[type="number"]') as NodeListOf<HTMLInputElement>
+                            const count = parseInt(inputs[1]?.value || '1')
+                            if (count > 0) addMultipleToLevel('medium', count)
+                          }}
+                          className="w-full px-2 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600 transition"
+                        >
+                          → TB
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <input
+                          type="number"
+                          min="1"
+                          max={allQuestions.length}
+                          placeholder="Số lượng"
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter') {
+                              const count = parseInt((e.target as HTMLInputElement).value)
+                              if (count > 0) addMultipleToLevel('hard', count)
+                            }
+                          }}
+                        />
+                        <button
+                          onClick={() => {
+                            const inputs = document.querySelectorAll('input[type="number"]') as NodeListOf<HTMLInputElement>
+                            const count = parseInt(inputs[2]?.value || '1')
+                            if (count > 0) addMultipleToLevel('hard', count)
+                          }}
+                          className="w-full px-2 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 transition"
+                        >
+                          → Khó
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="text-6xl mb-4">🎉</div>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                    Đã phân loại xong!
+                  </h3>
+                  <p className="text-gray-600">
+                    Tất cả câu hỏi đã được phân loại theo mức độ.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Classified Questions */}
+          <div className="w-1/2 p-6 flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-800">📊 Câu hỏi đã phân loại</h3>
+              <input
+                type="text"
+                placeholder="Tìm kiếm câu hỏi..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg text-sm w-64"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-4">
+              {/* Easy Questions */}
+              <div className="bg-green-50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-medium text-green-800">
+                    🟢 Dễ ({classifiedQuestions.easy.length})
+                  </h4>
+                </div>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {getFilteredQuestions(classifiedQuestions.easy).map((question, index) => (
+                    <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-gray-800 truncate">
+                          {question.question}
+                        </p>
+                        <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
+                          {getQuestionTypeDisplay(question).label}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => removeFromLevel('easy', index)}
+                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Medium Questions */}
+              <div className="bg-yellow-50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-medium text-yellow-800">
+                    🟡 Trung bình ({classifiedQuestions.medium.length})
+                  </h4>
+                </div>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {getFilteredQuestions(classifiedQuestions.medium).map((question, index) => (
+                    <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-gray-800 truncate">
+                          {question.question}
+                        </p>
+                        <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
+                          {getQuestionTypeDisplay(question).label}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => removeFromLevel('medium', index)}
+                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hard Questions */}
+              <div className="bg-red-50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-medium text-red-800">
+                    🔴 Khó ({classifiedQuestions.hard.length})
+                  </h4>
+                </div>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {getFilteredQuestions(classifiedQuestions.hard).map((question, index) => (
+                    <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-gray-800 truncate">
+                          {question.question}
+                        </p>
+                        <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
+                          {getQuestionTypeDisplay(question).label}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => removeFromLevel('hard', index)}
+                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-6 border-t border-gray-200 bg-gray-50">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              Tiến độ: {classifiedCount}/{totalQuestions} câu hỏi đã phân loại
+            </div>
+            
+            <div className="flex gap-3">
+              <button
+                onClick={skipClassification}
+                className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition"
+              >
+                Bỏ qua phân loại
+              </button>
+              <button
+                onClick={onClose}
+                className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={classifiedCount === 0}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                Lưu phân loại ({classifiedCount})
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

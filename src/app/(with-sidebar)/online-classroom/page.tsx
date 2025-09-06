@@ -1,0 +1,1708 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '../../contexts/authContext'
+import ClassroomManager from '../../components/classroom/ClassroomManager'
+import MaterialManager from '../../components/classroom/MaterialManager'
+import AIChat from '../../components/classroom/AIChat'
+import { 
+  BookOpen, 
+  Upload, 
+  MessageCircle, 
+  Users,
+  Settings,
+  BarChart3,
+  Bell,
+  Video,
+  Edit3,
+  Trash2,
+  UserPlus,
+  Copy,
+  Calendar,
+  AlertTriangle
+} from 'lucide-react'
+
+interface Classroom {
+  _id: string
+  name: string
+  subject: string
+  description: string
+  teacherId: string
+  teacherName: string
+  students: string[]
+  isActive: boolean
+  createdAt: string
+  classCode: string
+}
+
+interface Lesson {
+  _id: string
+  classroomId: string
+  title: string
+  description: string
+  order: number
+  isPublished: boolean
+  createdAt: string
+  materials: any[]
+}
+
+interface Material {
+  _id: string
+  lessonId: string
+  classroomId: string
+  title: string
+  description: string
+  fileName: string
+  originalFileName: string
+  fileSize: number
+  fileType: string
+  extractedText: string
+  uploadedBy: string
+  uploadedAt: string
+  isProcessed: boolean
+  processingStatus: 'pending' | 'processing' | 'completed' | 'failed'
+  processingError?: string
+  metadata: {
+    totalPages?: number
+    hasImages: boolean
+    imageCount: number
+    ocrPages: number[]
+    extractionMethod: 'text' | 'ocr' | 'mixed'
+    language: string
+    processingTime: number
+  }
+}
+
+interface Student {
+  _id: string
+  userId: string
+  username: string
+  fullName: string
+  email: string
+  joinedAt: string
+  status: 'active' | 'inactive'
+}
+
+interface Announcement {
+  _id: string
+  classroomId: string
+  title: string
+  content: string
+  createdBy: string
+  createdAt: string
+  priority: 'low' | 'medium' | 'high'
+  isPublished: boolean
+}
+
+interface MeetingRoom {
+  _id: string
+  classroomId: string
+  title: string
+  description: string
+  meetLink: string
+  scheduledAt: string
+  duration: number
+  isActive: boolean
+  createdBy: string
+  createdAt: string
+}
+
+export default function OnlineClassroomPage() {
+  const { user } = useAuth()
+  const router = useRouter()
+  const [classrooms, setClassrooms] = useState<Classroom[]>([])
+  const [selectedClassroom, setSelectedClassroom] = useState<Classroom | null>(null)
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [materials, setMaterials] = useState<Material[]>([])
+  const [students, setStudents] = useState<Student[]>([])
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [meetings, setMeetings] = useState<MeetingRoom[]>([])
+  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
+  const [loadingMaterials, setLoadingMaterials] = useState(false)
+  const [loadingClassrooms, setLoadingClassrooms] = useState(true)
+  const [loadingLessons, setLoadingLessons] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showCreateClassroomModal, setShowCreateClassroomModal] = useState(false)
+  const [showCreateLessonModal, setShowCreateLessonModal] = useState(false)
+  const [showCreateAnnouncementModal, setShowCreateAnnouncementModal] = useState(false)
+  const [showCreateMeetingModal, setShowCreateMeetingModal] = useState(false)
+  const [showAddStudentModal, setShowAddStudentModal] = useState(false)
+  const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)
+  const [editingMeeting, setEditingMeeting] = useState<MeetingRoom | null>(null)
+
+  // Form states
+  const [classroomForm, setClassroomForm] = useState({
+    name: '',
+    subject: '',
+    description: ''
+  })
+  const [lessonForm, setLessonForm] = useState({
+    title: '',
+    description: '',
+    order: 1
+  })
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    content: '',
+    priority: 'medium' as 'low' | 'medium' | 'high'
+  })
+
+  const [meetingForm, setMeetingForm] = useState({
+    title: '',
+    description: '',
+    meetLink: '',
+    scheduledAt: '',
+    duration: 60
+  })
+
+  const [studentEmail, setStudentEmail] = useState('')
+
+  const fetchClassrooms = useCallback(async () => {
+    if (!user?.id) return
+    
+    setLoadingClassrooms(true)
+    try {
+      const response = await fetch(`/api/classroom?teacherId=${user.id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setClassrooms(data.classrooms || [])
+      }
+    } catch (error) {
+      console.error('Error fetching classrooms:', error)
+    } finally {
+      setLoadingClassrooms(false)
+    }
+  }, [user?.id])
+
+  const fetchLessons = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    
+    setLoadingLessons(true)
+    try {
+      const response = await fetch(`/api/lesson?classroomId=${selectedClassroom._id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setLessons(data.lessons || [])
+      }
+    } catch (error) {
+      console.error('Error fetching lessons:', error)
+    } finally {
+      setLoadingLessons(false)
+    }
+  }, [selectedClassroom?._id])
+
+  const fetchStudents = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/students`)
+      if (response.ok) {
+        const data = await response.json()
+        setStudents(data.students || [])
+      }
+    } catch (error) {
+      console.error('Error fetching students:', error)
+    }
+  }, [selectedClassroom?._id])
+
+  const fetchAnnouncements = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/announcements`)
+      if (response.ok) {
+        const data = await response.json()
+        setAnnouncements(data.announcements || [])
+      }
+    } catch (error) {
+      console.error('Error fetching announcements:', error)
+    }
+  }, [selectedClassroom?._id])
+
+  const fetchMeetings = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/meetings`)
+      if (response.ok) {
+        const data = await response.json()
+        setMeetings(data.meetings || [])
+      }
+    } catch (error) {
+      console.error('Error fetching meetings:', error)
+    }
+  }, [selectedClassroom?._id])
+
+  useEffect(() => {
+    fetchClassrooms()
+  }, [fetchClassrooms])
+
+  useEffect(() => {
+    if (selectedClassroom) {
+      fetchLessons()
+      fetchStudents()
+      fetchAnnouncements()
+      fetchMeetings()
+    }
+  }, [selectedClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings])
+
+  useEffect(() => {
+    if (selectedLesson) {
+      fetchMaterials()
+    }
+  }, [selectedLesson])
+
+  const fetchMaterials = async () => {
+    if (!selectedLesson) return
+
+    setLoadingMaterials(true)
+    try {
+      const response = await fetch(`/api/material?lessonId=${selectedLesson._id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setMaterials(data.materials || [])
+      }
+    } catch (error) {
+      console.error('Error fetching materials:', error)
+    } finally {
+      setLoadingMaterials(false)
+    }
+  }
+
+  const handleClassroomSelect = (classroom: Classroom) => {
+    setSelectedClassroom(classroom)
+    setSelectedLesson(null)
+    setLessons([])
+    setMaterials([])
+  }
+
+  const handleLessonSelect = (lesson: Lesson) => {
+    router.push(`/lesson/${lesson._id}`)
+  }
+
+  const handleMaterialsUpdate = () => {
+    fetchMaterials()
+  }
+
+  const handleBackToClassrooms = () => {
+    setSelectedClassroom(null)
+    setSelectedLesson(null)
+    setLessons([])
+    setMaterials([])
+  }
+
+  const handleCreateClassroom = () => {
+    setClassroomForm({
+      name: '',
+      subject: '',
+      description: ''
+    })
+    setShowCreateClassroomModal(true)
+  }
+
+  const handleSubmitClassroom = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!user) return
+
+    try {
+      const response = await fetch('/api/classroom', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: classroomForm.name,
+          subject: classroomForm.subject,
+          description: classroomForm.description,
+          teacherId: user.id,
+          teacherName: user.fullName || user.username
+        })
+      })
+
+      if (response.ok) {
+        setShowCreateClassroomModal(false)
+        fetchClassrooms() // Refresh classrooms list
+        setClassroomForm({ name: '', subject: '', description: '' })
+      } else {
+        console.error('Failed to create classroom')
+      }
+    } catch (error) {
+      console.error('Error creating classroom:', error)
+    }
+  }
+
+  const handleCreateLesson = () => {
+    setLessonForm({
+      title: '',
+      description: '',
+      order: lessons.length + 1
+    })
+    setShowCreateLessonModal(true)
+  }
+
+  const handleSubmitLesson = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedClassroom || !user) return
+
+    try {
+      const response = await fetch('/api/lesson', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          classroomId: selectedClassroom._id,
+          title: lessonForm.title,
+          description: lessonForm.description,
+          createdBy: user.id || user.email
+        })
+      })
+
+      if (response.ok) {
+        setShowCreateLessonModal(false)
+        fetchLessons() // Refresh lessons list
+        setLessonForm({ title: '', description: '', order: 1 })
+      } else {
+        console.error('Failed to create lesson')
+      }
+    } catch (error) {
+      console.error('Error creating lesson:', error)
+    }
+  }
+
+  const handleCreateAnnouncement = () => {
+    setShowCreateAnnouncementModal(true)
+  }
+
+  const handleCreateMeeting = () => {
+    setShowCreateMeetingModal(true)
+  }
+
+  const handleAddStudent = () => {
+    setShowAddStudentModal(true)
+  }
+
+  const handleDeleteClassroom = async () => {
+    if (!selectedClassroom) return
+    
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}`, {
+        method: 'DELETE',
+      })
+      
+      if (response.ok) {
+        setShowDeleteModal(false)
+        handleBackToClassrooms()
+        fetchClassrooms() // Refresh classroom list
+      } else {
+        alert('Có lỗi xảy ra khi xóa lớp học')
+      }
+    } catch (error) {
+      console.error('Error deleting classroom:', error)
+      alert('Có lỗi xảy ra khi xóa lớp học')
+    }
+  }
+
+  // Announcement handlers
+  const handleCreateAnnouncementSubmit = async () => {
+    if (!selectedClassroom || !announcementForm.title || !announcementForm.content) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/announcements`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...announcementForm,
+          createdBy: user?.id
+        }),
+      })
+
+      if (response.ok) {
+        setShowCreateAnnouncementModal(false)
+        setAnnouncementForm({ title: '', content: '', priority: 'medium' })
+        fetchAnnouncements()
+      } else {
+        alert('Có lỗi xảy ra khi tạo thông báo')
+      }
+    } catch (error) {
+      console.error('Error creating announcement:', error)
+      alert('Có lỗi xảy ra khi tạo thông báo')
+    }
+  }
+
+  const handleEditAnnouncement = (announcement: Announcement) => {
+    setEditingAnnouncement(announcement)
+    setAnnouncementForm({
+      title: announcement.title,
+      content: announcement.content,
+      priority: announcement.priority
+    })
+    setShowCreateAnnouncementModal(true)
+  }
+
+  const handleUpdateAnnouncement = async () => {
+    if (!editingAnnouncement || !announcementForm.title || !announcementForm.content) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/announcements/${editingAnnouncement._id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(announcementForm),
+      })
+
+      if (response.ok) {
+        setShowCreateAnnouncementModal(false)
+        setEditingAnnouncement(null)
+        setAnnouncementForm({ title: '', content: '', priority: 'medium' })
+        fetchAnnouncements()
+      } else {
+        alert('Có lỗi xảy ra khi cập nhật thông báo')
+      }
+    } catch (error) {
+      console.error('Error updating announcement:', error)
+      alert('Có lỗi xảy ra khi cập nhật thông báo')
+    }
+  }
+
+  const handleDeleteAnnouncement = async (announcementId: string) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa thông báo này?')) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/announcements/${announcementId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        fetchAnnouncements()
+      } else {
+        alert('Có lỗi xảy ra khi xóa thông báo')
+      }
+    } catch (error) {
+      console.error('Error deleting announcement:', error)
+      alert('Có lỗi xảy ra khi xóa thông báo')
+    }
+  }
+
+  // Meeting handlers
+  const handleCreateMeetingSubmit = async () => {
+    if (!selectedClassroom || !meetingForm.title || !meetingForm.meetLink || !meetingForm.scheduledAt) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/meetings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...meetingForm,
+          createdBy: user?.id
+        }),
+      })
+
+      if (response.ok) {
+        setShowCreateMeetingModal(false)
+        setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+        fetchMeetings()
+      } else {
+        alert('Có lỗi xảy ra khi tạo phòng họp')
+      }
+    } catch (error) {
+      console.error('Error creating meeting:', error)
+      alert('Có lỗi xảy ra khi tạo phòng họp')
+    }
+  }
+
+  const handleEditMeeting = (meeting: MeetingRoom) => {
+    setEditingMeeting(meeting)
+    setMeetingForm({
+      title: meeting.title,
+      description: meeting.description,
+      meetLink: meeting.meetLink,
+      scheduledAt: new Date(meeting.scheduledAt).toISOString().slice(0, 16),
+      duration: meeting.duration
+    })
+    setShowCreateMeetingModal(true)
+  }
+
+  const handleUpdateMeeting = async () => {
+    if (!editingMeeting || !meetingForm.title || !meetingForm.meetLink || !meetingForm.scheduledAt) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${editingMeeting._id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(meetingForm),
+      })
+
+      if (response.ok) {
+        setShowCreateMeetingModal(false)
+        setEditingMeeting(null)
+        setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+        fetchMeetings()
+      } else {
+        alert('Có lỗi xảy ra khi cập nhật phòng họp')
+      }
+    } catch (error) {
+      console.error('Error updating meeting:', error)
+      alert('Có lỗi xảy ra khi cập nhật phòng họp')
+    }
+  }
+
+  const handleDeleteMeeting = async (meetingId: string) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa phòng họp này?')) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${meetingId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        fetchMeetings()
+      } else {
+        alert('Có lỗi xảy ra khi xóa phòng họp')
+      }
+    } catch (error) {
+      console.error('Error deleting meeting:', error)
+      alert('Có lỗi xảy ra khi xóa phòng họp')
+    }
+  }
+
+  // Student handlers
+  const handleAddStudentSubmit = async () => {
+    if (!selectedClassroom || !studentEmail) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/students`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: studentEmail }),
+      })
+
+      if (response.ok) {
+        setShowAddStudentModal(false)
+        setStudentEmail('')
+        fetchStudents()
+      } else {
+        const data = await response.json()
+        alert(data.message || 'Có lỗi xảy ra khi thêm học sinh')
+      }
+    } catch (error) {
+      console.error('Error adding student:', error)
+      alert('Có lỗi xảy ra khi thêm học sinh')
+    }
+  }
+
+  const handleRemoveStudent = async (studentId: string) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa học sinh này khỏi lớp?')) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/students/${studentId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        fetchStudents()
+      } else {
+        alert('Có lỗi xảy ra khi xóa học sinh')
+      }
+    } catch (error) {
+      console.error('Error removing student:', error)
+      alert('Có lỗi xảy ra khi xóa học sinh')
+    }
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">Vui lòng đăng nhập</h2>
+          <p className="text-gray-600">Bạn cần đăng nhập để truy cập lớp học trực tuyến</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className='h-screen flex'>
+      <main className='flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'>
+        {!selectedClassroom ? (
+          // Classroom List View - Similar to Question Set Page
+          <>
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <BookOpen className="w-8 h-8 text-blue-600" />
+                  <h1 className="text-2xl font-bold text-gray-900">Lớp học trực tuyến</h1>
+                </div>
+                <p className="text-gray-600">Tạo bài học, tải tài liệu và để AI hỗ trợ học sinh học tập</p>
+              </div>
+              <button 
+                onClick={handleCreateClassroom}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+              >
+                <Users className="w-5 h-5" />
+                Tạo lớp học
+              </button>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+              <div className="p-6 border-b border-gray-200">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-gray-900">Danh sách lớp học</h2>
+                  <span className="text-sm text-gray-500">{classrooms.length} lớp học</span>
+                </div>
+              </div>
+
+              {loadingClassrooms ? (
+                <div className="p-8 text-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                  <p className="text-gray-500 mt-2">Đang tải...</p>
+                </div>
+              ) : classrooms.length === 0 ? (
+                <div className="p-8 text-center">
+                  <BookOpen className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-gray-500">Chưa có lớp học nào</p>
+                  <button 
+                    onClick={handleCreateClassroom}
+                    className="mt-3 text-blue-600 hover:text-blue-700 font-medium"
+                  >
+                    Tạo lớp học đầu tiên
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 sm:p-6">
+                  {classrooms.map((classroom) => (
+                    <div key={classroom._id} className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 hover:shadow-md transition">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-gray-900 mb-1 text-sm sm:text-base truncate">{classroom.name}</h3>
+                          <p className="text-xs sm:text-sm text-gray-600 mb-2 truncate">{classroom.subject}</p>
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs text-gray-500">
+                            <span className="flex items-center gap-1">
+                              <Users className="w-3 h-3 flex-shrink-0" />
+                              {classroom.students.length} học sinh
+                            </span>
+                            <span className="truncate">Mã: {classroom.classCode}</span>
+                          </div>
+                        </div>
+                        <div className={`w-3 h-3 rounded-full flex-shrink-0 ${classroom.isActive ? 'bg-green-500' : 'bg-gray-400'}`}></div>
+                      </div>
+                      
+                      <p className="text-xs sm:text-sm text-gray-600 mb-4 line-clamp-2">
+                        {classroom.description || 'Chưa có mô tả'}
+                      </p>
+                      
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleClassroomSelect(classroom)}
+                          className="flex-1 bg-blue-600 text-white py-2 px-3 rounded text-xs sm:text-sm hover:bg-blue-700 transition"
+                        >
+                          Vào lớp
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          // Selected Classroom View with Enhanced Tabs
+          <>
+            <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <button
+                onClick={handleBackToClassrooms}
+                className="flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium text-sm sm:text-base"
+              >
+                ← Quay lại danh sách lớp học
+              </button>
+              <div className="text-left sm:text-right">
+                <p className="font-medium text-gray-900 text-sm sm:text-base">{user.username || user.email}</p>
+                <p className="text-xs sm:text-sm text-gray-600">Giáo viên</p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm">
+              {/* Classroom Header */}
+              <div className="p-4 sm:p-6 border-b border-gray-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <h1 className="text-lg sm:text-xl font-bold text-gray-900 truncate">{selectedClassroom.name}</h1>
+                      <p className="text-sm sm:text-base text-gray-600 truncate">{selectedClassroom.subject}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div className="flex items-center justify-between sm:justify-start gap-4">
+                      <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
+                        <Users className="w-4 h-4 flex-shrink-0" />
+                        {students.length} học sinh
+                      </div>
+                      <div className="text-xs sm:text-sm text-gray-600">
+                        Mã: {selectedClassroom.classCode}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowEditModal(true)}
+                      className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors self-end sm:self-auto"
+                      title="Chỉnh sửa lớp học"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigation Tabs */}
+              <div className="overflow-x-auto border-b border-gray-200">
+                <div className="flex min-w-max">
+                  <button
+                    onClick={() => setActiveTab('lessons')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'lessons'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <BookOpen className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Bài học </span>
+                    <span className="sm:hidden">Bài học</span>
+                    <span className="hidden sm:inline">({lessons.length})</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('students')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'students'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Users className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Học sinh </span>
+                    <span className="sm:hidden">H.sinh</span>
+                    <span className="hidden sm:inline">({students.length})</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('announcements')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'announcements'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Bell className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Thông báo </span>
+                    <span className="sm:hidden">T.báo</span>
+                    <span className="hidden sm:inline">({announcements.length})</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('meetings')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'meetings'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Video className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Phòng họp </span>
+                    <span className="sm:hidden">P.họp</span>
+                    <span className="hidden sm:inline">({meetings.length})</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('settings')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'settings'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Settings className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Cài đặt</span>
+                    <span className="sm:hidden">C.đặt</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Tab Content */}
+              <div className="p-4 sm:p-6">
+                {activeTab === 'lessons' && (
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">Danh sách bài học</h3>
+                      <button 
+                        onClick={handleCreateLesson}
+                        className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
+                      >
+                        <BookOpen className="w-4 h-4" />
+                        Thêm bài học
+                      </button>
+                    </div>
+
+                    {loadingLessons ? (
+                      <div className="text-center py-8">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                        <p className="text-gray-600 mt-2">Đang tải bài học...</p>
+                      </div>
+                    ) : lessons.length === 0 ? (
+                      <div className="text-center py-12">
+                        <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có bài học nào</h4>
+                        <p className="text-gray-600 mb-6">Tạo bài học đầu tiên để bắt đầu giảng dạy</p>
+                        <button 
+                          onClick={handleCreateLesson}
+                          className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          Tạo bài học đầu tiên
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {lessons.map((lesson) => (
+                          <div
+                            key={lesson._id}
+                            className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer"
+                            onClick={() => handleLessonSelect(lesson)}
+                          >
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <BookOpen className="w-5 h-5 text-green-600" />
+                                <span className="text-sm font-medium text-gray-900">{lesson.title}</span>
+                              </div>
+                              <div className={`px-2 py-1 rounded-full text-xs ${
+                                lesson.isPublished 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : 'bg-yellow-100 text-yellow-700'
+                              }`}>
+                                {lesson.isPublished ? 'Đã xuất bản' : 'Nháp'}
+                              </div>
+                            </div>
+                            
+                            <p className="text-sm text-gray-600 mb-3 line-clamp-2">{lesson.description}</p>
+                            
+                            <div className="flex items-center justify-between text-xs text-gray-500">
+                              <div className="flex items-center gap-1">
+                                <Upload className="w-3 h-3" />
+                                {lesson.materials?.length || 0} tài liệu
+                              </div>
+                              <div>
+                                Bài {lesson.order || 1}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'students' && (
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">Danh sách học sinh</h3>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button 
+                          onClick={handleAddStudent}
+                          className="bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                        >
+                          <UserPlus className="w-4 h-4" />
+                          <span className="hidden sm:inline">Thêm học sinh</span>
+                          <span className="sm:hidden">Thêm</span>
+                        </button>
+                        <button 
+                          onClick={() => navigator.clipboard.writeText(selectedClassroom.classCode)}
+                          className="bg-gray-100 text-gray-700 px-3 sm:px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                        >
+                          <Copy className="w-4 h-4" />
+                          <span className="hidden sm:inline">Sao chép mã lớp</span>
+                          <span className="sm:hidden">Sao chép</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                      <h4 className="font-medium text-blue-900 mb-2">Mã lớp học</h4>
+                      <div className="flex items-center gap-3">
+                        <code className="bg-white px-3 py-2 rounded border text-lg font-mono text-blue-900 flex-1">
+                          {selectedClassroom.classCode}
+                        </code>
+                        <button
+                          onClick={() => navigator.clipboard.writeText(selectedClassroom.classCode)}
+                          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors text-sm"
+                        >
+                          Sao chép
+                        </button>
+                      </div>
+                      <p className="text-sm text-blue-700 mt-2">
+                        Chia sẻ mã này với học sinh để họ có thể tham gia lớp học
+                      </p>
+                    </div>
+
+                    {students.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có học sinh nào</h4>
+                        <p className="text-gray-600">Chia sẻ mã lớp học để học sinh tham gia</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {students.map((student) => (
+                          <div key={student._id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                                <span className="text-blue-600 font-medium">
+                                  {student.fullName.charAt(0).toUpperCase()}
+                                </span>
+                              </div>
+                              <div>
+                                <p className="font-medium text-gray-900">{student.fullName}</p>
+                                <p className="text-sm text-gray-600">{student.email}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded-full text-xs ${
+                                student.status === 'active' 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : 'bg-gray-100 text-gray-700'
+                              }`}>
+                                {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
+                              </span>
+                              <button 
+                                onClick={() => handleRemoveStudent(student._id)}
+                                className="text-red-600 hover:text-red-700 p-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'announcements' && (
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">Thông báo lớp học</h3>
+                      <button 
+                        onClick={handleCreateAnnouncement}
+                        className="bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                      >
+                        <Bell className="w-4 h-4" />
+                        <span className="hidden sm:inline">Tạo thông báo</span>
+                        <span className="sm:hidden">Tạo</span>
+                      </button>
+                    </div>
+
+                    {announcements.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Bell className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có thông báo nào</h4>
+                        <p className="text-gray-600">Tạo thông báo đầu tiên để thông tin với học sinh</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {announcements.map((announcement) => (
+                          <div key={announcement._id} className="border border-gray-200 rounded-lg p-4">
+                            <div className="flex items-start justify-between mb-2">
+                              <h4 className="font-medium text-gray-900">{announcement.title}</h4>
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-1 rounded-full text-xs ${
+                                  announcement.priority === 'high' ? 'bg-red-100 text-red-700' :
+                                  announcement.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                                  'bg-gray-100 text-gray-700'
+                                }`}>
+                                  {announcement.priority === 'high' ? 'Cao' :
+                                   announcement.priority === 'medium' ? 'Trung bình' : 'Thấp'}
+                                </span>
+                                <button 
+                                  onClick={() => handleEditAnnouncement(announcement)}
+                                  className="text-gray-400 hover:text-blue-600"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button 
+                                  onClick={() => handleDeleteAnnouncement(announcement._id)}
+                                  className="text-gray-400 hover:text-red-600"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                            <p className="text-gray-600 mb-2">{announcement.content}</p>
+                            <p className="text-sm text-gray-500">
+                              {new Date(announcement.createdAt).toLocaleDateString('vi-VN')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'meetings' && (
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">Phòng họp trực tuyến</h3>
+                      <button 
+                        onClick={handleCreateMeeting}
+                        className="bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                      >
+                        <Video className="w-4 h-4" />
+                        <span className="hidden sm:inline">Tạo phòng họp</span>
+                        <span className="sm:hidden">Tạo</span>
+                      </button>
+                    </div>
+
+                    {meetings.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Video className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có phòng họp nào</h4>
+                        <p className="text-gray-600">Tạo phòng họp Google Meet để giao tiếp trực tiếp với học sinh</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {meetings.map((meeting) => (
+                          <div key={meeting._id} className="border border-gray-200 rounded-lg p-4">
+                            <div className="flex items-start justify-between mb-3">
+                              <div>
+                                <h4 className="font-medium text-gray-900 mb-1">{meeting.title}</h4>
+                                <p className="text-sm text-gray-600 mb-2">{meeting.description}</p>
+                                <div className="flex items-center gap-4 text-sm text-gray-500">
+                                  <span className="flex items-center gap-1">
+                                    <Calendar className="w-4 h-4" />
+                                    {new Date(meeting.scheduledAt).toLocaleString('vi-VN')}
+                                  </span>
+                                  <span>{meeting.duration} phút</span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-1 rounded-full text-xs ${
+                                  meeting.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                                }`}>
+                                  {meeting.isActive ? 'Đang hoạt động' : 'Đã kết thúc'}
+                                </span>
+                                <button 
+                                  onClick={() => handleEditMeeting(meeting)}
+                                  className="text-gray-400 hover:text-blue-600"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button 
+                                  onClick={() => handleDeleteMeeting(meeting._id)}
+                                  className="text-gray-400 hover:text-red-600"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={meeting.meetLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm"
+                              >
+                                <Video className="w-4 h-4" />
+                                Tham gia họp
+                              </a>
+                              <button
+                                onClick={() => navigator.clipboard.writeText(meeting.meetLink)}
+                                className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors flex items-center gap-2 text-sm"
+                              >
+                                <Copy className="w-4 h-4" />
+                                Sao chép link
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'settings' && (
+                  <div>
+                    <div className="max-w-2xl">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-6">Cài đặt lớp học</h3>
+                      
+                      <div className="space-y-6">
+                        {/* Classroom Info Section */}
+                        <div className="border border-gray-200 rounded-lg p-4">
+                          <h4 className="font-medium text-gray-900 mb-4">Thông tin lớp học</h4>
+                          <div className="space-y-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Tên lớp học</label>
+                              <p className="text-gray-900">{selectedClassroom.name}</p>
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Môn học</label>
+                              <p className="text-gray-900">{selectedClassroom.subject}</p>
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
+                              <p className="text-gray-900">{selectedClassroom.description || 'Chưa có mô tả'}</p>
+                            </div>
+                            <button
+                              onClick={() => setShowEditModal(true)}
+                              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                              Chỉnh sửa thông tin
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Danger Zone */}
+                        <div className="border border-red-200 rounded-lg p-4 bg-red-50">
+                          <h4 className="font-medium text-red-900 mb-4 flex items-center gap-2">
+                            <AlertTriangle className="w-5 h-5" />
+                            Vùng nguy hiểm
+                          </h4>
+                          <p className="text-red-700 mb-4 text-sm">
+                            Hành động này sẽ xóa vĩnh viễn lớp học và tất cả dữ liệu liên quan bao gồm:
+                            bài học, tài liệu, tin nhắn AI, thông báo, phòng học trực tuyến.
+                          </p>
+                          <button
+                            onClick={() => setShowDeleteModal(true)}
+                            className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            Giải tán lớp học
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {selectedLesson && (
+          // Lesson Detail View
+          <div className="mt-6">
+            <div className="mb-6 flex items-center justify-between">
+              <button
+                onClick={() => setSelectedLesson(null)}
+                className="flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium"
+              >
+                ← Quay lại lớp học
+              </button>
+              <div className={`px-3 py-1 rounded-full text-sm ${
+                selectedLesson?.isPublished 
+                  ? 'bg-green-100 text-green-700' 
+                  : 'bg-yellow-100 text-yellow-700'
+              }`}>
+                {selectedLesson?.isPublished ? 'Đã xuất bản' : 'Nháp'}
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <h2 className="text-xl font-bold text-gray-900 mb-2">{selectedLesson?.title}</h2>
+              <p className="text-gray-600">{selectedLesson?.description}</p>
+            </div>
+
+            {/* Lesson Tabs */}
+            <div className="bg-white rounded-xl shadow-sm">
+              <div className="flex border-b border-gray-200">
+                <button className="px-4 py-2 text-sm font-medium border-b-2 border-blue-500 text-blue-600">
+                  <BarChart3 className="w-4 h-4 inline mr-2" />
+                  Tổng quan
+                </button>
+                <button className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                  <Upload className="w-4 h-4 inline mr-2" />
+                  Tài liệu ({materials?.length || 0})
+                </button>
+                <button className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                  <MessageCircle className="w-4 h-4 inline mr-2" />
+                  AI Chat
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-gray-50 rounded-lg p-6">
+                    <h4 className="font-bold text-gray-900 mb-4">📊 Thống kê tài liệu</h4>
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Tổng số tài liệu:</span>
+                        <span className="font-medium">{materials.length}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Đã xử lý:</span>
+                        <span className="font-medium text-green-600">
+                          {materials.filter(m => m.isProcessed).length}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-gray-50 rounded-lg p-6">
+                    <h4 className="font-bold text-gray-900 mb-4">💡 Hướng dẫn sử dụng</h4>
+                    <div className="space-y-3 text-sm text-gray-600">
+                      <div>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</div>
+                      <div>2. Chờ AI xử lý và trích xuất nội dung (OCR)</div>
+                      <div>3. Học sinh có thể hỏi AI về nội dung</div>
+                      <div>4. AI sẽ trả lời dựa trên tài liệu đã tải</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Edit Classroom Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Chỉnh sửa thông tin lớp học</h3>
+            <form onSubmit={(e) => {
+              e.preventDefault()
+              // Handle form submission
+              setShowEditModal(false)
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Tên lớp học</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    defaultValue={selectedClassroom?.name}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Môn học</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    defaultValue={selectedClassroom?.subject}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
+                  <textarea
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    rows={3}
+                    defaultValue={selectedClassroom?.description}
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="flex-1 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Lưu thay đổi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Xác nhận giải tán lớp học</h3>
+                <p className="text-sm text-gray-600">Hành động này không thể hoàn tác</p>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <p className="text-gray-700 mb-3">
+                Bạn có chắc chắn muốn giải tán lớp học <strong>"{selectedClassroom?.name}"</strong>?
+              </p>
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                <p className="text-sm text-red-700 font-medium mb-2">Dữ liệu sẽ bị xóa vĩnh viễn:</p>
+                <ul className="text-sm text-red-600 space-y-1">
+                  <li>• Tất cả bài học và tài liệu</li>
+                  <li>• Danh sách học sinh trong lớp</li>
+                  <li>• Lịch sử chat với AI</li>
+                  <li>• Vector database (RAG)</li>
+                  <li>• Thông báo và phòng họp</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                onClick={handleDeleteClassroom}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+              >
+                Xóa vĩnh viễn
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Classroom Modal */}
+      {showCreateClassroomModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Tạo lớp học mới</h3>
+            <form onSubmit={handleSubmitClassroom}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Tên lớp học</label>
+                  <input
+                    type="text"
+                    value={classroomForm.name}
+                    onChange={(e) => setClassroomForm({ ...classroomForm, name: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập tên lớp học"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Môn học</label>
+                  <input
+                    type="text"
+                    value={classroomForm.subject}
+                    onChange={(e) => setClassroomForm({ ...classroomForm, subject: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập môn học"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Mô tả</label>
+                  <textarea
+                    value={classroomForm.description}
+                    onChange={(e) => setClassroomForm({ ...classroomForm, description: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 resize-none text-sm md:text-base"
+                    rows={3}
+                    placeholder="Nhập mô tả lớp học"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateClassroomModal(false)}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  Tạo lớp học
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Lesson Modal */}
+      {showCreateLessonModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Thêm bài học mới</h3>
+            <form onSubmit={handleSubmitLesson}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Tên bài học</label>
+                  <input
+                    type="text"
+                    value={lessonForm.title}
+                    onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập tên bài học"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Mô tả</label>
+                  <textarea
+                    value={lessonForm.description}
+                    onChange={(e) => setLessonForm({ ...lessonForm, description: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 resize-none text-sm md:text-base"
+                    rows={3}
+                    placeholder="Nhập mô tả bài học"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateLessonModal(false)}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  Tạo bài học
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create/Edit Announcement Modal */}
+      {showCreateAnnouncementModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">
+              {editingAnnouncement ? 'Chỉnh sửa thông báo' : 'Tạo thông báo mới'}
+            </h3>
+            <form onSubmit={(e) => {
+              e.preventDefault()
+              if (editingAnnouncement) {
+                handleUpdateAnnouncement()
+              } else {
+                handleCreateAnnouncementSubmit()
+              }
+            }}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Tiêu đề</label>
+                  <input
+                    type="text"
+                    value={announcementForm.title}
+                    onChange={(e) => setAnnouncementForm({...announcementForm, title: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập tiêu đề thông báo"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Nội dung</label>
+                  <textarea
+                    value={announcementForm.content}
+                    onChange={(e) => setAnnouncementForm({...announcementForm, content: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 resize-none text-sm md:text-base"
+                    rows={4}
+                    placeholder="Nhập nội dung thông báo"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Mức độ ưu tiên</label>
+                  <select
+                    value={announcementForm.priority}
+                    onChange={(e) => setAnnouncementForm({...announcementForm, priority: e.target.value as 'low' | 'medium' | 'high'})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                  >
+                    <option value="low">Thấp</option>
+                    <option value="medium">Trung bình</option>
+                    <option value="high">Cao</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateAnnouncementModal(false)
+                    setEditingAnnouncement(null)
+                    setAnnouncementForm({ title: '', content: '', priority: 'medium' })
+                  }}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  {editingAnnouncement ? 'Cập nhật' : 'Tạo thông báo'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create/Edit Meeting Modal */}
+      {showCreateMeetingModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-lg w-full mx-4 transform transition-all duration-300 ease-out max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">
+              {editingMeeting ? 'Chỉnh sửa phòng họp' : 'Tạo phòng họp mới'}
+            </h3>
+            <form onSubmit={(e) => {
+              e.preventDefault()
+              if (editingMeeting) {
+                handleUpdateMeeting()
+              } else {
+                handleCreateMeetingSubmit()
+              }
+            }}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Tiêu đề phòng họp</label>
+                  <input
+                    type="text"
+                    value={meetingForm.title}
+                    onChange={(e) => setMeetingForm({...meetingForm, title: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập tiêu đề phòng họp"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Mô tả</label>
+                  <textarea
+                    value={meetingForm.description}
+                    onChange={(e) => setMeetingForm({...meetingForm, description: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 resize-none text-sm md:text-base"
+                    rows={3}
+                    placeholder="Nhập mô tả phòng họp"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Link Google Meet</label>
+                  <input
+                    type="url"
+                    value={meetingForm.meetLink}
+                    onChange={(e) => setMeetingForm({...meetingForm, meetLink: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="https://meet.google.com/xxx-xxx-xxx"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">Thời gian bắt đầu</label>
+                    <input
+                      type="datetime-local"
+                      value={meetingForm.scheduledAt}
+                      onChange={(e) => setMeetingForm({...meetingForm, scheduledAt: e.target.value})}
+                      className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">Thời lượng (phút)</label>
+                    <input
+                      type="number"
+                      min="15"
+                      max="480"
+                      value={meetingForm.duration}
+                      onChange={(e) => setMeetingForm({...meetingForm, duration: parseInt(e.target.value)})}
+                      className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateMeetingModal(false)
+                    setEditingMeeting(null)
+                    setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+                  }}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  {editingMeeting ? 'Cập nhật' : 'Tạo phòng họp'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Student Modal */}
+      {showAddStudentModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Thêm học sinh vào lớp</h3>
+            <form onSubmit={(e) => {
+              e.preventDefault()
+              handleAddStudentSubmit()
+            }}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Email học sinh</label>
+                  <input
+                    type="email"
+                    value={studentEmail}
+                    onChange={(e) => setStudentEmail(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="student@example.com"
+                    required
+                  />
+                </div>
+                <div className="bg-blue-50/70 backdrop-blur-sm border border-blue-200/50 rounded-xl p-4">
+                  <p className="text-sm text-blue-700 font-medium">
+                    💡 Học sinh phải đã có tài khoản trong hệ thống để có thể được thêm vào lớp.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddStudentModal(false)
+                    setStudentEmail('')
+                  }}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  Thêm học sinh
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

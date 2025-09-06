@@ -1,0 +1,288 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    // console.log('=== GET TEST DETAILS ===')
+    // console.log('Fetching test details for ID:', id)
+    // console.log('ID type:', typeof id)
+    // console.log('ID length:', id.length)
+    
+    if (!ObjectId.isValid(id)) {
+      console.log('Invalid test ID:', id)
+      return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
+    }
+
+    const db = await connectDB()
+    
+    // Lấy thông tin bài kiểm tra
+    const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
+    // console.log('Found test:', test ? 'Yes' : 'No')
+    // console.log('Test title:', test?.title)
+    
+    if (!test) {
+      console.log('Test not found with ID:', id)
+      return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    // Lấy danh sách attempt của bài kiểm tra này (chỉ lấy attempt có ý nghĩa)
+    console.log('Looking for attempts with testId:', id)
+    console.log('Test creator (to exclude):', test.createdBy)
+    
+    // Sử dụng collection testAttempt, chỉ lấy attempt đã hoàn thành hoặc có điểm
+    const attempts = await db.collection('testAttempt').find({ 
+      $and: [
+        {
+          $or: [
+            { testId: id },
+            { testId: new ObjectId(id) }
+          ]
+        },
+        { studentId: { $ne: test.createdBy } },  // Loại bỏ attempt của giáo viên ra đề
+        {
+          $or: [
+            { status: 'completed' },
+            { status: 'time-up' },
+            { status: 'terminated-cheating' },
+            { isCompleted: true },
+            { score: { $exists: true, $ne: null, $gt: 0 } } // Hoặc có điểm số
+          ]
+        }
+      ]
+    }).sort({ startTime: 1 }).toArray()  // Sắp xếp từ cũ đến mới
+    console.log('Found meaningful attempts for this test (completed/scored only):', attempts.length)
+    
+    if (attempts.length > 0) {
+      console.log('Sample attempts for this test:', attempts.slice(0, 2).map(a => ({ 
+        testId: a.testId, 
+        studentName: a.studentName,
+        studentId: a.studentId,
+        startTime: a.startTime
+      })))
+    }
+
+    // Lấy TẤT CẢ attempts (không nhóm theo student)
+    console.log('Returning all attempts for each student')
+    
+    // Chuyển đổi sang array và format dữ liệu - TẤT CẢ attempts
+    const formattedAttempts = attempts.map((attempt: any) => ({
+      id: attempt._id.toString(),
+      studentId: attempt.studentId,
+      studentName: attempt.studentName,
+      startTime: attempt.startTime,
+      endTime: attempt.endTime,
+      status: attempt.status,
+      score: attempt.score,
+      correctAnswers: attempt.correctAnswers,
+      totalQuestions: attempt.totalQuestions,
+      warningCount: attempt.warningCount || 0,
+      violations: Array.isArray(attempt.violations) ? attempt.violations : (attempt.violations ? [attempt.violations] : []),
+      ipAddress: attempt.ipAddress,
+      userAgent: attempt.userAgent
+    }))
+
+    // Đếm số học sinh duy nhất (để thống kê chính xác)
+    const uniqueStudents = new Set(formattedAttempts.map(a => a.studentId)).size
+
+    // Debug violations data
+    formattedAttempts.forEach(attempt => {
+      if (attempt.violations && attempt.violations.length > 0) {
+        console.log(`🚨 Student ${attempt.studentName} violations:`, {
+          type: typeof attempt.violations,
+          isArray: Array.isArray(attempt.violations),
+          data: attempt.violations
+        })
+      }
+    })
+
+    // Thống kê
+    const stats = {
+      totalStudents: uniqueStudents, // Số học sinh duy nhất
+      inProgress: formattedAttempts.filter(a => a.status === 'in-progress').length,
+      completed: formattedAttempts.filter(a => a.status === 'completed').length,
+      timeUp: formattedAttempts.filter(a => a.status === 'time-up').length,
+      averageScore: formattedAttempts.filter(a => a.score !== null)
+        .reduce((sum, a) => sum + (a.score || 0), 0) / 
+        Math.max(formattedAttempts.filter(a => a.score !== null).length, 1),
+      passRate: formattedAttempts.filter(a => a.score !== null && a.score >= (test.passingScore || 50) / 10).length /
+        Math.max(formattedAttempts.filter(a => a.score !== null).length, 1) * 100
+    }
+
+    const response = {
+      test: {
+        id: test._id.toString(),
+        title: test.title,
+        description: test.description,
+        password: test.password,
+        duration: test.duration,
+        totalQuestions: test.totalQuestions,
+        passingScore: test.passingScore,
+        allowReview: test.allowReview,
+        showResults: test.showResults,
+        maxAttempts: test.maxAttempts || -1,
+        isPublic: test.isPublic,
+        startDate: test.startDate,
+        endDate: test.endDate,
+        createdAt: test.createdAt,
+        updatedAt: test.updatedAt
+      },
+      attempts: formattedAttempts,
+      stats
+    }
+
+    return NextResponse.json(response)
+  } catch (error) {
+    console.error('Error fetching test details:', error)
+    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+  }
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    // console.log('Updating test with ID:', id)
+    
+    if (!ObjectId.isValid(id)) {
+      return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
+    }
+
+    const updateData = await request.json()
+    // console.log('Update data:', updateData)
+
+    // Process date fields properly
+    const processedUpdateData = { ...updateData }
+    
+    // Convert startDate and endDate strings to Date objects if they exist
+    if (processedUpdateData.startDate) {
+      processedUpdateData.startDate = new Date(processedUpdateData.startDate)
+    }
+    if (processedUpdateData.endDate) {
+      processedUpdateData.endDate = new Date(processedUpdateData.endDate)
+    }
+
+    const db = await connectDB()
+    
+    // Cập nhật test
+    const result = await db.collection('test').updateOne(
+      { _id: new ObjectId(id) },
+      { 
+        $set: {
+          ...processedUpdateData,
+          updatedAt: new Date()
+        }
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    // Lấy test đã cập nhật
+    const updatedTest = await db.collection('test').findOne({ _id: new ObjectId(id) })
+    
+    if (!updatedTest) {
+      return NextResponse.json({ message: 'Test not found after update' }, { status: 404 })
+    }
+    
+    console.log('Test updated successfully')
+    return NextResponse.json({
+      id: updatedTest._id.toString(),
+      title: updatedTest.title,
+      description: updatedTest.description,
+      duration: updatedTest.duration,
+      totalQuestions: updatedTest.totalQuestions,
+      passingScore: updatedTest.passingScore,
+      allowReview: updatedTest.allowReview,
+      showResults: updatedTest.showResults,
+      startDate: updatedTest.startDate,
+      endDate: updatedTest.endDate,
+      createdAt: updatedTest.createdAt,
+      updatedAt: updatedTest.updatedAt
+    })
+  } catch (error) {
+    console.error('Error updating test:', error)
+    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    // console.log('Deleting/hiding test with ID:', id)
+    
+    if (!ObjectId.isValid(id)) {
+      return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
+    }
+
+    const db = await connectDB()
+    
+    // Lấy thông tin bài kiểm tra để biết ai là người tạo
+    const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
+    
+    if (!test) {
+      return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    // Kiểm tra xem có học sinh nào (không phải giáo viên tạo bài) đã làm bài này chưa
+    const attemptCount = await db.collection('testAttempt').countDocuments({ 
+      $or: [
+        { testId: id },
+        { testId: new ObjectId(id) }
+      ],
+      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giáo viên ra đề
+    })
+    console.log('Found attempts count (excluding test creator):', attemptCount)
+
+    if (attemptCount === 0) {
+      // Không có học sinh nào làm (chỉ có giáo viên hoặc không ai làm) -> xóa hoàn toàn
+      const result = await db.collection('test').deleteOne({ _id: new ObjectId(id) })
+      
+      if (result.deletedCount === 0) {
+        return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+      }
+      
+      console.log('Test deleted permanently (no student attempts)')
+      return NextResponse.json({ 
+        message: 'Test deleted permanently',
+        type: 'deleted'
+      })
+    } else {
+      // Có học sinh đã làm -> chỉ ẩn đi
+      const result = await db.collection('test').updateOne(
+        { _id: new ObjectId(id) },
+        { 
+          $set: {
+            isHidden: true,
+            hiddenAt: new Date(),
+            updatedAt: new Date()
+          }
+        }
+      )
+
+      if (result.matchedCount === 0) {
+        return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+      }
+
+      console.log('Test hidden from view (has student attempts)')
+      return NextResponse.json({ 
+        message: 'Test hidden from view',
+        type: 'hidden',
+        attemptCount
+      })
+    }
+  } catch (error) {
+    console.error('Error deleting/hiding test:', error)
+    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+  }
+}

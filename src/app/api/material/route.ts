@@ -1,0 +1,318 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { connectDB } from '@/lib/mongodb'
+import { ObjectId } from 'mongodb'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+import { extractTextFromFile } from '../../../lib/extractionAnalyzer'
+import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
+import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
+
+// POST - Upload and process material
+export async function POST(request: NextRequest) {
+  try {
+    const formData = await request.formData()
+    const file = formData.get('file') as File
+    const lessonId = formData.get('lessonId') as string
+    const classroomId = formData.get('classroomId') as string
+    const title = formData.get('title') as string
+    const description = formData.get('description') as string
+    const uploadedBy = formData.get('uploadedBy') as string
+
+    if (!file || !lessonId || !classroomId || !uploadedBy) {
+      return NextResponse.json(
+        { message: 'File, lessonId, classroomId, and uploadedBy are required' },
+        { status: 400 }
+      )
+    }
+
+    // Validate file type
+    const allowedTypes = [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/msword',
+      'image/jpeg',
+      'image/png',
+      'image/jpg'
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json(
+        { message: 'Unsupported file type. Only PDF, DOCX, DOC, JPG, PNG are allowed' },
+        { status: 400 }
+      )
+    }
+
+    // Create upload directory
+    const uploadDir = path.join(process.cwd(), 'uploads', 'materials')
+    await mkdir(uploadDir, { recursive: true })
+
+    // Generate unique filename
+    const fileExtension = path.extname(file.name)
+    const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}${fileExtension}`
+    const filePath = path.join(uploadDir, fileName)
+
+    // Save file
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+    await writeFile(filePath, buffer)
+
+    // Create material record
+    const db = await connectDB()
+    const materialsCollection = db.collection('lesson_materials')
+
+    const newMaterial = {
+      lessonId,
+      classroomId,
+      title: title || file.name,
+      description: description || '',
+      fileName,
+      originalFileName: file.name,
+      fileSize: file.size,
+      fileType: file.type,
+      filePath,
+      extractedText: '',
+      chunks: [],
+      uploadedBy,
+      uploadedAt: new Date().toISOString(),
+      isProcessed: false,
+      processingStatus: 'pending',
+      metadata: {
+        totalPages: 0,
+        hasImages: false,
+        imageCount: 0,
+        ocrPages: [],
+        extractionMethod: 'text',
+        language: 'vi',
+        processingTime: 0
+      }
+    }
+
+    const result = await materialsCollection.insertOne(newMaterial)
+    const materialId = result.insertedId.toString()
+
+    // Start processing in background
+    processFileInBackground(materialId, filePath, file.type)
+
+    return NextResponse.json({
+      message: 'Material uploaded successfully. Processing started.',
+      materialId,
+      material: {
+        ...newMaterial,
+        _id: materialId
+      }
+    }, { status: 201 })
+  } catch (error) {
+    console.error('Error uploading material:', error)
+    return NextResponse.json(
+      { message: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+// Background processing function
+async function processFileInBackground(materialId: string, filePath: string, fileType: string) {
+  try {
+    console.log(`Starting background processing for material ${materialId}`)
+    console.log(`File path: ${filePath}`)
+    console.log(`File type: ${fileType}`)
+
+    // Check if file exists before processing
+    const fs = require('fs')
+    if (!fs.existsSync(filePath)) {
+      throw new Error(`File not found at path: ${filePath}`)
+    }
+
+    const db = await connectDB()
+    const materialsCollection = db.collection('lesson_materials')
+    const chunksCollection = db.collection('text_chunks')
+
+    // Update status to processing
+    await materialsCollection.updateOne(
+      { _id: new ObjectId(materialId) },
+      { 
+        $set: { 
+          processingStatus: 'processing',
+          updatedAt: new Date().toISOString()
+        } 
+      }
+    )
+
+    const startTime = Date.now()
+    let extractedText = ''
+    let metadata: any = {
+      totalPages: 0,
+      hasImages: false,
+      imageCount: 0,
+      ocrPages: [],
+      extractionMethod: 'text',
+      language: 'vi',
+      processingTime: 0
+    }
+
+    // Extract text based on file type
+    if (fileType === 'application/pdf' || fileType.includes('word')) {
+      // Try text extraction first
+      try {
+        console.log(`Attempting text extraction for: ${filePath}`)
+        const textResult = await extractTextFromFile(filePath, fileType)
+        extractedText = textResult.text
+        metadata = { ...metadata, ...textResult.metadata }
+        console.log(`Text extraction successful, length: ${extractedText.length}`)
+
+        // If text is too short, try OCR
+        if (extractedText.length < 100) {
+          console.log('Text too short, trying OCR...')
+          try {
+            const ocrResult = await processWithOCR(filePath)
+            if (ocrResult.text && ocrResult.text.length > extractedText.length) {
+              extractedText = ocrResult.text
+              metadata = { 
+                ...metadata, 
+                ...ocrResult.metadata,
+                extractionMethod: 'mixed'
+              }
+            }
+          } catch (ocrError) {
+            console.warn('OCR fallback failed:', ocrError)
+            // Keep the original text even if short
+          }
+        }
+      } catch (error) {
+        console.error('Text extraction failed:', error)
+        // Fallback to OCR
+        try {
+          console.log('Trying OCR as fallback...')
+          const ocrResult = await processWithOCR(filePath)
+          extractedText = ocrResult.text
+          metadata = { 
+            ...metadata, 
+            ...ocrResult.metadata,
+            extractionMethod: 'ocr'
+          }
+        } catch (ocrError) {
+          console.error('Both text and OCR extraction failed:', ocrError)
+          extractedText = `Failed to extract text from ${fileType} file. Error: ${error instanceof Error ? error.message : 'Unknown error'}`
+          metadata.extractionMethod = 'failed'
+        }
+      }
+    } else if (fileType.includes('image')) {
+      // Image files - use OCR directly
+      try {
+        const ocrResult = await processWithOCR(filePath)
+        extractedText = ocrResult.text
+        metadata = { 
+          ...metadata, 
+          ...ocrResult.metadata,
+          extractionMethod: 'ocr',
+          hasImages: true,
+          imageCount: 1
+        }
+      } catch (error) {
+        console.error('Image OCR failed:', error)
+        extractedText = 'Image OCR failed'
+        metadata = { 
+          ...metadata,
+          extractionMethod: 'failed',
+          hasImages: true,
+          imageCount: 1
+        }
+      }
+    }
+
+    // Process text into chunks if extraction was successful
+    let chunksWithEmbeddings: any[] = []
+    if (extractedText && extractedText.length > 10 && !extractedText.includes('failed')) {
+      try {
+        const chunks = await chunkText(extractedText, materialId)
+        chunksWithEmbeddings = await generateEmbeddings(chunks)
+
+        // Save chunks to database
+        if (chunksWithEmbeddings.length > 0) {
+          await chunksCollection.insertMany(chunksWithEmbeddings)
+        }
+      } catch (chunkError) {
+        console.error('Chunking/embedding failed:', chunkError)
+        // Continue without chunks
+      }
+    }
+
+    const processingTime = Math.round((Date.now() - startTime) / 1000)
+    metadata.processingTime = processingTime
+
+    // Update material with results
+    await materialsCollection.updateOne(
+      { _id: new ObjectId(materialId) },
+      { 
+        $set: { 
+          extractedText,
+          chunks: chunksWithEmbeddings.map(chunk => chunk._id.toString()),
+          isProcessed: true,
+          processingStatus: 'completed',
+          metadata,
+          updatedAt: new Date().toISOString()
+        } 
+      }
+    )
+
+    console.log(`Material ${materialId} processed successfully in ${processingTime}s`)
+  } catch (error) {
+    console.error(`Error processing material ${materialId}:`, error)
+    
+    // Update status to failed
+    const db = await connectDB()
+    const materialsCollection = db.collection('lesson_materials')
+    
+    await materialsCollection.updateOne(
+      { _id: new ObjectId(materialId) },
+      { 
+        $set: { 
+          processingStatus: 'failed',
+          processingError: error instanceof Error ? error.message : 'Unknown error',
+          updatedAt: new Date().toISOString()
+        } 
+      }
+    )
+  }
+}
+
+// GET - Fetch materials
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const lessonId = searchParams.get('lessonId')
+    const classroomId = searchParams.get('classroomId')
+
+    if (!lessonId && !classroomId) {
+      return NextResponse.json(
+        { message: 'Either lessonId or classroomId is required' },
+        { status: 400 }
+      )
+    }
+
+    const db = await connectDB()
+    const materialsCollection = db.collection('lesson_materials')
+
+    const filter: any = {}
+    if (lessonId) filter.lessonId = lessonId
+    if (classroomId) filter.classroomId = classroomId
+
+    const materials = await materialsCollection
+      .find(filter)
+      .sort({ uploadedAt: -1 })
+      .toArray()
+
+    return NextResponse.json({
+      materials: materials.map((material: any) => ({
+        ...material,
+        _id: material._id.toString()
+      }))
+    })
+  } catch (error) {
+    console.error('Error fetching materials:', error)
+    return NextResponse.json(
+      { message: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

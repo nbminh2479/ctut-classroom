@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/update-timer",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/auto-submit", 
+      "schedule": "*/2 * * * *"
+    }
+  ]
+}

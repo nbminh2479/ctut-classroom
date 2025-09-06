@@ -1,0 +1,435 @@
+'use client'
+
+import React, { createContext, useContext, useState, useEffect } from 'react'
+import type { AuthUser } from '../types'
+
+interface AuthContextType {
+  user: AuthUser | null
+
+  login: (emailOrUsername: string, password: string) => Promise<{ 
+    success: boolean; 
+    error?: string;
+    code?: string; // Thêm code để phân biệt loại lỗi
+  }>
+
+ 
+
+  register: (userData: {
+    username: string
+    email: string
+    password: string
+    fullName: string
+    role: 'teacher' | 'student'
+    verificationCode?: string
+  }) => Promise<{ success: boolean; error?: string }>
+  updateProfile: (userData: {
+    fullName: string
+    email: string
+    username: string
+  }) => Promise<{ success: boolean; error?: string }>
+  
+  updateProfileWithVerification: (userData: {
+    fullName?: string
+    email?: string
+    verificationCode: string
+  }) => Promise<{ success: boolean; error?: string }>
+  
+  sendProfileVerification: (userData: {
+    fullName?: string
+    email?: string
+  }) => Promise<{ success: boolean; error?: string }>
+  
+  changePasswordWithVerification: (passwordData: {
+    currentPassword: string
+    newPassword: string
+    verificationCode: string
+  }) => Promise<{ success: boolean; error?: string }>
+  
+  sendPasswordVerification: (currentPassword: string) => Promise<{ success: boolean; error?: string }>
+  logout: () => void
+  loading: boolean
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    // Kiểm tra localStorage để khôi phục session
+    const savedUser = localStorage.getItem('auth_user')
+    if (savedUser) {
+      try {
+        const user = JSON.parse(savedUser)
+        // Đảm bảo user có id (từ _id nếu cần)
+        if (user._id && !user.id) {
+          user.id = user._id.toString()
+        }
+        setUser(user)
+      } catch (error) {
+        console.error('Error parsing saved user:', error)
+        localStorage.removeItem('auth_user')
+      }
+    }
+    setLoading(false)
+  }, [])
+
+
+  const login = async (emailOrUsername: string, password: string): Promise<{ 
+    success: boolean; 
+    error?: string;
+    code?: string;
+  }> => {
+
+
+
+    try {
+      setLoading(true)
+      
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ emailOrUsername, password }),
+      })
+
+      if (response.ok) {
+        const userData = await response.json()
+        
+        // Đảm bảo user có id (từ _id nếu cần)
+        const user = userData.user
+        if (user._id && !user.id) {
+          user.id = user._id.toString()
+        }
+        setUser(user)
+        localStorage.setItem('auth_user', JSON.stringify(user))
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+
+        return { 
+          success: false, 
+          error: errorData.message || 'Đăng nhập thất bại',
+          code: errorData.code // Trả về code từ API
+        }
+
+        
+
+      }
+    } catch {
+      // For now, simulate login with dummy data
+      if ((emailOrUsername === 'teacher@test.com' || emailOrUsername === 'teacher_demo') && password === '123456') {
+        const dummyUser: AuthUser = {
+          id: '1',
+          username: 'teacher_demo',
+          email: 'teacher@test.com',
+          role: 'teacher',
+          fullName: 'Giáo viên Demo',
+          avatar: undefined
+        }
+        setUser(dummyUser)
+        localStorage.setItem('auth_user', JSON.stringify(dummyUser))
+        // Set cookie for middleware
+        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        return { success: true }
+      } else if ((emailOrUsername === 'student@test.com' || emailOrUsername === 'student_demo') && password === '123456') {
+        const dummyUser: AuthUser = {
+          id: '2',
+          username: 'student_demo',
+          email: 'student@test.com',
+          role: 'student',
+          fullName: 'Học sinh Demo',
+          avatar: undefined
+        }
+        setUser(dummyUser)
+        localStorage.setItem('auth_user', JSON.stringify(dummyUser))
+        // Set cookie for middleware
+        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        return { success: true }
+
+      } else if ((emailOrUsername === 'admin@ctut.edu.vn' || emailOrUsername === 'admin') && password === '123456') {
+        const dummyUser: AuthUser = {
+          id: '3',
+          username: 'admin',
+          email: 'admin@ctut.edu.vn',
+          role: 'admin',
+          fullName: 'Administrator',
+          avatar: undefined
+        }
+        setUser(dummyUser)
+        localStorage.setItem('auth_user', JSON.stringify(dummyUser))
+        // Set cookie for middleware
+        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        return { success: true }
+
+      }
+      return { success: false, error: 'Email/Username hoặc mật khẩu không đúng' }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const register = async (userData: {
+    username: string
+    email: string
+    password: string
+    fullName: string
+    role: 'teacher' | 'student'
+    verificationCode?: string
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      setLoading(true)
+
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData),
+      })
+
+      if (response.ok) {
+        await response.json()
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Đăng ký thất bại' }
+      }
+    } catch (error) {
+      console.error('Register error:', error)
+      return { success: false, error: 'Lỗi kết nối. Vui lòng thử lại.' }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const updateProfile = async (userData: {
+    fullName: string
+    email: string
+    username: string
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      setLoading(true)
+
+      if (!user) {
+        return { success: false, error: 'Không tìm thấy thông tin user' }
+      }
+
+      const response = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          ...userData
+        }),
+      })
+
+      if (response.ok) {
+        await response.json()
+        // Cập nhật user context với thông tin mới
+        const updatedUser = {
+          ...user,
+          fullName: userData.fullName,
+          email: userData.email,
+          username: userData.username
+        }
+        setUser(updatedUser)
+        localStorage.setItem('auth_user', JSON.stringify(updatedUser))
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Cập nhật thất bại' }
+      }
+    } catch {
+      return { success: false, error: 'Lỗi kết nối mạng' }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const sendProfileVerification = async (userData: {
+    fullName?: string
+    email?: string
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      if (!user) {
+        return { success: false, error: 'Không tìm thấy thông tin user' }
+      }
+
+      const response = await fetch('/api/user/profile/update-with-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          currentEmail: user.email,
+          action: 'send_verification',
+          ...userData
+        }),
+      })
+
+      if (response.ok) {
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Gửi mã xác nhận thất bại' }
+      }
+    } catch {
+      return { success: false, error: 'Lỗi kết nối mạng' }
+    }
+  }
+
+  const updateProfileWithVerification = async (userData: {
+    fullName?: string
+    email?: string
+    verificationCode: string
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      setLoading(true)
+
+      if (!user) {
+        return { success: false, error: 'Không tìm thấy thông tin user' }
+      }
+
+      const response = await fetch('/api/user/profile/update-with-verification', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          currentEmail: user.email,
+          ...userData
+        }),
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        // Cập nhật user context với thông tin mới
+        const updatedUser = {
+          ...user,
+          fullName: userData.fullName || user.fullName,
+          email: userData.email || user.email
+        }
+        setUser(updatedUser)
+        localStorage.setItem('auth_user', JSON.stringify(updatedUser))
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Cập nhật thất bại' }
+      }
+    } catch {
+      return { success: false, error: 'Lỗi kết nối mạng' }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const sendPasswordVerification = async (currentPassword: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      if (!user) {
+        return { success: false, error: 'Không tìm thấy thông tin user' }
+      }
+
+      const response = await fetch('/api/user/change-password/with-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          email: user.email,
+          action: 'send_verification',
+          currentPassword: currentPassword
+        }),
+      })
+
+      if (response.ok) {
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Gửi mã xác nhận thất bại' }
+      }
+    } catch {
+      return { success: false, error: 'Lỗi kết nối mạng' }
+    }
+  }
+
+  const changePasswordWithVerification = async (passwordData: {
+    currentPassword: string
+    newPassword: string
+    verificationCode: string
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      setLoading(true)
+
+      if (!user) {
+        return { success: false, error: 'Không tìm thấy thông tin user' }
+      }
+
+      const response = await fetch('/api/user/change-password/with-verification', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          email: user.email,
+          ...passwordData
+        }),
+      })
+
+      if (response.ok) {
+        return { success: true }
+      } else {
+        const errorData = await response.json()
+        return { success: false, error: errorData.message || 'Đổi mật khẩu thất bại' }
+      }
+    } catch {
+      return { success: false, error: 'Lỗi kết nối mạng' }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const logout = () => {
+    setUser(null)
+    localStorage.removeItem('auth_user')
+    // Remove cookie
+    document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    // Chuyển hướng về trang chủ sau khi đăng xuất
+    window.location.href = '/'
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        login,
+        register,
+        updateProfile,
+        updateProfileWithVerification,
+        sendProfileVerification,
+        changePasswordWithVerification,
+        sendPasswordVerification,
+        logout,
+        loading,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext)
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider')
+  }
+  return context
+}

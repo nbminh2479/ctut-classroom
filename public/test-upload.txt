@@ -1,0 +1,17 @@
+Đây là file text đơn giản để test upload và xử lý tài liệu.
+
+# Tiêu đề test
+
+Nội dung test để kiểm tra hệ thống xử lý tài liệu:
+
+1. Upload file
+2. Xử lý nội dung
+3. Tạo chunks cho RAG
+4. Chat với AI
+
+Đây là nội dung mẫu để AI có thể trả lời các câu hỏi về file này.
+
+## Thông tin test
+- Loại file: TXT
+- Mục đích: Test upload
+- Ngày tạo: 2025-09-03

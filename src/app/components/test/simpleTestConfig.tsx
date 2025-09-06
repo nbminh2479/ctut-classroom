@@ -1,0 +1,478 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import {MdQuiz, MdSettings, MdLock, MdCalendarToday } from 'react-icons/md'
+import type { SimpleTestConfig, Question } from '../../types'
+
+// Utility functions để xử lý datetime-local chính xác  
+const formatDateTimeLocal = (date: Date | string): string => {
+  const dateObj = date instanceof Date ? date : new Date(date)
+  
+  // Lấy thời gian địa phương (không chuyển sang UTC)
+  const year = dateObj.getFullYear()
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const day = String(dateObj.getDate()).padStart(2, '0')
+  const hours = String(dateObj.getHours()).padStart(2, '0')
+  const minutes = String(dateObj.getMinutes()).padStart(2, '0')
+  
+  return `${year}-${month}-${day}T${hours}:${minutes}`
+}
+
+const parseDateTimeLocal = (dateTimeLocalString: string): Date => {
+  // Parse datetime-local value thành Date object mà không bị ảnh hưởng bởi timezone
+  const [datePart, timePart] = dateTimeLocalString.split('T') 
+  const [year, month, day] = datePart.split('-').map(Number)
+  const [hours, minutes] = timePart.split(':').map(Number)
+  
+  // Tạo Date object với thời gian địa phương chính xác
+  return new Date(year, month - 1, day, hours, minutes)
+}
+
+interface Props {
+  questions: Question[]
+  onConfigSave: (config: SimpleTestConfig, selectedQuestions: Question[]) => void
+  currentUser?: { id: string; fullName: string }
+}
+
+export default function SimpleTestConfig({ questions, onConfigSave, currentUser }: Props) {
+  const [config, setConfig] = useState<Partial<SimpleTestConfig>>({
+    title: '',
+    description: '',
+    password: '',
+    duration: 60,
+    maxAttempts: 1,
+    allowReview: true,
+    totalQuestions: Math.min(questions.length, 20),
+    randomizeQuestions: true,
+    showResults: true,
+    isPublic: false
+  })
+
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [errors, setErrors] = useState<string[]>([])
+
+  useEffect(() => {
+    validateConfig()
+  }, [config])
+
+  const validateConfig = () => {
+    const newErrors: string[] = []
+    
+    if (!config.title?.trim()) {
+      newErrors.push('Vui lòng nhập tên bài kiểm tra')
+    }
+    
+    if (!config.password?.trim()) {
+      newErrors.push('Vui lòng nhập mật khẩu bài kiểm tra')
+    }
+    
+    if (!config.duration || config.duration <= 0) {
+      newErrors.push('Thời gian làm bài phải lớn hơn 0')
+    }
+    
+    if (!config.totalQuestions || config.totalQuestions <= 0) {
+      newErrors.push('Số lượng câu hỏi phải lớn hơn 0')
+    }
+    
+    if (config.totalQuestions && config.totalQuestions > questions.length) {
+      newErrors.push(`Không đủ câu hỏi! Chỉ có ${questions.length} câu có sẵn`)
+    }
+
+    // Validation cho thời gian - TÙY CHỌN (không bắt buộc)
+    const now = new Date()
+    
+    // Chỉ validate nếu có thiết lập thời gian
+    if (config.startDate && config.endDate) {
+      const startDate = new Date(config.startDate)
+      const endDate = new Date(config.endDate)
+      
+      if (startDate >= endDate) {
+        newErrors.push('Thời gian bắt đầu phải trước thời gian kết thúc')
+      }
+      
+      if (startDate < now) {
+        newErrors.push('Thời gian bắt đầu không thể là trong quá khứ')
+      }
+    }
+    
+    // Validate nếu chỉ nhập một trong hai
+    if ((config.startDate && !config.endDate) || (!config.startDate && config.endDate)) {
+      newErrors.push('Nếu thiết lập thời gian, cần nhập cả thời gian bắt đầu và kết thúc')
+    }
+
+    setErrors(newErrors)
+  }
+
+  const handleSave = () => {
+    if (errors.length > 0) return
+    
+    if (!currentUser?.id) {
+      alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
+      return
+    }
+    
+    const fullConfig: SimpleTestConfig = {
+      ...config,
+      id: Date.now().toString(),
+      createdBy: currentUser.id,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as SimpleTestConfig
+    
+    // Debug logs để kiểm tra showResults
+    console.log('🔍 DEBUG - SimpleTestConfig saving:')
+    console.log('- config.showResults:', config.showResults)
+    console.log('- config.allowReview:', config.allowReview)
+    console.log('- fullConfig.showResults:', fullConfig.showResults)
+    console.log('- fullConfig.allowReview:', fullConfig.allowReview)
+    console.log('- fullConfig object:', fullConfig)
+    
+    // Chọn ngẫu nhiên câu hỏi theo số lượng đã cấu hình
+    const shuffleArray = (array: Question[]): Question[] => {
+      const shuffled = [...array]
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+      }
+      return shuffled
+    }
+    
+    const selectedQuestions = config.randomizeQuestions 
+      ? shuffleArray(questions).slice(0, config.totalQuestions || questions.length)
+      : questions.slice(0, config.totalQuestions || questions.length)
+    
+    console.log('Saving test config:', fullConfig) // Debug log
+    console.log('Selected questions:', selectedQuestions.length) // Debug log
+    onConfigSave(fullConfig, selectedQuestions)
+  }
+
+  return (
+    <div className="bg-white rounded-xl shadow-lg p-6 max-w-4xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <MdQuiz className="text-blue-600" size={28} />
+        <h2 className="text-2xl font-bold text-gray-800">
+          Tạo bài kiểm tra
+        </h2>
+      </div>
+
+      {/* Thông tin cơ bản */}
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Tên bài kiểm tra *
+            </label>
+            <input
+              type="text"
+              value={config.title || ''}
+              onChange={(e) => setConfig(prev => ({ ...prev, title: e.target.value }))}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Nhập tên bài kiểm tra..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Thời gian làm bài (phút) *
+            </label>
+            <input
+              type="number"
+              min="1"
+              value={config.duration || ''}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === '') {
+                  // Cho phép xóa hoàn toàn để nhập lại
+                  setConfig(prev => ({ ...prev, duration: 0 }))
+                } else if (/^\d+$/.test(value)) {
+                  // Chỉ chấp nhận số nguyên dương
+                  const numValue = parseInt(value, 10)
+                  setConfig(prev => ({ ...prev, duration: numValue }))
+                }
+              }}
+              onKeyDown={(e) => {
+                // Chặn tất cả ký tự không phải số
+                if (!/[\d]/.test(e.key) && 
+                    !['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                  e.preventDefault()
+                }
+              }}
+              onPaste={(e) => {
+                // Chặn paste nội dung không phải số
+                const paste = e.clipboardData.getData('text')
+                if (!/^\d+$/.test(paste)) {
+                  e.preventDefault()
+                }
+              }}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Nhập thời gian làm bài"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Số câu hỏi *
+            </label>
+            <input
+              type="number"
+              min="1"
+              max={questions.length}
+              value={config.totalQuestions || ''}
+              onChange={(e) => setConfig(prev => ({ ...prev, totalQuestions: parseInt(e.target.value) || 0 }))}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Tối đa: {questions.length.toLocaleString()} câu có sẵn
+              {questions.length >= 1000 && (
+                <span className="text-green-600 font-medium"> (Bộ câu hỏi lớn)</span>
+              )}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Mật khẩu bài kiểm tra *
+            </label>
+            <div className="relative">
+              <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
+              <input
+                type="text"
+                value={config.password || ''}
+                onChange={(e) => setConfig(prev => ({ ...prev, password: e.target.value }))}
+                className="w-full pl-10 border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Nhập mật khẩu..."
+              />
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              Học sinh cần nhập mật khẩu này để làm bài
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả</label>
+          <textarea
+            value={config.description || ''}
+            onChange={(e) => setConfig(prev => ({ ...prev, description: e.target.value }))}
+            rows={3}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder="Mô tả về bài kiểm tra..."
+          />
+        </div>
+
+        {/* Tùy chọn nâng cao */}
+        <div>
+          <button
+            onClick={() => setShowAdvanced(!showAdvanced)}
+            className="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium"
+          >
+            <MdSettings size={16} />
+            Tùy chọn nâng cao
+            <span className={`transform transition-transform ${showAdvanced ? 'rotate-180' : ''}`}>
+              ▼
+            </span>
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-4 space-y-4 p-4 bg-gray-50 rounded-lg">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <MdCalendarToday className="inline mr-1" size={14} />
+                    Thời gian bắt đầu <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={config.startDate ? formatDateTimeLocal(config.startDate) : ''}
+                    onChange={(e) => setConfig(prev => ({ 
+                      ...prev, 
+                      startDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined 
+                    }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    min={formatDateTimeLocal(new Date())}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    {config.startDate ? (
+                      <>Bắt đầu: {new Date(config.startDate).toLocaleString('vi-VN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                      })}</>
+                    ) : (
+                      'VD: 02/08/2025 13:30 (Bắt buộc nhập)'
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <MdCalendarToday className="inline mr-1" size={14} />
+                    Hạn làm bài <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={config.endDate ? formatDateTimeLocal(config.endDate) : ''}
+                    onChange={(e) => setConfig(prev => ({ 
+                      ...prev, 
+                      endDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined 
+                    }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    min={config.startDate ? formatDateTimeLocal(config.startDate) : formatDateTimeLocal(new Date())}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    {config.endDate ? (
+                      <>Kết thúc: {new Date(config.endDate).toLocaleString('vi-VN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                      })}</>
+                    ) : (
+                      'VD: 03/08/2025 12:30 (Bắt buộc nhập)'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Số lần làm bài tối đa
+                  </label>
+                  <div className="space-y-2">
+                    <input
+                      type="number"
+                      min="1"
+                      value={config.maxAttempts === -1 ? '' : config.maxAttempts || ''}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        if (value === '') {
+                          // Cho phép xóa hoàn toàn để nhập số mới
+                          setConfig(prev => ({ ...prev, maxAttempts: '' as any }))
+                        } else {
+                          const num = parseInt(value)
+                          if (num > 0) {
+                            setConfig(prev => ({ ...prev, maxAttempts: num }))
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // Nếu blur mà input rỗng thì set về 1
+                        if (e.target.value === '' && config.maxAttempts !== -1) {
+                          setConfig(prev => ({ ...prev, maxAttempts: 1 }))
+                        }
+                      }}
+                      placeholder="Nhập số lần làm bài (tối thiểu 1)"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                      disabled={config.maxAttempts === -1}
+                    />
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={config.maxAttempts === -1}
+                        onChange={(e) => setConfig(prev => ({ 
+                          ...prev, 
+                          maxAttempts: e.target.checked ? -1 : 1 
+                        }))}
+                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-gray-700">Không giới hạn (ôn tập)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Điểm qua môn (thang 10)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={config.passingScore ? (config.passingScore / 10).toFixed(1) : ''}
+                    onChange={(e) => setConfig(prev => ({ 
+                      ...prev, 
+                      passingScore: parseFloat(e.target.value) ? Math.round(parseFloat(e.target.value) * 10) : undefined 
+                    }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Ví dụ: 5.0"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Nhập điểm từ 0.0 đến 10.0</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={config.allowReview}
+                      onChange={(e) => setConfig(prev => ({ ...prev, allowReview: e.target.checked }))}
+                      className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-gray-700">Cho phép xem lại</span>
+                  </label>
+
+              
+
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={config.showResults}
+                    onChange={(e) => setConfig(prev => ({ ...prev, showResults: e.target.checked }))}
+                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-sm text-gray-700">Hiển thị kết quả ngay</span>
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Hiển thị lỗi */}
+      {errors.length > 0 && (
+        <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <h4 className="text-red-800 font-medium mb-2">Vui lòng kiểm tra lại:</h4>
+          <ul className="text-red-700 text-sm space-y-1">
+            {errors.map((error, index) => (
+              <li key={index}>• {error}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Thông tin và nút tạo */}
+      <div className="mt-6 pt-6 border-t border-gray-200">
+        <div className="flex justify-between items-center">
+          <div className="text-sm text-gray-600">
+            <p>
+              <span className="font-medium">Câu hỏi có sẵn:</span> {questions.length.toLocaleString()}
+            </p>
+            <p>
+              <span className="font-medium">Sẽ lấy ngẫu nhiên:</span> {config.totalQuestions || 0} câu
+            </p>
+          </div>
+          
+          <button
+            onClick={handleSave}
+            disabled={errors.length > 0}
+            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition flex items-center gap-2 font-medium"
+          >
+            <MdQuiz size={20} />
+            Tạo bài kiểm tra
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

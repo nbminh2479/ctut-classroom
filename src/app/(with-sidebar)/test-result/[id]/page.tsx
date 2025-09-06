@@ -1,0 +1,315 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useAuth } from '../../../contexts/authContext'
+import { MdArrowBack, MdCheckCircle, MdCancel, MdAccessTime, MdScore, MdWarning } from 'react-icons/md'
+
+interface Question {
+  _id: string
+  questionText: string
+  question: string
+  answer: string[]
+  correctAnswer: string
+}
+
+interface TestResult {
+  _id: string
+  testId: string
+  testTitle: string
+  studentName: string
+  score: number
+  totalQuestions: number
+  correctAnswers: number
+  duration: number
+  timeTaken: number
+  status: string
+  startTime: string
+  endTime: string
+  attemptNumber: number
+  warningCount: number
+  violations: string[]
+  answers: Array<{
+    questionId: string
+    selectedAnswer: string
+  }>
+  questions: Question[]
+  allowReview: boolean
+}
+
+export default function TestResultPage() {
+  const params = useParams()
+  const router = useRouter()
+  const { user } = useAuth()
+  const [result, setResult] = useState<TestResult | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (user?.role !== 'student') {
+      router.push('/dashboard')
+      return
+    }
+    
+    if (params.id) {
+      fetchTestResult(params.id as string)
+    }
+  }, [params.id, user, router])
+
+  const fetchTestResult = async (attemptId: string) => {
+    try {
+      const userId = user?.id || (user as any)?._id
+      const response = await fetch(`/api/test-attempt/result/${attemptId}?userId=${userId}`)
+      
+      if (response.ok) {
+        const data = await response.json()
+        setResult(data.result)
+      } else {
+        const errorData = await response.json()
+        setError(errorData.message || 'Không thể tải kết quả bài kiểm tra')
+      }
+    } catch (error) {
+      console.error('Error fetching test result:', error)
+      setError('Có lỗi xảy ra khi tải dữ liệu')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleString('vi-VN')
+  }
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60)
+    const remainingSeconds = seconds % 60
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
+  }
+
+  const getAnswerStatus = (question: Question, userAnswer: string) => {
+    // Lấy đáp án đúng
+    let correctAnswerContent = question.correctAnswer
+    if (question.correctAnswer && question.answer) {
+      if (["A", "B", "C", "D"].includes(question.correctAnswer)) {
+        const letterIndex = question.correctAnswer.charCodeAt(0) - 65
+        if (letterIndex >= 0 && letterIndex < question.answer.length) {
+          correctAnswerContent = question.answer[letterIndex]
+        }
+      }
+    }
+
+    return {
+      isCorrect: userAnswer && correctAnswerContent && 
+                String(userAnswer).trim() === String(correctAnswerContent).trim(),
+      correctAnswer: correctAnswerContent
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-600"></div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className='h-screen flex flex-row'>
+        <main className='flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 md:mr-3 overflow-auto rounded-4xl shadow-lg'>
+          <div className="text-center py-12">
+            <MdWarning size={64} className="mx-auto text-red-400 mb-4" />
+            <h3 className="text-xl font-semibold text-gray-600 mb-2">Không thể tải kết quả</h3>
+            <p className="text-gray-500 mb-4">{error}</p>
+            <button
+              onClick={() => router.push('/test-history')}
+              className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition"
+            >
+              Quay lại lịch sử
+            </button>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  if (!result) {
+    return (
+      <div className='h-screen flex flex-row'>
+        <main className='flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 md:mr-3 overflow-auto rounded-4xl shadow-lg'>
+          <div className="text-center py-12">
+            <h3 className="text-xl font-semibold text-gray-600">Không tìm thấy kết quả</h3>
+            <button
+              onClick={() => router.push('/test-history')}
+              className="mt-4 px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition"
+            >
+              Quay lại lịch sử
+            </button>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <div className='h-screen flex flex-row'>
+      <main className='flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 md:mr-3 overflow-auto rounded-4xl shadow-lg'>
+        {/* Header */}
+        <div className="mb-6 flex items-center gap-4">
+          <button
+            onClick={() => router.push('/test-history')}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition"
+          >
+            <MdArrowBack size={20} />
+            Quay lại
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">{result.testTitle}</h1>
+            <p className="text-gray-600">Chi tiết kết quả bài kiểm tra</p>
+          </div>
+        </div>
+
+        {/* Summary Card */}
+        <div className="bg-white rounded-4xl shadow-md border border-gray-200 p-6 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="text-center">
+              <div className="flex items-center justify-center mb-2">
+                <MdScore className="text-blue-600" size={24} />
+              </div>
+              <p className="text-sm text-gray-500">Điểm số</p>
+              <p className="text-2xl font-bold text-gray-800">{result.score.toFixed(1)}/10</p>
+            </div>
+            
+            <div className="text-center">
+              <div className="flex items-center justify-center mb-2">
+                <MdCheckCircle className="text-green-600" size={24} />
+              </div>
+              <p className="text-sm text-gray-500">Câu đúng</p>
+              <p className="text-2xl font-bold text-gray-800">{result.correctAnswers}/{result.questions.length}</p>
+              <p className="text-xs text-gray-400">({result.questions.length}/{result.totalQuestions} câu đã làm)</p>
+            </div>
+            
+            <div className="text-center">
+              <div className="flex items-center justify-center mb-2">
+                <MdAccessTime className="text-orange-600" size={24} />
+              </div>
+              <p className="text-sm text-gray-500">Thời gian</p>
+              <p className="text-2xl font-bold text-gray-800">{formatDuration(result.timeTaken)}</p>
+            </div>
+            
+            <div className="text-center">
+              <div className="flex items-center justify-center mb-2">
+                <MdWarning className="text-red-600" size={24} />
+              </div>
+              <p className="text-sm text-gray-500">Cảnh báo</p>
+              <p className="text-2xl font-bold text-gray-800">{result.warningCount}</p>
+            </div>
+          </div>
+          
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
+              <div>
+                <span className="font-medium">Thời gian bắt đầu:</span>
+                <div>{formatDate(result.startTime)}</div>
+              </div>
+              <div>
+                <span className="font-medium">Thời gian kết thúc:</span>
+                <div>{formatDate(result.endTime)}</div>
+              </div>
+              <div>
+                <span className="font-medium">Lần làm thứ:</span>
+                <div>{result.attemptNumber}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Questions Review */}
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold text-gray-800">Chi tiết từng câu hỏi</h2>
+            <div className="text-sm text-gray-600 bg-blue-50 px-3 py-1 rounded-lg">
+              Hiển thị {result.questions.length} câu đã trả lời / {result.totalQuestions} câu tổng cộng
+            </div>
+          </div>
+          
+          {result.questions.length === 0 ? (
+            <div className="bg-white rounded-4xl shadow-md border border-gray-200 p-12 text-center">
+              <MdWarning size={48} className="mx-auto text-yellow-500 mb-4" />
+              <h3 className="text-lg font-medium text-gray-800 mb-2">Chưa có câu trả lời</h3>
+              <p className="text-gray-600">Bạn chưa trả lời câu hỏi nào trong bài kiểm tra này.</p>
+            </div>
+          ) : (
+            result.questions.map((question, index) => {
+              const userAnswer = result.answers.find(a => a.questionId === question._id)
+              const answerStatus = getAnswerStatus(question, userAnswer?.selectedAnswer || '')
+              
+              return (
+                <div key={question._id} className="bg-white rounded-4xl shadow-md border border-gray-200 p-6">
+                  <div className="flex items-start gap-4">
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-medium ${
+                      answerStatus.isCorrect ? 'bg-green-600' : 'bg-red-600'
+                    }`}>
+                      {index + 1}
+                    </div>
+                    
+                    <div className="flex-1">
+                      <h3 className="font-medium text-gray-800 mb-4">
+                        {question.questionText || question.question}
+                      </h3>
+                      
+                      <div className="space-y-2">
+                        {question.answer.map((answer, ansIndex) => {
+                          const isUserAnswer = userAnswer?.selectedAnswer === answer
+                          const isCorrectAnswer = answer === answerStatus.correctAnswer
+                          
+                          return (
+                            <div
+                              key={ansIndex}
+                              className={`p-3 rounded-lg border-2 transition-colors ${
+                                isCorrectAnswer
+                                  ? 'bg-green-50 border-green-200 text-green-800'
+                                  : isUserAnswer && !isCorrectAnswer
+                                  ? 'bg-red-50 border-red-200 text-red-800'
+                                  : 'bg-gray-50 border-gray-200 text-gray-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="font-medium">
+                                  {String.fromCharCode(65 + ansIndex)}.
+                                </span>
+                                <span className="flex-1">{answer}</span>
+                                
+                                {isCorrectAnswer && (
+                                  <MdCheckCircle className="text-green-600" size={20} />
+                                )}
+                                {isUserAnswer && !isCorrectAnswer && (
+                                  <MdCancel className="text-red-600" size={20} />
+                                )}
+                                {isUserAnswer && (
+                                  <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                                    Bạn chọn
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      
+                      {!userAnswer?.selectedAnswer && (
+                        <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                          <p className="text-yellow-800 text-sm">Bạn chưa trả lời câu này</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}

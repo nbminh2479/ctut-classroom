@@ -1,0 +1,39 @@
+Đây là một file demo để test hệ thống upload và xử lý tài liệu.
+
+# Bài học 1: Giới thiệu về lập trình
+
+## Mục tiêu
+- Hiểu được khái niệm cơ bản về lập trình
+- Nắm được các ngôn ngữ lập trình phổ biến
+- Biết cách thiết lập môi trường phát triển
+
+## Nội dung chi tiết
+
+### 1. Khái niệm lập trình
+Lập trình là quá trình tạo ra các chương trình máy tính bằng cách viết mã nguồn theo một ngôn ngữ lập trình nhất định.
+
+### 2. Các ngôn ngữ lập trình phổ biến
+- Python: Dễ học, mạnh mẽ
+- JavaScript: Ngôn ngữ web
+- Java: Đa nền tảng
+- C++: Hiệu suất cao
+
+### 3. Thiết lập môi trường
+1. Cài đặt IDE (Integrated Development Environment)
+2. Cài đặt compiler/interpreter
+3. Thiết lập workspace
+
+## Bài tập
+1. Viết chương trình "Hello World"
+2. Tạo biến và hiển thị giá trị
+3. Viết hàm tính tổng hai số
+
+## Câu hỏi thường gặp
+Q: Ngôn ngữ nào nên học đầu tiên?
+A: Python là lựa chọn tốt cho người mới bắt đầu.
+
+Q: IDE nào tốt nhất?
+A: Tùy thuộc vào ngôn ngữ, có thể là VS Code, PyCharm, hoặc Eclipse.
+
+---
+Đây là nội dung demo cho việc test hệ thống AI chatbot và RAG.
