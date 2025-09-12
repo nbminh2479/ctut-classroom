@@ -65,6 +65,7 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
     try {
       const params = new URLSearchParams({ classroomId })
       if (lessonId) params.append('lessonId', lessonId)
+      if (user?.id) params.append('userId', user.id)
 
       const response = await fetch(`/api/ai-chat?${params}`)
       if (response.ok) {

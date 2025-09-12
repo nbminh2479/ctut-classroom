@@ -310,6 +310,7 @@ TRẢ LỜI:
       senderId: 'ai-assistant',
       senderName: 'AI Assistant',
       senderRole: 'ai',
+      originalSenderId: senderId, // Add this to track which user the AI is responding to
       message: aiMessage,
       timestamp: new Date().toISOString(),
       isAIResponse: true,
@@ -412,6 +413,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const classroomId = searchParams.get('classroomId')
     const lessonId = searchParams.get('lessonId')
+    const userId = searchParams.get('userId')
     const limit = parseInt(searchParams.get('limit') || '50')
 
     if (!classroomId) {
@@ -427,6 +429,13 @@ export async function GET(request: NextRequest) {
     const filter: any = { classroomId }
     if (lessonId) {
       filter.lessonId = lessonId
+    }
+    // Only show messages from current user and AI responses to their questions
+    if (userId) {
+      filter.$or = [
+        { senderId: userId },
+        { senderRole: 'ai', originalSenderId: userId }
+      ]
     }
 
     const messages = await chatCollection

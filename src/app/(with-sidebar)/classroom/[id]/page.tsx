@@ -101,8 +101,6 @@ export default function StudentClassroomDetailPage() {
 
   const [classroom, setClassroom] = useState<Classroom | null>(null)
   const [lessons, setLessons] = useState<Lesson[]>([])
-  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
-  const [materials, setMaterials] = useState<Material[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
@@ -188,20 +186,6 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId])
 
-  const fetchMaterials = async () => {
-    if (!selectedLesson) return
-
-    try {
-      const response = await fetch(`/api/material?lessonId=${selectedLesson._id}`)
-      if (response.ok) {
-        const data = await response.json()
-        setMaterials(data.materials || [])
-      }
-    } catch (error) {
-      console.error('Error fetching materials:', error)
-    }
-  }
-
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true)
@@ -220,14 +204,8 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings])
 
-  useEffect(() => {
-    if (selectedLesson) {
-      fetchMaterials()
-    }
-  }, [selectedLesson])
-
   const handleLessonSelect = (lesson: Lesson) => {
-    setSelectedLesson(lesson)
+    router.push(`/lesson/${lesson._id}`)
   }
 
   const handleLeaveClassroom = async () => {
@@ -377,11 +355,7 @@ export default function StudentClassroomDetailPage() {
                     {lessons.map((lesson) => (
                       <div
                         key={lesson._id}
-                        className={`border rounded-lg p-4 cursor-pointer transition-colors ${
-                          selectedLesson?._id === lesson._id
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                        }`}
+                        className="border rounded-lg p-4 cursor-pointer transition-colors border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                         onClick={() => handleLessonSelect(lesson)}
                       >
                         <div className="flex items-start gap-3">
@@ -398,38 +372,6 @@ export default function StudentClassroomDetailPage() {
                         </div>
                       </div>
                     ))}
-                  </div>
-                )}
-
-                {/* Lesson Detail */}
-                {selectedLesson && (
-                  <div className="mt-6 bg-gray-50 rounded-lg p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-bold">{selectedLesson.title}</h3>
-                      <button
-                        onClick={() => setSelectedLesson(null)}
-                        className="text-gray-500 hover:text-gray-700"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <p className="text-gray-600 mb-6">{selectedLesson.description}</p>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <div>
-                        <MaterialManager
-                          classroomId={classroom._id}
-                          lessonId={selectedLesson._id}
-                          materials={materials as any}
-                          onMaterialsUpdate={fetchMaterials}
-                        />
-                      </div>
-                      <div>
-                        <AIChat
-                          classroomId={classroom._id}
-                          lessonId={selectedLesson._id}
-                        />
-                      </div>
-                    </div>
                   </div>
                 )}
               </div>
