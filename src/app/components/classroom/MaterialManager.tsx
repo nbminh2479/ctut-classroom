@@ -48,13 +48,15 @@ interface MaterialManagerProps {
   lessonId: string
   materials: Material[]
   onMaterialsUpdate: () => void
+  isStudentView?: boolean // Add this prop to distinguish between teacher and student view
 }
 
 export default function MaterialManager({ 
   classroomId, 
   lessonId, 
   materials, 
-  onMaterialsUpdate 
+  onMaterialsUpdate,
+  isStudentView = false 
 }: MaterialManagerProps) {
   const { user } = useAuth()
   const [isUploading, setIsUploading] = useState(false)
@@ -292,24 +294,26 @@ export default function MaterialManager({
       <div className="p-6 border-b border-gray-200">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold text-gray-900">Tài liệu bài học</h3>
-          <div className="flex items-center gap-3">
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
-              onChange={(e) => e.target.files && handleFileSelect(e.target.files)}
-              className="hidden"
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
-            >
-              <Upload className="w-4 h-4" />
-              Tải lên tài liệu
-            </button>
-          </div>
+          {!isStudentView && (
+            <div className="flex items-center gap-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
+                onChange={(e) => e.target.files && handleFileSelect(e.target.files)}
+                className="hidden"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" />
+                Tải lên tài liệu
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Upload Progress */}
@@ -370,74 +374,81 @@ export default function MaterialManager({
                     <span>Kích thước:</span>
                     <span>{formatFileSize(material.fileSize)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Trạng thái:</span>
-                    <div className="text-right">
-                      <span className={`font-medium ${
-                        material.processingStatus === 'completed' ? 'text-green-600' :
-                        material.processingStatus === 'processing' ? 'text-blue-600' :
-                        material.processingStatus === 'failed' ? 'text-red-600' :
-                        'text-yellow-600'
-                      }`}>
-                        {material.processingStatus === 'completed' ? 'Đã xử lý' :
-                         material.processingStatus === 'processing' ? 'Đang xử lý' :
-                         material.processingStatus === 'failed' ? 'Lỗi' :
-                         'Chờ xử lý'}
-                      </span>
-                      {(material.processingStatus === 'processing' || material.processingStatus === 'pending') 
-                        && processingProgress[material._id] && (
-                        <div className="text-xs text-gray-500 mt-1">
-                          {processingProgress[material._id]}% hoàn thành
-                        </div>
-                      )}
-                    </div>
-                  </div>
                   
-                  {/* Processing progress bar */}
-                  {(material.processingStatus === 'processing' || material.processingStatus === 'pending') 
-                    && processingProgress[material._id] && (
-                    <div className="mt-2">
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div 
-                          className={`h-2 rounded-full transition-all duration-700 ${
-                            material.processingStatus === 'processing' ? 'bg-blue-500' : 'bg-yellow-500'
-                          }`}
-                          style={{ width: `${processingProgress[material._id]}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {material.isProcessed && material.metadata && (
+                  {!isStudentView && (
                     <>
                       <div className="flex justify-between">
-                        <span>Phương pháp:</span>
-                        <span className="capitalize">{material.metadata.extractionMethod}</span>
+                        <span>Trạng thái:</span>
+                        <div className="text-right">
+                          <span className={`font-medium ${
+                            material.processingStatus === 'completed' ? 'text-green-600' :
+                            material.processingStatus === 'processing' ? 'text-blue-600' :
+                            material.processingStatus === 'failed' ? 'text-red-600' :
+                            'text-yellow-600'
+                          }`}>
+                            {material.processingStatus === 'completed' ? 'Đã xử lý' :
+                             material.processingStatus === 'processing' ? 'Đang xử lý' :
+                             material.processingStatus === 'failed' ? 'Lỗi' :
+                             'Chờ xử lý'}
+                          </span>
+                          {(material.processingStatus === 'processing' || material.processingStatus === 'pending') 
+                            && processingProgress[material._id] && (
+                            <div className="text-xs text-gray-500 mt-1">
+                              {processingProgress[material._id]}% hoàn thành
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      {material.metadata.totalPages && (
-                        <div className="flex justify-between">
-                          <span>Số trang:</span>
-                          <span>{material.metadata.totalPages}</span>
+                      
+                      {/* Processing progress bar */}
+                      {(material.processingStatus === 'processing' || material.processingStatus === 'pending') 
+                        && processingProgress[material._id] && (
+                        <div className="mt-2">
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                              className={`h-2 rounded-full transition-all duration-700 ${
+                                material.processingStatus === 'processing' ? 'bg-blue-500' : 'bg-yellow-500'
+                              }`}
+                              style={{ width: `${processingProgress[material._id]}%` }}
+                            />
+                          </div>
                         </div>
                       )}
+                      
+                      {material.isProcessed && material.metadata && (
+                        <>
+                          <div className="flex justify-between">
+                            <span>Phương pháp:</span>
+                            <span className="capitalize">{material.metadata.extractionMethod}</span>
+                          </div>
+                          {material.metadata.totalPages && (
+                            <div className="flex justify-between">
+                              <span>Số trang:</span>
+                              <span>{material.metadata.totalPages}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span>Thời gian xử lý:</span>
+                            <span>{material.metadata.processingTime}s</span>
+                          </div>
+                        </>
+                      )}
+                      
                       <div className="flex justify-between">
-                        <span>Thời gian xử lý:</span>
-                        <span>{material.metadata.processingTime}s</span>
+                        <span>Tải lên:</span>
+                        <span>{formatDate(material.uploadedAt)}</span>
                       </div>
                     </>
                   )}
-                  <div className="flex justify-between">
-                    <span>Tải lên:</span>
-                    <span>{formatDate(material.uploadedAt)}</span>
-                  </div>
                 </div>
 
-                {material.processingError && (
+                {!isStudentView && material.processingError && (
                   <div className="mt-3 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">
                     <strong>Lỗi:</strong> {material.processingError}
                   </div>
                 )}
 
-                {material.isProcessed && material.extractedText && (
+                {!isStudentView && material.isProcessed && material.extractedText && (
                   <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-medium text-gray-700">Nội dung trích xuất:</span>
@@ -452,7 +463,14 @@ export default function MaterialManager({
 
                 <div className="mt-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    {material.processingStatus === 'failed' && (
+                    <a
+                      href={`/api/material/${material._id}/download`}
+                      className="flex items-center gap-2 text-blue-600 hover:text-blue-700 text-sm bg-blue-50 px-3 py-1 rounded"
+                    >
+                      <Download className="w-4 h-4" />
+                      Tải xuống
+                    </a>
+                    {!isStudentView && material.processingStatus === 'failed' && (
                       <button
                         onClick={() => handleReprocess(material._id)}
                         className="text-blue-600 hover:text-blue-700 text-sm flex items-center gap-1"
@@ -463,13 +481,15 @@ export default function MaterialManager({
                       </button>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleDelete(material._id, material.title)}
-                    className="text-red-600 hover:text-red-700 p-1 rounded"
-                    title="Xóa tài liệu"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {!isStudentView && (
+                    <button
+                      onClick={() => handleDelete(material._id, material.title)}
+                      className="text-red-600 hover:text-red-700 p-1 rounded"
+                      title="Xóa tài liệu"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

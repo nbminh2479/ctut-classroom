@@ -104,7 +104,7 @@ export default function StudentClassroomDetailPage() {
   const [students, setStudents] = useState<Student[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
-  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings'>('lessons')
+  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings'>('announcements')
   const [loading, setLoading] = useState(true)
 
   const fetchClassroom = useCallback(async () => {
@@ -320,10 +320,12 @@ export default function StudentClassroomDetailPage() {
           <div className="border-b border-gray-200">
             <nav className="flex space-x-8 px-6">
               {[
-                { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
-                { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
                 { id: 'announcements', label: 'Thông báo', icon: Bell, count: announcements.length },
-                { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length }
+                { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
+                { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length },
+                { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
+            
+                
               ].map((tab) => (
                 <button
                   key={tab.id}
