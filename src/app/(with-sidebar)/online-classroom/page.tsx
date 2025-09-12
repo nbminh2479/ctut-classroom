@@ -36,6 +36,8 @@ interface Classroom {
   isActive: boolean
   createdAt: string
   classCode: string
+  academicYear?: string
+  semester?: string
 }
 
 interface Lesson {
@@ -134,12 +136,21 @@ export default function OnlineClassroomPage() {
   const [showAddStudentModal, setShowAddStudentModal] = useState(false)
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)
   const [editingMeeting, setEditingMeeting] = useState<MeetingRoom | null>(null)
+  const [academicPeriods, setAcademicPeriods] = useState<Array<{
+    _id: string
+    academicYear: string
+    semester: string
+    isActive: boolean
+  }>>([])
+  const [loadingAcademicPeriods, setLoadingAcademicPeriods] = useState(false)
 
   // Form states
   const [classroomForm, setClassroomForm] = useState({
     name: '',
     subject: '',
-    description: ''
+    description: '',
+    academicYear: '',
+    semester: ''
   })
   const [lessonForm, setLessonForm] = useState({
     title: '',
@@ -296,18 +307,52 @@ export default function OnlineClassroomPage() {
     setMaterials([])
   }
 
+  const fetchAcademicPeriods = async () => {
+    try {
+      setLoadingAcademicPeriods(true)
+      const response = await fetch('/api/admin/academic-periods')
+      if (response.ok) {
+        const data = await response.json()
+        const periods = data.periods || []
+        setAcademicPeriods(periods)
+        
+        // Set default values to first active period if available
+        const activePeriod = periods.find((p: any) => p.isActive) || periods[0]
+        if (activePeriod) {
+          setClassroomForm(prev => ({
+            ...prev,
+            academicYear: activePeriod.academicYear,
+            semester: activePeriod.semester
+          }))
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching academic periods:', error)
+    } finally {
+      setLoadingAcademicPeriods(false)
+    }
+  }
+
   const handleCreateClassroom = () => {
     setClassroomForm({
       name: '',
       subject: '',
-      description: ''
+      description: '',
+      academicYear: '',
+      semester: ''
     })
+    fetchAcademicPeriods()
     setShowCreateClassroomModal(true)
   }
 
   const handleSubmitClassroom = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return
+
+    if (!classroomForm.academicYear || !classroomForm.semester) {
+      alert('Vui lòng chọn năm học và học kỳ')
+      return
+    }
 
     try {
       const response = await fetch('/api/classroom', {
@@ -319,6 +364,8 @@ export default function OnlineClassroomPage() {
           name: classroomForm.name,
           subject: classroomForm.subject,
           description: classroomForm.description,
+          academicYear: classroomForm.academicYear,
+          semester: classroomForm.semester,
           teacherId: user.id,
           teacherName: user.fullName || user.username
         })
@@ -327,7 +374,7 @@ export default function OnlineClassroomPage() {
       if (response.ok) {
         setShowCreateClassroomModal(false)
         fetchClassrooms() // Refresh classrooms list
-        setClassroomForm({ name: '', subject: '', description: '' })
+        setClassroomForm({ name: '', subject: '', description: '', academicYear: '', semester: '' })
       } else {
         console.error('Failed to create classroom')
       }
@@ -1450,6 +1497,65 @@ export default function OnlineClassroomPage() {
                     placeholder="Nhập mô tả lớp học"
                   />
                 </div>
+
+                {/* Academic Year and Semester Selection */}
+                {loadingAcademicPeriods ? (
+                  <div className="text-center py-4">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="text-sm text-gray-500 mt-2">Đang tải năm học và học kỳ...</p>
+                  </div>
+                ) : academicPeriods.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-800 mb-2">Năm học *</label>
+                      <select
+                        required
+                        value={classroomForm.academicYear}
+                        onChange={(e) => {
+                          const selectedYear = e.target.value
+                          setClassroomForm({ ...classroomForm, academicYear: selectedYear })
+                          // Reset semester when year changes
+                          const periodsForYear = academicPeriods.filter(p => p.academicYear === selectedYear)
+                          if (periodsForYear.length > 0) {
+                            setClassroomForm(prev => ({ ...prev, academicYear: selectedYear, semester: periodsForYear[0].semester }))
+                          }
+                        }}
+                        className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                      >
+                        <option value="">Chọn năm học</option>
+                        {[...new Set(academicPeriods.map(p => p.academicYear))].map(year => (
+                          <option key={year} value={year}>{year}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-800 mb-2">Học kỳ *</label>
+                      <select
+                        required
+                        value={classroomForm.semester}
+                        onChange={(e) => setClassroomForm({ ...classroomForm, semester: e.target.value })}
+                        className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                        disabled={!classroomForm.academicYear}
+                      >
+                        <option value="">Chọn học kỳ</option>
+                        {academicPeriods
+                          .filter(p => p.academicYear === classroomForm.academicYear)
+                          .map(period => (
+                            <option key={`${period.academicYear}-${period.semester}`} value={period.semester}>
+                              {period.semester}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3">
+                    <p className="text-sm text-yellow-800">
+                      <strong>Chưa có năm học và học kỳ nào!</strong><br/>
+                      Vui lòng liên hệ admin để tạo năm học và học kỳ trước khi tạo lớp học.
+                    </p>
+                  </div>
+                )}
               </div>
               <div className="flex flex-col sm:flex-row gap-3 mt-8">
                 <button

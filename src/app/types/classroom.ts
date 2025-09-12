@@ -9,6 +9,8 @@ export interface Classroom {
   grade: string
   classCode: string // Unique code for students to join
   classPassword: string // Password for students to join
+  academicYear: string // Academic year for the classroom
+  semester: string // Semester for the classroom
   coverImage?: string
   isActive: boolean
   createdAt: string

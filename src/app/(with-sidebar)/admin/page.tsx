@@ -31,6 +31,15 @@ interface AdminStats {
   }
 }
 
+interface AcademicPeriod {
+  _id: string
+  academicYear: string
+  semester: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export default function AdminDashboardPage() {
   const { user, logout } = useAuth()
   const [showLogoutModal, setShowLogoutModal] = useState(false)
@@ -274,7 +283,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Admin Guidelines */}
-        <div className="bg-red-50 rounded-xl p-6 border border-red-200">
+        <div className="bg-red-50 rounded-xl p-6 border border-red-200 mb-6">
           <h3 className="text-lg font-semibold text-red-800 mb-3">
             Hướng dẫn quản trị hệ thống
           </h3>
@@ -283,6 +292,9 @@ export default function AdminDashboardPage() {
             <p>2. <strong>Ngân hàng câu hỏi:</strong> Kiểm duyệt và quản lý các bộ câu hỏi</p>
           </div>
         </div>
+
+        {/* Academic Periods Management */}
+        <AcademicPeriodsManager />
       </main>
 
       {/* Logout Modal */}
@@ -295,6 +307,207 @@ export default function AdminDashboardPage() {
         }}
         userName={user.fullName}
       />
+    </div>
+  )
+}
+
+// Academic Periods Manager Component
+function AcademicPeriodsManager() {
+  const [periods, setPeriods] = useState<AcademicPeriod[]>([])
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [newPeriod, setNewPeriod] = useState({
+    academicYear: '',
+    semester: '1'
+  })
+
+  useEffect(() => {
+    fetchPeriods()
+  }, [])
+
+  const fetchPeriods = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch('/api/admin/academic-periods')
+      if (response.ok) {
+        const data = await response.json()
+        setPeriods(data.periods || [])
+      }
+    } catch (error) {
+      console.error('Error fetching periods:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleCreatePeriod = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!newPeriod.academicYear.trim()) {
+      alert('Vui lòng nhập năm học')
+      return
+    }
+
+    try {
+      const response = await fetch('/api/admin/academic-periods', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPeriod)
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        alert('Tạo năm học và học kỳ thành công!')
+        setNewPeriod({ academicYear: '', semester: '1' })
+        setShowCreateForm(false)
+        fetchPeriods()
+      } else {
+        alert(data.message || 'Có lỗi xảy ra')
+      }
+    } catch (error) {
+      console.error('Error creating period:', error)
+      alert('Có lỗi xảy ra khi tạo năm học và học kỳ')
+    }
+  }
+
+  const handleDeletePeriod = async (id: string, academicYear: string, semester: string) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa năm học ${academicYear} - học kỳ ${semester}?`)) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/academic-periods?id=${id}`, {
+        method: 'DELETE'
+      })
+
+      if (response.ok) {
+        alert('Xóa thành công!')
+        fetchPeriods()
+      } else {
+        const data = await response.json()
+        alert(data.message || 'Có lỗi xảy ra')
+      }
+    } catch (error) {
+      console.error('Error deleting period:', error)
+      alert('Có lỗi xảy ra khi xóa')
+    }
+  }
+
+  return (
+    <div className="bg-blue-50 rounded-xl p-6 border border-blue-200">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-blue-800 flex items-center gap-2">
+          <MdBook size={20} />
+          Quản lý năm học và học kỳ
+        </h3>
+        <button
+          onClick={() => setShowCreateForm(true)}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
+        >
+          <MdAssignment size={16} />
+          Thêm mới
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {periods.map((period) => (
+            <div key={period._id} className="bg-white rounded-lg p-4 border border-blue-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-medium text-gray-800">Năm học {period.academicYear}</h4>
+                  <p className="text-sm text-gray-600">Học kỳ {period.semester}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Tạo: {new Date(period.createdAt).toLocaleDateString('vi-VN')}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleDeletePeriod(period._id, period.academicYear, period.semester)}
+                  className="text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors"
+                  title="Xóa"
+                >
+                  <MdExitToApp size={16} />
+                </button>
+              </div>
+              <div className={`mt-2 text-xs px-2 py-1 rounded-full inline-block ${
+                period.isActive 
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-gray-100 text-gray-600'
+              }`}>
+                {period.isActive ? 'Đang hoạt động' : 'Không hoạt động'}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {periods.length === 0 && !loading && (
+        <div className="text-center py-8 text-gray-500">
+          <MdBook size={48} className="mx-auto mb-2 opacity-50" />
+          <p>Chưa có năm học và học kỳ nào</p>
+        </div>
+      )}
+
+      {/* Create Form Modal */}
+      {showCreateForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg w-full max-w-md p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Thêm năm học và học kỳ mới</h3>
+            <form onSubmit={handleCreatePeriod} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Năm học *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newPeriod.academicYear}
+                  onChange={(e) => setNewPeriod({ ...newPeriod, academicYear: e.target.value })}
+                  placeholder="Ví dụ: 2025-2026"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Học kỳ *
+                </label>
+                <select
+                  value={newPeriod.semester}
+                  onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="1">Học kỳ 1</option>
+                  <option value="2">Học kỳ 2</option>
+                  <option value="3">Học kỳ 3</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateForm(false)
+                    setNewPeriod({ academicYear: '', semester: '1' })
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Tạo
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

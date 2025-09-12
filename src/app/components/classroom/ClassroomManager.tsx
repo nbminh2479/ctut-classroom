@@ -26,6 +26,8 @@ interface Classroom {
   isActive: boolean
   createdAt: string
   classCode: string
+  academicYear?: string
+  semester?: string
 }
 
 interface Lesson {
@@ -240,6 +242,11 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
                         <h4 className="font-medium text-gray-900 text-sm">{classroom.name}</h4>
                       </div>
                       <p className="text-xs text-gray-600 mb-1">{classroom.subject}</p>
+                      {classroom.academicYear && classroom.semester && (
+                        <p className="text-xs text-blue-600 mb-1">
+                          {classroom.academicYear} - {classroom.semester}
+                        </p>
+                      )}
                       <div className="flex items-center gap-4 text-xs text-gray-500">
                         <span className="flex items-center gap-1">
                           <Users className="w-3 h-3" />
@@ -390,11 +397,69 @@ function CreateClassroomModal({ onClose, onSubmit }: {
   const [formData, setFormData] = useState({
     name: '',
     subject: '',
-    description: ''
+    description: '',
+    academicYear: '',
+    semester: ''
   })
+  const [academicPeriods, setAcademicPeriods] = useState<Array<{
+    _id: string
+    academicYear: string
+    semester: string
+    isActive: boolean
+  }>>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchAcademicPeriods()
+  }, [])
+
+  useEffect(() => {
+    console.log('State updated - Loading:', loading, 'Periods length:', academicPeriods.length)
+    console.log('Form data:', formData)
+  }, [loading, academicPeriods, formData])
+
+  const fetchAcademicPeriods = async () => {
+    try {
+      setLoading(true)
+      console.log('Fetching academic periods...')
+      const response = await fetch('/api/admin/academic-periods')
+      console.log('Response status:', response.status)
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Academic periods data:', data)
+        const periods = data.periods || []
+        console.log('Periods array:', periods)
+        setAcademicPeriods(periods)
+        
+        // Set default values to first active period if available
+        const activePeriod = periods.find((p: any) => p.isActive) || periods[0]
+        console.log('Active period:', activePeriod)
+        if (activePeriod) {
+          setFormData(prev => ({
+            ...prev,
+            academicYear: activePeriod.academicYear,
+            semester: activePeriod.semester
+          }))
+        }
+      } else {
+        console.error('Failed to fetch academic periods:', response.statusText)
+      }
+    } catch (error) {
+      console.error('Error fetching academic periods:', error)
+    } finally {
+      setLoading(false)
+      console.log('Loading set to false')
+    }
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    
+    if (!formData.academicYear || !formData.semester) {
+      alert('Vui lòng chọn năm học và học kỳ')
+      return
+    }
+    
     onSubmit(formData)
   }
 
@@ -441,6 +506,69 @@ function CreateClassroomModal({ onClose, onSubmit }: {
               placeholder="Mô tả về lớp học..."
             />
           </div>
+          
+          {/* Academic Year and Semester Selection */}
+          {loading ? (
+            <div className="text-center py-4">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
+              <p className="text-sm text-gray-500 mt-2">Đang tải năm học và học kỳ...</p>
+            </div>
+          ) : academicPeriods.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Năm học *
+                </label>
+                <select
+                  required
+                  value={formData.academicYear}
+                  onChange={(e) => {
+                    const selectedYear = e.target.value
+                    setFormData({ ...formData, academicYear: selectedYear })
+                    // Reset semester when year changes
+                    const periodsForYear = academicPeriods.filter(p => p.academicYear === selectedYear)
+                    if (periodsForYear.length > 0) {
+                      setFormData(prev => ({ ...prev, academicYear: selectedYear, semester: periodsForYear[0].semester }))
+                    }
+                  }}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Chọn năm học</option>
+                  {[...new Set(academicPeriods.map(p => p.academicYear))].map(year => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Học kỳ *
+                </label>
+                <select
+                  required
+                  value={formData.semester}
+                  onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={!formData.academicYear}
+                >
+                  <option value="">Chọn học kỳ</option>
+                  {academicPeriods
+                    .filter(p => p.academicYear === formData.academicYear)
+                    .map(period => (
+                      <option key={`${period.academicYear}-${period.semester}`} value={period.semester}>
+                        Học kỳ {period.semester}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+              <p className="text-sm text-yellow-800">
+                <strong>Chưa có năm học và học kỳ nào!</strong><br/>
+                Vui lòng liên hệ admin để tạo năm học và học kỳ trước khi tạo lớp học.
+              </p>
+            </div>
+          )}
           <div className="flex gap-3 pt-4">
             <button
               type="button"

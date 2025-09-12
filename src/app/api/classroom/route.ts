@@ -43,11 +43,18 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { name, subject, description, teacherId, teacherName } = body
+    const { name, subject, description, teacherId, teacherName, academicYear, semester } = body
 
     if (!name || !subject || !teacherId) {
       return NextResponse.json(
         { message: 'Name, subject, and teacher ID are required' },
+        { status: 400 }
+      )
+    }
+
+    if (!academicYear || !semester) {
+      return NextResponse.json(
+        { message: 'Academic year and semester are required' },
         { status: 400 }
       )
     }
@@ -65,6 +72,8 @@ export async function POST(request: NextRequest) {
       teacherId,
       teacherName,
       classCode,
+      academicYear,
+      semester,
       students: [],
       isActive: true,
       createdAt: new Date().toISOString(),

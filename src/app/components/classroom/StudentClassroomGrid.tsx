@@ -27,6 +27,8 @@ interface Classroom {
   isActive: boolean
   createdAt: string
   classCode: string
+  academicYear?: string
+  semester?: string
 }
 
 interface Lesson {
@@ -267,6 +269,11 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-gray-900 mb-1">{classroom.name}</h3>
                   <p className="text-sm text-gray-600 mb-2">{classroom.subject}</p>
+                  {classroom.academicYear && classroom.semester && (
+                    <p className="text-sm text-blue-600 mb-1">
+                      {classroom.academicYear} - {classroom.semester}
+                    </p>
+                  )}
                   <p className="text-sm text-gray-500">Giáo viên: {classroom.teacherName}</p>
                 </div>
 

@@ -26,6 +26,8 @@ interface Classroom {
   isActive: boolean
   createdAt: string
   classCode: string
+  academicYear?: string
+  semester?: string
 }
 
 interface Lesson {
@@ -195,6 +197,11 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
                           <h4 className="font-medium text-gray-900 text-sm">{classroom.name}</h4>
                         </div>
                         <p className="text-xs text-gray-600 mb-1">{classroom.subject}</p>
+                        {classroom.academicYear && classroom.semester && (
+                          <p className="text-xs text-blue-600 mb-1">
+                            {classroom.academicYear} - {classroom.semester}
+                          </p>
+                        )}
                         <p className="text-xs text-gray-500 mb-1">Giáo viên: {classroom.teacherName}</p>
                         <div className="flex items-center gap-4 text-xs text-gray-500">
                           <span className="flex items-center gap-1">
