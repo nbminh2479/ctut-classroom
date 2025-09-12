@@ -7,6 +7,9 @@ import { extractTextFromFile } from '../../../lib/extractionAnalyzer'
 import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
 import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
 
+// Simple queue to prevent concurrent OCR requests
+let processingQueue: Promise<any> = Promise.resolve()
+
 // POST - Upload and process material
 export async function POST(request: NextRequest) {
   try {
@@ -164,7 +167,13 @@ async function processFileInBackground(materialId: string, filePath: string, fil
         if (extractedText.length < 100) {
           console.log('Text too short, trying OCR...')
           try {
-            const ocrResult = await processWithOCR(filePath)
+            // Add to processing queue to prevent concurrent API calls
+            const ocrResult = await processingQueue.then(async () => {
+              await new Promise(resolve => setTimeout(resolve, 1000)) // 1s delay between requests
+              return await processWithOCR(filePath)
+            })
+            processingQueue = processingQueue.then(() => Promise.resolve())
+            
             if (ocrResult.text && ocrResult.text.length > extractedText.length) {
               extractedText = ocrResult.text
               metadata = { 
@@ -190,9 +199,15 @@ async function processFileInBackground(materialId: string, filePath: string, fil
             ...ocrResult.metadata,
             extractionMethod: 'ocr'
           }
-        } catch (ocrError) {
+        } catch (ocrError: any) {
           console.error('Both text and OCR extraction failed:', ocrError)
-          extractedText = `Failed to extract text from ${fileType} file. Error: ${error instanceof Error ? error.message : 'Unknown error'}`
+          
+          // Check if it's a Gemini API overload error
+          if (ocrError.message?.includes('overloaded') || ocrError.message?.includes('503')) {
+            extractedText = `⚠️ Tạm thời không thể xử lý file do hệ thống AI đang quá tải.\n\nVui lòng thử lại sau 5-10 phút. File đã được lưu và có thể tải xuống bình thường.`
+          } else {
+            extractedText = `❌ Không thể trích xuất nội dung từ file ${fileType}.\n\nLỗi: ${ocrError.message || 'Lỗi không xác định'}\n\nFile vẫn có thể tải xuống bình thường.`
+          }
           metadata.extractionMethod = 'failed'
         }
       }

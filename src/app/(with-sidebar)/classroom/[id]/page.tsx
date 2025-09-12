@@ -106,6 +106,7 @@ export default function StudentClassroomDetailPage() {
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
   const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings'>('announcements')
   const [loading, setLoading] = useState(true)
+  const [showLeaveModal, setShowLeaveModal] = useState(false)
 
   const fetchClassroom = useCallback(async () => {
     if (!classroomId) return
@@ -209,16 +210,13 @@ export default function StudentClassroomDetailPage() {
   }
 
   const handleLeaveClassroom = async () => {
-    if (!confirm('Bạn có chắc muốn rời khỏi lớp học này?')) {
-      return
-    }
-
     try {
       const response = await fetch(`/api/classroom/${classroomId}/students/${user?.id}`, {
         method: 'DELETE'
       })
 
       if (response.ok) {
+        setShowLeaveModal(false)
         router.push('/online-classroom')
         alert('Đã rời khỏi lớp học')
       }
@@ -305,7 +303,7 @@ export default function StudentClassroomDetailPage() {
                 </div>
               </div>
               <button
-                onClick={handleLeaveClassroom}
+                onClick={() => setShowLeaveModal(true)}
                 className="flex items-center gap-2 text-red-600 hover:text-red-700 border border-red-200 px-4 py-2 rounded-lg hover:bg-red-50"
               >
                 <LogOut className="w-4 h-4" />
@@ -487,6 +485,58 @@ export default function StudentClassroomDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Leave Classroom Modal */}
+      {showLeaveModal && (
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl border border-white/20 relative overflow-hidden">
+            {/* Glass morphism gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-white/10 pointer-events-none"></div>
+            
+            {/* Content */}
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-orange-100/80 backdrop-blur-sm rounded-full flex items-center justify-center border border-orange-200/50">
+                  <LogOut className="w-6 h-6 text-orange-600" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Xác nhận rời lớp học</h3>
+                  <p className="text-sm text-gray-600">Bạn có thể tham gia lại sau</p>
+                </div>
+              </div>
+              
+              <div className="mb-6">
+                <p className="text-gray-700 mb-4">
+                  Bạn có chắc chắn muốn rời khỏi lớp học <strong>"{classroom?.name}"</strong>?
+                </p>
+                <div className="bg-orange-50/80 backdrop-blur-sm border border-orange-200/50 rounded-xl p-4">
+                  <p className="text-sm text-orange-700 font-medium mb-3">Lưu ý:</p>
+                  <ul className="text-sm text-orange-600 space-y-1">
+                    <li>• Bạn sẽ không nhận được thông báo từ lớp</li>
+                    <li>• Không thể truy cập tài liệu và bài học</li>
+                    <li>• Cần mã lớp để tham gia lại</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowLeaveModal(false)}
+                  className="flex-1 px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl hover:bg-white/80 transition-all duration-200 text-gray-700 font-medium"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  onClick={handleLeaveClassroom}
+                  className="flex-1 px-4 py-3 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-xl hover:from-orange-600 hover:to-orange-700 transition-all duration-200 font-medium shadow-lg"
+                >
+                  Rời lớp
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

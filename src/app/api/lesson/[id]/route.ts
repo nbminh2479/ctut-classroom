@@ -3,7 +3,7 @@ import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 
 interface RouteParams {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 // GET - Fetch specific lesson
@@ -51,7 +51,7 @@ export async function PUT(
   { params }: RouteParams
 ) {
   try {
-    const { id } = params
+    const { id } = await params
     const body = await request.json()
 
     if (!ObjectId.isValid(id)) {
@@ -98,7 +98,7 @@ export async function DELETE(
   { params }: RouteParams
 ) {
   try {
-    const { id } = params
+    const { id } = await params
 
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(

@@ -137,6 +137,7 @@ export default function OnlineClassroomPage() {
   const [showAddStudentModal, setShowAddStudentModal] = useState(false)
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)
   const [editingMeeting, setEditingMeeting] = useState<MeetingRoom | null>(null)
+  const [lessonActiveTab, setLessonActiveTab] = useState<'overview' | 'materials' | 'chat'>('overview')
   const [academicPeriods, setAcademicPeriods] = useState<Array<{
     _id: string
     academicYear: string
@@ -750,6 +751,7 @@ export default function OnlineClassroomPage() {
                         // Fetch materials for student view - they can only view, not upload
                         fetchMaterials()
                       }}
+                      isStudentView={true}
                     />
                   </div>
                   <div>
@@ -1499,48 +1501,88 @@ export default function OnlineClassroomPage() {
             {/* Lesson Tabs */}
             <div className="bg-white rounded-xl shadow-sm">
               <div className="flex border-b border-gray-200">
-                <button className="px-4 py-2 text-sm font-medium border-b-2 border-blue-500 text-blue-600">
+                <button 
+                  onClick={() => setLessonActiveTab('overview')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 ${
+                    lessonActiveTab === 'overview' 
+                      ? 'border-blue-500 text-blue-600' 
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
                   <BarChart3 className="w-4 h-4 inline mr-2" />
                   Tổng quan
                 </button>
-                <button className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                <button 
+                  onClick={() => setLessonActiveTab('materials')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 ${
+                    lessonActiveTab === 'materials' 
+                      ? 'border-blue-500 text-blue-600' 
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
                   <Upload className="w-4 h-4 inline mr-2" />
                   Tài liệu ({materials?.length || 0})
                 </button>
-                <button className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                <button 
+                  onClick={() => setLessonActiveTab('chat')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 ${
+                    lessonActiveTab === 'chat' 
+                      ? 'border-blue-500 text-blue-600' 
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
                   <MessageCircle className="w-4 h-4 inline mr-2" />
                   AI Chat
                 </button>
               </div>
 
               <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h4 className="font-bold text-gray-900 mb-4">📊 Thống kê tài liệu</h4>
-                    <div className="space-y-3">
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Tổng số tài liệu:</span>
-                        <span className="font-medium">{materials.length}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Đã xử lý:</span>
-                        <span className="font-medium text-green-600">
-                          {materials.filter(m => m.isProcessed).length}
-                        </span>
+                {lessonActiveTab === 'overview' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="bg-gray-50 rounded-lg p-6">
+                      <h4 className="font-bold text-gray-900 mb-4">📊 Thống kê tài liệu</h4>
+                      <div className="space-y-3">
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Tổng số tài liệu:</span>
+                          <span className="font-medium">{materials.length}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Đã xử lý:</span>
+                          <span className="font-medium text-green-600">
+                            {materials.filter(m => m.isProcessed).length}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h4 className="font-bold text-gray-900 mb-4">💡 Hướng dẫn sử dụng</h4>
-                    <div className="space-y-3 text-sm text-gray-600">
-                      <div>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</div>
-                      <div>2. Chờ AI xử lý và trích xuất nội dung (OCR)</div>
-                      <div>3. Học sinh có thể hỏi AI về nội dung</div>
-                      <div>4. AI sẽ trả lời dựa trên tài liệu đã tải</div>
+                    <div className="bg-gray-50 rounded-lg p-6">
+                      <h4 className="font-bold text-gray-900 mb-4">💡 Hướng dẫn sử dụng</h4>
+                      <div className="space-y-3 text-sm text-gray-600">
+                        <div>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</div>
+                        <div>2. Chờ AI xử lý và trích xuất nội dung (OCR)</div>
+                        <div>3. Học sinh có thể hỏi AI về nội dung</div>
+                        <div>4. AI sẽ trả lời dựa trên tài liệu đã tải</div>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
+
+                {lessonActiveTab === 'materials' && selectedLesson && (
+                  <MaterialManager
+                    classroomId={selectedClassroom?._id || ''}
+                    lessonId={selectedLesson._id}
+                    materials={materials}
+                    onMaterialsUpdate={fetchMaterials}
+                    isStudentView={false}
+                  />
+                )}
+
+                {lessonActiveTab === 'chat' && selectedLesson && (
+                  <AIChat
+                    classroomId={selectedClassroom?._id || ''}
+                    lessonId={selectedLesson._id}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -1607,47 +1649,53 @@ export default function OnlineClassroomPage() {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                <AlertTriangle className="w-6 h-6 text-red-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Xác nhận giải tán lớp học</h3>
-                <p className="text-sm text-gray-600">Hành động này không thể hoàn tác</p>
-              </div>
-            </div>
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl border border-white/20 relative overflow-hidden">
+            {/* Glass morphism gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-white/10 pointer-events-none"></div>
             
-            <div className="mb-6">
-              <p className="text-gray-700 mb-3">
-                Bạn có chắc chắn muốn giải tán lớp học <strong>"{selectedClassroom?.name}"</strong>?
-              </p>
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                <p className="text-sm text-red-700 font-medium mb-2">Dữ liệu sẽ bị xóa vĩnh viễn:</p>
-                <ul className="text-sm text-red-600 space-y-1">
-                  <li>• Tất cả bài học và tài liệu</li>
-                  <li>• Danh sách học sinh trong lớp</li>
-                  <li>• Lịch sử chat với AI</li>
-                  <li>• Vector database (RAG)</li>
-                  <li>• Thông báo và phòng họp</li>
-                </ul>
+            {/* Content */}
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-red-100/80 backdrop-blur-sm rounded-full flex items-center justify-center border border-red-200/50">
+                  <AlertTriangle className="w-6 h-6 text-red-600" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Xác nhận giải tán lớp học</h3>
+                  <p className="text-sm text-gray-600">Hành động này không thể hoàn tác</p>
+                </div>
               </div>
-            </div>
+              
+              <div className="mb-6">
+                <p className="text-gray-700 mb-4">
+                  Bạn có chắc chắn muốn giải tán lớp học <strong>"{selectedClassroom?.name}"</strong>?
+                </p>
+                <div className="bg-red-50/80 backdrop-blur-sm border border-red-200/50 rounded-xl p-4">
+                  <p className="text-sm text-red-700 font-medium mb-3">Dữ liệu sẽ bị xóa vĩnh viễn:</p>
+                  <ul className="text-sm text-red-600 space-y-1">
+                    <li>• Tất cả bài học và tài liệu</li>
+                    <li>• Danh sách học sinh trong lớp</li>
+                    <li>• Lịch sử chat với AI</li>
+                    <li>• Vector database (RAG)</li>
+                    <li>• Thông báo và phòng họp</li>
+                  </ul>
+                </div>
+              </div>
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="flex-1 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                onClick={handleDeleteClassroom}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-              >
-                Xóa vĩnh viễn
-              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="flex-1 px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl hover:bg-white/80 transition-all duration-200 text-gray-700 font-medium"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  onClick={handleDeleteClassroom}
+                  className="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-red-600 hover:to-red-700 transition-all duration-200 font-medium shadow-lg"
+                >
+                  Xóa vĩnh viễn
+                </button>
+              </div>
             </div>
           </div>
         </div>

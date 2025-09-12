@@ -5,7 +5,7 @@ import fs from 'fs'
 import path from 'path'
 
 interface RouteParams {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 // GET - Fetch specific material
@@ -14,7 +14,7 @@ export async function GET(
   { params }: RouteParams
 ) {
   try {
-    const { id } = params
+    const { id } = await params
 
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(
@@ -58,7 +58,7 @@ export async function PUT(
   { params }: RouteParams
 ) {
   try {
-    const { id } = params
+    const { id } = await params
     const body = await request.json()
 
     if (!ObjectId.isValid(id)) {
@@ -176,7 +176,7 @@ export async function PATCH(
   { params }: RouteParams
 ) {
   try {
-    const { id } = params
+    const { id } = await params
     const body = await request.json()
     const { action } = body
 

@@ -6,9 +6,10 @@ const client = new MongoClient(uri)
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string; meetingId: string } }
+  { params }: { params: Promise<{ id: string; meetingId: string }> }
 ) {
   try {
+    const { id, meetingId } = await params
     const body = await request.json()
     const { title, description, meetLink, scheduledAt, duration } = body
 
@@ -28,11 +29,11 @@ export async function PUT(
     }
 
     await client.connect()
-    const db = client.db('ctut_test')
+    const db = client.db('CTUT-TEST')
     const meetings = db.collection('meetings')
 
     const result = await meetings.updateOne(
-      { _id: new ObjectId(params.meetingId), classroomId: params.id },
+      { _id: new ObjectId(meetingId), classroomId: id },
       {
         $set: {
           title,
@@ -70,16 +71,17 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; meetingId: string } }
+  { params }: { params: Promise<{ id: string; meetingId: string }> }
 ) {
   try {
+    const { id, meetingId } = await params
     await client.connect()
-    const db = client.db('ctut_test')
+    const db = client.db('CTUT-TEST')
     const meetings = db.collection('meetings')
 
     const result = await meetings.deleteOne({
-      _id: new ObjectId(params.meetingId),
-      classroomId: params.id
+      _id: new ObjectId(meetingId),
+      classroomId: id
     })
 
     if (result.deletedCount === 0) {

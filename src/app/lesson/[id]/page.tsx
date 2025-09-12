@@ -238,7 +238,7 @@ export default function LessonDetailPage() {
                 classroomId={lesson.classroomId}
                 materials={materials}
                 onMaterialsUpdate={handleMaterialsUpdate}
-                isStudentView={true}
+                isStudentView={user?.role !== 'teacher'}
               />
             )}
 

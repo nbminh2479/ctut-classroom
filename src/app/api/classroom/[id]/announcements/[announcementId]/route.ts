@@ -6,9 +6,10 @@ const client = new MongoClient(uri)
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string; announcementId: string } }
+  { params }: { params: Promise<{ id: string; announcementId: string }> }
 ) {
   try {
+    const { id, announcementId } = await params
     const body = await request.json()
     const { title, content, priority } = body
 
@@ -20,17 +21,19 @@ export async function PUT(
     }
 
     await client.connect()
-    const db = client.db('ctut_test')
-    const announcements = db.collection('announcements')
-
-    const result = await announcements.updateOne(
-      { _id: new ObjectId(params.announcementId), classroomId: params.id },
+    const db = client.db('ctut-exam')
+    
+    const result = await db.collection('announcements').updateOne(
+      { 
+        _id: new ObjectId(announcementId),
+        classroomId: id
+      },
       {
         $set: {
           title,
           content,
           priority: priority || 'medium',
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date()
         }
       }
     )
@@ -59,16 +62,17 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; announcementId: string } }
+  { params }: { params: Promise<{ id: string; announcementId: string }> }
 ) {
   try {
+    const { id, announcementId } = await params
     await client.connect()
-    const db = client.db('ctut_test')
+    const db = client.db('CTUT-TEST')
     const announcements = db.collection('announcements')
 
     const result = await announcements.deleteOne({
-      _id: new ObjectId(params.announcementId),
-      classroomId: params.id
+      _id: new ObjectId(announcementId),
+      classroomId: id
     })
 
     if (result.deletedCount === 0) {

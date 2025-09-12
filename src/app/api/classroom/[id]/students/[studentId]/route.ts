@@ -4,10 +4,10 @@ import { ObjectId } from 'mongodb'
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; studentId: string } }
+  { params }: { params: Promise<{ id: string; studentId: string }> }
 ) {
   try {
-    const { id: classroomId, studentId } = params
+    const { id: classroomId, studentId } = await params
 
     if (!classroomId || !studentId) {
       return NextResponse.json(

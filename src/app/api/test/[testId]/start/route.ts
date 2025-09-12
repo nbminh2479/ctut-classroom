@@ -8,11 +8,11 @@ const client = new MongoClient(process.env.MONGODB_URI as string)
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { testId: string } }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
     const { studentId } = await request.json()
-    const { testId } = params
+    const { testId } = await params
 
     await client.connect()
     const db = client.db('CTUT-TEST')

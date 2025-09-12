@@ -4,14 +4,15 @@ import { ObjectId } from 'mongodb'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolvedParams = await params
     const db = await connectDB()
     const classrooms = db.collection('classrooms')
     const users = db.collection('user')
 
-    const classroom = await classrooms.findOne({ _id: new ObjectId(params.id) })
+    const classroom = await classrooms.findOne({ _id: new ObjectId(resolvedParams.id) })
     if (!classroom) {
       return NextResponse.json(
         { success: false, message: 'Không tìm thấy lớp học' },
@@ -51,9 +52,10 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params
     const body = await request.json()
     const { email, userId } = body
 
@@ -103,7 +105,7 @@ export async function POST(
     }
 
     // Check if user is already in classroom
-    const classroom = await classrooms.findOne({ _id: new ObjectId(params.id) })
+    const classroom = await classrooms.findOne({ _id: new ObjectId(id) })
     if (!classroom) {
       return NextResponse.json(
         { success: false, message: 'Không tìm thấy lớp học' },
@@ -120,7 +122,7 @@ export async function POST(
 
     // Add student to classroom
     await classrooms.updateOne(
-      { _id: new ObjectId(params.id) },
+      { _id: new ObjectId(id) },
       { 
         $addToSet: { students: user._id.toString() },
         $set: { updatedAt: new Date().toISOString() }

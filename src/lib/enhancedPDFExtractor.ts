@@ -30,9 +30,21 @@ export async function processWithOCR(filePath: string): Promise<OCRResult> {
     } else {
       throw new Error(`Unsupported file type for OCR: ${fileExtension}`)
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error processing with OCR:', error)
-    throw error
+    
+    // Return a fallback result when OCR completely fails
+    return {
+      text: `Không thể trích xuất nội dung từ file do lỗi: ${error.message}\n\nVui lòng thử lại sau hoặc liên hệ quản trị viên.`,
+      metadata: {
+        totalPages: 1,
+        hasImages: false,
+        imageCount: 0,
+        ocrPages: [],
+        confidence: 0,
+        language: 'vi'
+      }
+    }
   }
 }
 
@@ -107,17 +119,45 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     Chỉ trả về nội dung văn bản, không cần giải thích thêm.
     `
 
-    const result = await model.generateContent([
-      {
-        inlineData: {
-          data: base64PDF,
-          mimeType: 'application/pdf'
-        }
-      },
-      prompt
-    ])
+    // Retry logic for Google AI API
+    let extractedText = ''
+    let retryCount = 0
+    const maxRetries = 3
+    const retryDelays = [2000, 5000, 10000] // 2s, 5s, 10s
 
-    const extractedText = result.response.text()
+    while (retryCount < maxRetries) {
+      try {
+        console.log(`Attempting Gemini API call (attempt ${retryCount + 1}/${maxRetries})...`)
+        
+        const result = await model.generateContent([
+          {
+            inlineData: {
+              data: base64PDF,
+              mimeType: 'application/pdf'
+            }
+          },
+          prompt
+        ])
+
+        extractedText = result.response.text()
+        console.log('Gemini API call successful')
+        break // Success, exit retry loop
+
+      } catch (error: any) {
+        console.error(`Gemini API attempt ${retryCount + 1} failed:`, error.message)
+        retryCount++
+        
+        if (retryCount < maxRetries) {
+          const delay = retryDelays[retryCount - 1]
+          console.log(`Retrying in ${delay}ms...`)
+          await new Promise(resolve => setTimeout(resolve, delay))
+        } else {
+          // All retries failed, throw the error
+          console.error('All Gemini API retries failed')
+          throw new Error(`Gemini API failed after ${maxRetries} attempts: ${error.message}`)
+        }
+      }
+    }
     
     console.log(`OCR extraction successful for PDF, length: ${extractedText.length}`)
 

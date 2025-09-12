@@ -6,14 +6,15 @@ const client = new MongoClient(uri)
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolvedParams = await params
     await client.connect()
-    const db = client.db('ctut_test')
+    const db = client.db('CTUT-TEST')
     const meetings = db.collection('meetings')
 
-    const classroomId = params.id
+    const classroomId = resolvedParams.id
     const result = await meetings
       .find({ classroomId })
       .sort({ scheduledAt: -1 })
@@ -36,9 +37,10 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolvedParams = await params
     const body = await request.json()
     const { title, description, meetLink, scheduledAt, duration, createdBy } = body
 
@@ -58,11 +60,11 @@ export async function POST(
     }
 
     await client.connect()
-    const db = client.db('ctut_test')
+    const db = client.db('CTUT-TEST')
     const meetings = db.collection('meetings')
 
     const newMeeting = {
-      classroomId: params.id,
+      classroomId: resolvedParams.id,
       title,
       description: description || '',
       meetLink,
