@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const uri = process.env.MONGODB_URI!
-const client = new MongoClient(uri)
+import { connectDB } from '@/lib/mongodb'
+import { ObjectId } from 'mongodb'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    await client.connect()
-    const db = client.db('ctut_test')
+    const db = await connectDB()
     const classrooms = db.collection('classrooms')
-    const users = db.collection('users')
+    const users = db.collection('user')
 
     const classroom = await classrooms.findOne({ _id: new ObjectId(params.id) })
     if (!classroom) {
@@ -29,7 +26,7 @@ export async function GET(
       .project({ password: 0 }) // Exclude password
       .toArray()
 
-    const studentsWithInfo = students.map(student => ({
+    const studentsWithInfo = students.map((student: any) => ({
       _id: student._id,
       userId: student._id,
       username: student.username,
@@ -49,8 +46,6 @@ export async function GET(
       { success: false, message: 'Lỗi khi tải danh sách học sinh' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }
 
@@ -60,25 +55,49 @@ export async function POST(
 ) {
   try {
     const body = await request.json()
-    const { email } = body
+    const { email, userId } = body
 
-    if (!email) {
+    if (!email && !userId) {
       return NextResponse.json(
-        { success: false, message: 'Email là bắt buộc' },
+        { success: false, message: 'Email hoặc User ID là bắt buộc' },
         { status: 400 }
       )
     }
 
-    await client.connect()
-    const db = client.db('ctut_test')
-    const users = db.collection('users')
+    const db = await connectDB()
+    const users = db.collection('user')
     const classrooms = db.collection('classrooms')
 
-    // Find user by email
-    const user = await users.findOne({ email })
+    // Find user by email or userId
+    let user
+    
+    if (userId) {
+      try {
+        // Check if userId is valid ObjectId format
+        if (ObjectId.isValid(userId)) {
+          user = await users.findOne({ _id: new ObjectId(userId) })
+        } else {
+          // Try to find by string ID
+          user = await users.findOne({ _id: userId })
+        }
+      } catch (error) {
+        console.error('Error searching by userId:', error)
+      }
+    }
+    
+    // If not found by userId, try email
+    if (!user && email) {
+      user = await users.findOne({ email })
+    }
+
+    // If still not found, try username
+    if (!user && email) {
+      user = await users.findOne({ username: email })
+    }
+
     if (!user) {
       return NextResponse.json(
-        { success: false, message: 'Không tìm thấy người dùng với email này' },
+        { success: false, message: 'Không tìm thấy người dùng' },
         { status: 404 }
       )
     }
@@ -118,7 +137,5 @@ export async function POST(
       { success: false, message: 'Lỗi khi thêm học sinh' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }

@@ -1,44 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const uri = process.env.MONGODB_URI!
-const client = new MongoClient(uri)
+import { connectDB } from '@/lib/mongodb'
+import { ObjectId } from 'mongodb'
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string; studentId: string } }
 ) {
   try {
-    await client.connect()
-    const db = client.db('ctut_test')
+    const { id: classroomId, studentId } = params
+
+    if (!classroomId || !studentId) {
+      return NextResponse.json(
+        { success: false, message: 'Thiếu thông tin lớp học hoặc học sinh' },
+        { status: 400 }
+      )
+    }
+
+    const db = await connectDB()
     const classrooms = db.collection('classrooms')
+    const users = db.collection('user')
 
-    const result = await classrooms.updateOne(
-      { _id: new ObjectId(params.id) },
-      { 
-        $pull: { students: params.studentId } as any,
-        $set: { updatedAt: new Date().toISOString() }
-      }
-    )
+    // Verify student exists
+    let user
+    if (ObjectId.isValid(studentId)) {
+      user = await users.findOne({ _id: new ObjectId(studentId) })
+    } else {
+      // Try other search methods if not ObjectId
+      user = await users.findOne({ email: studentId }) || await users.findOne({ username: studentId })
+    }
 
-    if (result.matchedCount === 0) {
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: 'Không tìm thấy học sinh' },
+        { status: 404 }
+      )
+    }
+
+    // Verify classroom exists
+    const classroom = await classrooms.findOne({ _id: new ObjectId(classroomId) })
+    if (!classroom) {
       return NextResponse.json(
         { success: false, message: 'Không tìm thấy lớp học' },
         { status: 404 }
       )
     }
 
+    // Remove student from classroom
+    await classrooms.updateOne(
+      { _id: new ObjectId(classroomId) },
+      { 
+        $pull: { students: user._id.toString() } as any,
+        $set: { updatedAt: new Date().toISOString() }
+      }
+    )
+
     return NextResponse.json({
       success: true,
-      message: 'Xóa học sinh khỏi lớp thành công'
+      message: 'Học sinh đã rời khỏi lớp học thành công'
     })
   } catch (error) {
-    console.error('Error removing student:', error)
+    console.error('Error removing student from classroom:', error)
     return NextResponse.json(
-      { success: false, message: 'Lỗi khi xóa học sinh' },
+      { success: false, message: 'Lỗi khi rời khỏi lớp học' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }

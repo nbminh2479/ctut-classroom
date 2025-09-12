@@ -40,7 +40,7 @@ export const studentMenuItems: MenuItem[] = [
   { icon: MdQuiz, label: 'Làm bài kiểm tra', path: '/take-test' },
   { icon: MdHistory, label: 'Lịch sử bài kiểm tra', path: '/test-history' },
   { icon: MdGroupAdd, label: 'Tham gia lớp học', path: '/join-classroom' },
-  { icon: MdClass, label: 'Lớp học của tôi', path: '/classroom' },
+  { icon: MdClass, label: 'Lớp học của tôi', path: '/online-classroom' },
 ]
 
 // Legacy export for backward compatibility

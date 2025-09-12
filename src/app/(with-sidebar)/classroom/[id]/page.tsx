@@ -1,0 +1,548 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter, useParams } from 'next/navigation'
+import { useAuth } from '../../../contexts/authContext'
+import MaterialManager from '../../../components/classroom/MaterialManager'
+import AIChat from '../../../components/classroom/AIChat'
+import { 
+  BookOpen, 
+  Users,
+  Bell,
+  Video,
+  Settings,
+  ArrowLeft,
+  Clock,
+  Calendar,
+  FileText,
+  LogOut,
+  ExternalLink
+} from 'lucide-react'
+
+interface Classroom {
+  _id: string
+  name: string
+  subject: string
+  description: string
+  teacherId: string
+  teacherName: string
+  students: string[]
+  isActive: boolean
+  createdAt: string
+  classCode: string
+}
+
+interface Lesson {
+  _id: string
+  classroomId: string
+  title: string
+  description: string
+  order: number
+  isPublished: boolean
+  createdAt: string
+  materials: any[]
+}
+
+interface Material {
+  _id: string
+  lessonId: string
+  classroomId: string
+  title: string
+  description: string
+  fileName: string
+  originalName: string
+  fileSize: number
+  mimeType: string
+  filePath: string
+  downloadUrl: string
+  isActive: boolean
+  uploadedBy: string
+  uploadedAt: string
+}
+
+interface Student {
+  _id: string
+  userId: string
+  username: string
+  fullName: string
+  email: string
+  joinedAt: string
+  status: 'active' | 'inactive'
+}
+
+interface Announcement {
+  _id: string
+  classroomId: string
+  title: string
+  content: string
+  priority: 'low' | 'medium' | 'high'
+  createdBy: string
+  createdAt: string
+}
+
+interface MeetingRoom {
+  _id: string
+  classroomId: string
+  title: string
+  description: string
+  meetLink: string
+  scheduledAt: string
+  duration: number
+  isActive: boolean
+  createdBy: string
+  createdAt: string
+}
+
+export default function StudentClassroomDetailPage() {
+  const { user } = useAuth()
+  const router = useRouter()
+  const params = useParams()
+  const classroomId = params.id as string
+
+  const [classroom, setClassroom] = useState<Classroom | null>(null)
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
+  const [materials, setMaterials] = useState<Material[]>([])
+  const [students, setStudents] = useState<Student[]>([])
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [meetings, setMeetings] = useState<MeetingRoom[]>([])
+  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings'>('lessons')
+  const [loading, setLoading] = useState(true)
+
+  const fetchClassroom = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}`)
+      if (response.ok) {
+        const data = await response.json()
+        setClassroom(data.classroom)
+      }
+    } catch (error) {
+      console.error('Error fetching classroom:', error)
+    }
+  }, [classroomId])
+
+  const fetchLessons = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      console.log('Fetching lessons for classroom:', classroomId)
+      const response = await fetch(`/api/lesson?classroomId=${classroomId}`)
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Lessons data:', data)
+        // For students, show all lessons (they can see published and unpublished)
+        setLessons(data.lessons || [])
+      } else {
+        console.error('Failed to fetch lessons:', response.status)
+      }
+    } catch (error) {
+      console.error('Error fetching lessons:', error)
+    }
+  }, [classroomId])
+
+  const fetchStudents = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}/students`)
+      if (response.ok) {
+        const data = await response.json()
+        setStudents(data.students || [])
+      }
+    } catch (error) {
+      console.error('Error fetching students:', error)
+    }
+  }, [classroomId])
+
+  const fetchAnnouncements = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      console.log('Fetching announcements for classroom:', classroomId)
+      const response = await fetch(`/api/classroom/${classroomId}/announcements`)
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Announcements data:', data)
+        setAnnouncements(data.announcements || [])
+      } else {
+        console.error('Failed to fetch announcements:', response.status)
+      }
+    } catch (error) {
+      console.error('Error fetching announcements:', error)
+    }
+  }, [classroomId])
+
+  const fetchMeetings = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}/meetings`)
+      if (response.ok) {
+        const data = await response.json()
+        setMeetings(data.meetings || [])
+      }
+    } catch (error) {
+      console.error('Error fetching meetings:', error)
+    }
+  }, [classroomId])
+
+  const fetchMaterials = async () => {
+    if (!selectedLesson) return
+
+    try {
+      const response = await fetch(`/api/material?lessonId=${selectedLesson._id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setMaterials(data.materials || [])
+      }
+    } catch (error) {
+      console.error('Error fetching materials:', error)
+    }
+  }
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true)
+      await Promise.all([
+        fetchClassroom(),
+        fetchLessons(),
+        fetchStudents(),
+        fetchAnnouncements(),
+        fetchMeetings()
+      ])
+      setLoading(false)
+    }
+
+    if (classroomId && user) {
+      fetchData()
+    }
+  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings])
+
+  useEffect(() => {
+    if (selectedLesson) {
+      fetchMaterials()
+    }
+  }, [selectedLesson])
+
+  const handleLessonSelect = (lesson: Lesson) => {
+    setSelectedLesson(lesson)
+  }
+
+  const handleLeaveClassroom = async () => {
+    if (!confirm('Bạn có chắc muốn rời khỏi lớp học này?')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}/students/${user?.id}`, {
+        method: 'DELETE'
+      })
+
+      if (response.ok) {
+        router.push('/online-classroom')
+        alert('Đã rời khỏi lớp học')
+      }
+    } catch (error) {
+      console.error('Error leaving classroom:', error)
+      alert('Lỗi khi rời khỏi lớp học')
+    }
+  }
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'text-red-600 bg-red-50 border-red-200'
+      case 'medium': return 'text-yellow-600 bg-yellow-50 border-yellow-200'
+      case 'low': return 'text-green-600 bg-green-50 border-green-200'
+      default: return 'text-gray-600 bg-gray-50 border-gray-200'
+    }
+  }
+
+  const getPriorityText = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'Quan trọng'
+      case 'medium': return 'Bình thường'
+      case 'low': return 'Thấp'
+      default: return 'Bình thường'
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+
+  if (!classroom) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <p className="text-gray-600">Không tìm thấy lớp học</p>
+          <button
+            onClick={() => router.push('/online-classroom')}
+            className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          >
+            Quay lại danh sách lớp học
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="h-screen flex">
+      <main className="flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
+        {/* Header */}
+        <div className="mb-6">
+          <div className="flex items-center gap-4 mb-4">
+            <button
+              onClick={() => router.push('/online-classroom')}
+              className="flex items-center gap-2 text-blue-600 hover:text-blue-700"
+            >
+              <ArrowLeft className="w-5 h-5" />
+              Quay lại danh sách lớp học
+            </button>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm p-6">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-4">
+                <div className="bg-blue-100 p-3 rounded-lg">
+                  <BookOpen className="w-8 h-8 text-blue-600" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-900 mb-1">{classroom.name}</h1>
+                  <p className="text-gray-600 mb-2">{classroom.subject}</p>
+                  <div className="flex items-center gap-4 text-sm text-gray-500">
+                    <span>Giáo viên: {classroom.teacherName}</span>
+                    <span className="flex items-center gap-1">
+                      <Users className="w-4 h-4" />
+                      {students.length} học sinh
+                    </span>
+                    <span>Mã: {classroom.classCode}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={handleLeaveClassroom}
+                className="flex items-center gap-2 text-red-600 hover:text-red-700 border border-red-200 px-4 py-2 rounded-lg hover:bg-red-50"
+              >
+                <LogOut className="w-4 h-4" />
+                Rời lớp
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white rounded-lg shadow-sm mb-6">
+          <div className="border-b border-gray-200">
+            <nav className="flex space-x-8 px-6">
+              {[
+                { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
+                { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
+                { id: 'announcements', label: 'Thông báo', icon: Bell, count: announcements.length },
+                { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                    activeTab === tab.id
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <tab.icon className="w-4 h-4" />
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* Tab Content */}
+          <div className="p-6">
+            {activeTab === 'lessons' && (
+              <div className="space-y-4">
+                {lessons.length === 0 ? (
+                  <div className="text-center py-8">
+                    <BookOpen className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                    <p className="text-gray-500">Chưa có bài học nào được công bố</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {lessons.map((lesson) => (
+                      <div
+                        key={lesson._id}
+                        className={`border rounded-lg p-4 cursor-pointer transition-colors ${
+                          selectedLesson?._id === lesson._id
+                            ? 'border-blue-500 bg-blue-50'
+                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                        }`}
+                        onClick={() => handleLessonSelect(lesson)}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="bg-green-100 p-2 rounded">
+                            <FileText className="w-5 h-5 text-green-600" />
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-medium text-gray-900 mb-1">{lesson.title}</h4>
+                            <p className="text-sm text-gray-600 mb-2">{lesson.description || 'Không có mô tả'}</p>
+                            <span className="text-xs text-gray-500">
+                              Bài {lesson.order}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Lesson Detail */}
+                {selectedLesson && (
+                  <div className="mt-6 bg-gray-50 rounded-lg p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-lg font-bold">{selectedLesson.title}</h3>
+                      <button
+                        onClick={() => setSelectedLesson(null)}
+                        className="text-gray-500 hover:text-gray-700"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <p className="text-gray-600 mb-6">{selectedLesson.description}</p>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div>
+                        <MaterialManager
+                          classroomId={classroom._id}
+                          lessonId={selectedLesson._id}
+                          materials={materials as any}
+                          onMaterialsUpdate={fetchMaterials}
+                        />
+                      </div>
+                      <div>
+                        <AIChat
+                          classroomId={classroom._id}
+                          lessonId={selectedLesson._id}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'students' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {students.map((student) => (
+                    <div key={student._id} className="border border-gray-200 rounded-lg p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-purple-100 p-2 rounded-full">
+                          <Users className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-gray-900">{student.fullName}</h4>
+                          <p className="text-sm text-gray-600">{student.email}</p>
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            student.status === 'active' 
+                              ? 'bg-green-100 text-green-800' 
+                              : 'bg-gray-100 text-gray-800'
+                          }`}>
+                            {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'announcements' && (
+              <div className="space-y-4">
+                {announcements.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Bell className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                    <p className="text-gray-500">Chưa có thông báo nào</p>
+                  </div>
+                ) : (
+                  announcements.map((announcement) => (
+                    <div key={announcement._id} className="border border-gray-200 rounded-lg p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <h4 className="font-medium text-gray-900">{announcement.title}</h4>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getPriorityColor(announcement.priority)}`}>
+                          {getPriorityText(announcement.priority)}
+                        </span>
+                      </div>
+                      <p className="text-gray-700 mb-3">{announcement.content}</p>
+                      <div className="flex items-center gap-4 text-sm text-gray-500">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          {new Date(announcement.createdAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {activeTab === 'meetings' && (
+              <div className="space-y-4">
+                {meetings.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Video className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                    <p className="text-gray-500">Chưa có phòng họp nào</p>
+                  </div>
+                ) : (
+                  meetings.map((meeting) => (
+                    <div key={meeting._id} className="border border-gray-200 rounded-lg p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h4 className="font-medium text-gray-900 mb-1">{meeting.title}</h4>
+                          <p className="text-gray-600 text-sm mb-2">{meeting.description}</p>
+                          <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-4 h-4" />
+                              {new Date(meeting.scheduledAt).toLocaleString('vi-VN')}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-4 h-4" />
+                              {meeting.duration} phút
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            meeting.isActive 
+                              ? 'bg-green-100 text-green-800' 
+                              : 'bg-gray-100 text-gray-800'
+                          }`}>
+                            {meeting.isActive ? 'Đang hoạt động' : 'Chưa bắt đầu'}
+                          </span>
+                          <a
+                            href={meeting.meetLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Tham gia
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '../../contexts/authContext'
 import ClassroomManager from '../../components/classroom/ClassroomManager'
+import StudentClassroomManager from '../../components/classroom/StudentClassroomManager'
+import StudentClassroomGrid from '../../components/classroom/StudentClassroomGrid'
 import MaterialManager from '../../components/classroom/MaterialManager'
 import AIChat from '../../components/classroom/AIChat'
 import { 
@@ -636,9 +638,44 @@ export default function OnlineClassroomPage() {
   return (
     <div className='h-screen flex'>
       <main className='flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'>
-        {!selectedClassroom ? (
-          // Classroom List View - Similar to Question Set Page
+        {user.role === 'student' ? (
+          // Student View - Use StudentClassroomGrid for better layout
           <>
+            <StudentClassroomGrid
+              onClassroomSelect={(classroom) => setSelectedClassroom(classroom)}
+              onLessonSelect={(lesson) => setSelectedLesson(lesson)}
+            />
+
+            {selectedClassroom && selectedLesson && (
+              <div className="mt-6 bg-white rounded-lg shadow-lg p-6">
+                <h3 className="text-lg font-bold mb-4">{selectedLesson.title}</h3>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div>
+                    <MaterialManager
+                      classroomId={selectedClassroom._id}
+                      lessonId={selectedLesson._id}
+                      materials={materials}
+                      onMaterialsUpdate={() => {
+                        // Fetch materials for student view - they can only view, not upload
+                        fetchMaterials()
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <AIChat
+                      classroomId={selectedClassroom._id}
+                      lessonId={selectedLesson._id}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          // Teacher View - Keep existing functionality
+          !selectedClassroom ? (
+            // Classroom List View - Similar to Question Set Page
+            <>
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <div className="flex items-center gap-3 mb-2">
@@ -1190,6 +1227,7 @@ export default function OnlineClassroomPage() {
               </div>
             </div>
           </>
+          ) // End of teacher view
         )}
 
         {selectedLesson && (
