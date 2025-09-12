@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '../../contexts/authContext'
 import ClassroomManager from '../../components/classroom/ClassroomManager'
 import StudentClassroomManager from '../../components/classroom/StudentClassroomManager'
@@ -116,6 +116,7 @@ interface MeetingRoom {
 export default function OnlineClassroomPage() {
   const { user } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [classrooms, setClassrooms] = useState<Classroom[]>([])
   const [selectedClassroom, setSelectedClassroom] = useState<Classroom | null>(null)
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
@@ -135,6 +136,13 @@ export default function OnlineClassroomPage() {
   const [showCreateAnnouncementModal, setShowCreateAnnouncementModal] = useState(false)
   const [showCreateMeetingModal, setShowCreateMeetingModal] = useState(false)
   const [showAddStudentModal, setShowAddStudentModal] = useState(false)
+  const [showEditLessonModal, setShowEditLessonModal] = useState(false)
+  const [showDeleteLessonModal, setShowDeleteLessonModal] = useState(false)
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
+  const [deletedItemsInfo, setDeletedItemsInfo] = useState<any>(null)
+  const [editingLesson, setEditingLesson] = useState<Lesson | null>(null)
+  const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null)
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)
   const [editingMeeting, setEditingMeeting] = useState<MeetingRoom | null>(null)
   const [lessonActiveTab, setLessonActiveTab] = useState<'overview' | 'materials' | 'chat'>('overview')
@@ -298,6 +306,20 @@ export default function OnlineClassroomPage() {
     fetchClassrooms()
   }, [fetchClassrooms])
 
+  // Auto-select classroom from URL params
+  useEffect(() => {
+    const classroomId = searchParams.get('classroomId')
+    if (classroomId && classrooms.length > 0 && !selectedClassroom) {
+      const classroom = classrooms.find(c => c._id === classroomId)
+      if (classroom) {
+        setSelectedClassroom(classroom)
+        setSelectedLesson(null)
+        setLessons([])
+        setMaterials([])
+      }
+    }
+  }, [searchParams, classrooms, selectedClassroom])
+
   useEffect(() => {
     if (selectedClassroom) {
       fetchLessons()
@@ -335,6 +357,8 @@ export default function OnlineClassroomPage() {
     setSelectedLesson(null)
     setLessons([])
     setMaterials([])
+    // Update URL to include classroom ID
+    router.push(`/online-classroom?classroomId=${classroom._id}`)
   }
 
   const handleLessonSelect = (lesson: Lesson) => {
@@ -350,6 +374,8 @@ export default function OnlineClassroomPage() {
     setSelectedLesson(null)
     setLessons([])
     setMaterials([])
+    // Clear URL params when going back to classrooms list
+    router.push('/online-classroom')
   }
 
   const fetchAcademicPeriods = async () => {
@@ -497,6 +523,85 @@ export default function OnlineClassroomPage() {
     } catch (error) {
       console.error('Error deleting classroom:', error)
       alert('Có lỗi xảy ra khi xóa lớp học')
+    }
+  }
+
+  const handleEditLesson = (lesson: Lesson, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent lesson select
+    setEditingLesson(lesson)
+    setLessonForm({
+      title: lesson.title,
+      description: lesson.description,
+      order: lesson.order
+    })
+    setShowEditLessonModal(true)
+  }
+
+  const handleDeleteLesson = (lesson: Lesson, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent lesson select
+    setDeletingLesson(lesson)
+    setShowDeleteLessonModal(true)
+  }
+
+  const handleSubmitEditLesson = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingLesson || !selectedClassroom) return
+
+    try {
+      const response = await fetch(`/api/lesson/${editingLesson._id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          title: lessonForm.title,
+          description: lessonForm.description,
+          order: lessonForm.order
+        })
+      })
+
+      if (response.ok) {
+        setShowEditLessonModal(false)
+        setEditingLesson(null)
+        fetchLessons() // Refresh lessons list
+        setLessonForm({ title: '', description: '', order: 1 })
+        alert('Cập nhật bài học thành công!')
+      } else {
+        const errorData = await response.json()
+        alert(`Lỗi: ${errorData.error || 'Không thể cập nhật bài học'}`)
+      }
+    } catch (error) {
+      console.error('Error updating lesson:', error)
+      alert('Có lỗi xảy ra khi cập nhật bài học')
+    }
+  }
+
+  const handleConfirmDeleteLesson = async () => {
+    if (!deletingLesson) return
+
+    try {
+      const response = await fetch(`/api/lesson/${deletingLesson._id}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        setShowDeleteLessonModal(false)
+        setDeletingLesson(null)
+        fetchLessons() // Refresh lessons list
+        
+        // Show success modal with details
+        const { deletedItems } = result
+        setSuccessMessage('Xóa bài học thành công!')
+        setDeletedItemsInfo(deletedItems)
+        setShowSuccessModal(true)
+      } else {
+        const errorData = await response.json()
+        alert(`Lỗi: ${errorData.error || 'Không thể xóa bài học'}`)
+      }
+    } catch (error) {
+      console.error('Error deleting lesson:', error)
+      alert('Có lỗi xảy ra khi xóa bài học')
     }
   }
 
@@ -1153,10 +1258,30 @@ export default function OnlineClassroomPage() {
                         {lessons.map((lesson) => (
                           <div
                             key={lesson._id}
-                            className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer"
+                            className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer relative group"
                             onClick={() => handleLessonSelect(lesson)}
                           >
-                            <div className="flex items-start justify-between mb-3">
+                            {/* Action buttons - only show on hover and for teachers */}
+                            {user?.role === 'teacher' && (
+                              <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex gap-1">
+                                <button
+                                  onClick={(e) => handleEditLesson(lesson, e)}
+                                  className="bg-blue-600 text-white p-1.5 rounded-md hover:bg-blue-700 transition-colors"
+                                  title="Chỉnh sửa bài học"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={(e) => handleDeleteLesson(lesson, e)}
+                                  className="bg-red-600 text-white p-1.5 rounded-md hover:bg-red-700 transition-colors"
+                                  title="Xóa bài học"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="flex items-start justify-between mb-3 pr-8">
                               <div className="flex items-center gap-2">
                                 <BookOpen className="w-5 h-5 text-green-600" />
                                 <span className="text-sm font-medium text-gray-900">{lesson.title}</span>
@@ -1479,10 +1604,10 @@ export default function OnlineClassroomPage() {
           <div className="mt-6">
             <div className="mb-6 flex items-center justify-between">
               <button
-                onClick={() => setSelectedLesson(null)}
+                onClick={() => router.back()}
                 className="flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium"
               >
-                ← Quay lại lớp học
+                ← Quay lại
               </button>
               <div className={`px-3 py-1 rounded-full text-sm ${
                 selectedLesson?.isPublished 
@@ -1869,6 +1994,107 @@ export default function OnlineClassroomPage() {
         </div>
       )}
 
+      {/* Edit Lesson Modal */}
+      {showEditLessonModal && editingLesson && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Chỉnh sửa bài học</h3>
+            <form onSubmit={handleSubmitEditLesson}>
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Tên bài học</label>
+                  <input
+                    type="text"
+                    value={lessonForm.title}
+                    onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    placeholder="Nhập tên bài học"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Mô tả</label>
+                  <textarea
+                    value={lessonForm.description}
+                    onChange={(e) => setLessonForm({ ...lessonForm, description: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 resize-none text-sm md:text-base"
+                    rows={3}
+                    placeholder="Nhập mô tả bài học"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Thứ tự bài học</label>
+                  <input
+                    type="number"
+                    value={lessonForm.order}
+                    onChange={(e) => setLessonForm({ ...lessonForm, order: parseInt(e.target.value) || 1 })}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                    min="1"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditLessonModal(false)
+                    setEditingLesson(null)
+                  }}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                >
+                  Cập nhật
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Lesson Confirmation Modal */}
+      {showDeleteLessonModal && deletingLesson && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                <AlertTriangle className="h-6 w-6 text-red-600" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">Xác nhận xóa bài học</h3>
+              <p className="text-sm text-gray-600 mb-6">
+                Bạn có chắc chắn muốn xóa bài học <strong>"{deletingLesson.title}"</strong>?
+                <br />
+                <span className="text-red-600 font-medium">
+                  Thao tác này sẽ xóa vĩnh viễn tất cả tài liệu, tin nhắn chat và dữ liệu liên quan.
+                </span>
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  onClick={() => {
+                    setShowDeleteLessonModal(false)
+                    setDeletingLesson(null)
+                  }}
+                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={handleConfirmDeleteLesson}
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl hover:from-red-700 hover:to-red-800 transition-all duration-200 font-medium shadow-lg shadow-red-500/25 text-sm md:text-base"
+                >
+                  Xóa bài học
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Create/Edit Announcement Modal */}
       {showCreateAnnouncementModal && (
         <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -2087,6 +2313,39 @@ export default function OnlineClassroomPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+                <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">{successMessage}</h3>
+              {deletedItemsInfo && (
+                <div className="text-sm text-gray-600 mb-6 space-y-1">
+                  <div>- Tài liệu: {deletedItemsInfo.materials || 0}</div>
+                  <div>- Tin nhắn chat: {deletedItemsInfo.chatMessages || 0}</div>
+                  <div>- Dữ liệu trò chuyện: {(deletedItemsInfo.conversationSessions || 0) + (deletedItemsInfo.conversationMemories || 0)}</div>
+                </div>
+              )}
+              <button
+                onClick={() => {
+                  setShowSuccessModal(false)
+                  setSuccessMessage('')
+                  setDeletedItemsInfo(null)
+                }}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+              >
+                OK
+              </button>
+            </div>
           </div>
         </div>
       )}

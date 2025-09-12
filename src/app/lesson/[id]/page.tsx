@@ -100,7 +100,11 @@ export default function LessonDetailPage() {
   }
 
   const handleBack = () => {
-    router.push('/online-classroom')
+    if (lesson?.classroomId) {
+      router.push(`/online-classroom?classroomId=${lesson.classroomId}`)
+    } else {
+      router.push('/online-classroom')
+    }
   }
 
   if (loading) {
