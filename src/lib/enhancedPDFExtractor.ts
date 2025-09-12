@@ -68,18 +68,54 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     - Chỉ trả về văn bản đã trích xuất, không thêm giải thích
     `
 
-    const result = await model.generateContent([
-      prompt,
-      {
-        inlineData: {
-          data: base64Image,
-          mimeType: mimeType
+    // Enhanced retry logic for image OCR
+    let extractedText = ''
+    let retryCount = 0
+    const maxRetries = 3
+    const retryDelays = [5000, 10000, 20000] // 5s, 10s, 20s
+
+    while (retryCount < maxRetries) {
+      try {
+        console.log(`Attempting Gemini image OCR (attempt ${retryCount + 1}/${maxRetries})...`)
+        
+        const result = await model.generateContent([
+          prompt,
+          {
+            inlineData: {
+              data: base64Image,
+              mimeType: mimeType
+            }
+          }
+        ])
+
+        extractedText = result.response.text()
+        console.log('Gemini image OCR successful')
+        break // Success, exit retry loop
+
+      } catch (error: any) {
+        console.error(`Gemini image OCR attempt ${retryCount + 1} failed:`, error.message)
+        retryCount++
+        
+        if (retryCount < maxRetries) {
+          const delay = retryDelays[retryCount - 1]
+          console.log(`Retrying image OCR in ${delay}ms...`)
+          await new Promise(resolve => setTimeout(resolve, delay))
+        } else {
+          // All retries failed, return fallback result
+          console.error('All image OCR retries failed')
+          return {
+            text: '[Không thể trích xuất văn bản từ hình ảnh. Vui lòng thử lại sau.]',
+            metadata: {
+              hasImages: true,
+              imageCount: 1,
+              ocrPages: [],
+              confidence: 0,
+              language: 'vi'
+            }
+          }
         }
       }
-    ])
-
-    const response = await result.response
-    const extractedText = response.text()
+    }
 
     return {
       text: extractedText,
@@ -119,11 +155,11 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     Chỉ trả về nội dung văn bản, không cần giải thích thêm.
     `
 
-    // Retry logic for Google AI API
+    // Enhanced retry logic for Google AI API with longer delays
     let extractedText = ''
     let retryCount = 0
     const maxRetries = 3
-    const retryDelays = [2000, 5000, 10000] // 2s, 5s, 10s
+    const retryDelays = [5000, 10000, 20000] // 5s, 10s, 20s - longer delays for rate limiting
 
     while (retryCount < maxRetries) {
       try {

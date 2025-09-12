@@ -7,8 +7,13 @@ import { extractTextFromFile } from '../../../lib/extractionAnalyzer'
 import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
 import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
 
-// Simple queue to prevent concurrent OCR requests
+// Enhanced queue to prevent concurrent OCR requests
 let processingQueue: Promise<any> = Promise.resolve()
+let queueLength = 0
+
+// Rate limiting: Wait longer between requests
+const GEMINI_DELAY = 10000 // 10 seconds between requests - safer for API rate limits
+const MAX_CONCURRENT = 1 // Only 1 request at a time
 
 // POST - Upload and process material
 export async function POST(request: NextRequest) {
@@ -97,11 +102,17 @@ export async function POST(request: NextRequest) {
     processFileInBackground(materialId, filePath, file.type)
 
     return NextResponse.json({
-      message: 'Material uploaded successfully. Processing started.',
+      message: queueLength > 0 
+        ? `Material uploaded successfully. Processing started. Currently ${queueLength} files in queue. Estimated wait time: ${queueLength * 10} seconds.`
+        : 'Material uploaded successfully. Processing started.',
       materialId,
       material: {
         ...newMaterial,
         _id: materialId
+      },
+      queueInfo: {
+        position: queueLength,
+        estimatedWaitTime: queueLength * 10 // seconds
       }
     }, { status: 201 })
   } catch (error) {
@@ -168,9 +179,16 @@ async function processFileInBackground(materialId: string, filePath: string, fil
           console.log('Text too short, trying OCR...')
           try {
             // Add to processing queue to prevent concurrent API calls
+            queueLength++
+            console.log(`Adding to OCR queue. Position: ${queueLength}`)
+            
             const ocrResult = await processingQueue.then(async () => {
-              await new Promise(resolve => setTimeout(resolve, 1000)) // 1s delay between requests
-              return await processWithOCR(filePath)
+              console.log(`Processing OCR request. Queue length: ${queueLength}`)
+              await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay between requests
+              const result = await processWithOCR(filePath)
+              queueLength = Math.max(0, queueLength - 1)
+              console.log(`OCR completed. Remaining in queue: ${queueLength}`)
+              return result
             })
             processingQueue = processingQueue.then(() => Promise.resolve())
             
@@ -192,7 +210,19 @@ async function processFileInBackground(materialId: string, filePath: string, fil
         // Fallback to OCR
         try {
           console.log('Trying OCR as fallback...')
-          const ocrResult = await processWithOCR(filePath)
+          queueLength++
+          console.log(`Adding fallback OCR to queue. Position: ${queueLength}`)
+          
+          const ocrResult = await processingQueue.then(async () => {
+            console.log(`Processing fallback OCR. Queue length: ${queueLength}`)
+            await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay
+            const result = await processWithOCR(filePath)
+            queueLength = Math.max(0, queueLength - 1)
+            console.log(`Fallback OCR completed. Remaining in queue: ${queueLength}`)
+            return result
+          })
+          processingQueue = processingQueue.then(() => Promise.resolve())
+          
           extractedText = ocrResult.text
           metadata = { 
             ...metadata, 
@@ -214,7 +244,19 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     } else if (fileType.includes('image')) {
       // Image files - use OCR directly
       try {
-        const ocrResult = await processWithOCR(filePath)
+        queueLength++
+        console.log(`Adding image OCR to queue. Position: ${queueLength}`)
+        
+        const ocrResult = await processingQueue.then(async () => {
+          console.log(`Processing image OCR. Queue length: ${queueLength}`)
+          await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay
+          const result = await processWithOCR(filePath)
+          queueLength = Math.max(0, queueLength - 1)
+          console.log(`Image OCR completed. Remaining in queue: ${queueLength}`)
+          return result
+        })
+        processingQueue = processingQueue.then(() => Promise.resolve())
+        
         extractedText = ocrResult.text
         metadata = { 
           ...metadata, 
