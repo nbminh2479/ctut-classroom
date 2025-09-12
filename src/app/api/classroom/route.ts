@@ -2,24 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 
-// GET - Fetch all classrooms for a teacher
+// GET - Fetch classrooms (all for students, filtered by teacherId for teachers)
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
 
-    if (!teacherId) {
-      return NextResponse.json(
-        { message: 'Teacher ID is required' },
-        { status: 400 }
-      )
-    }
-
     const db = await connectDB()
     const classroomsCollection = db.collection('classrooms')
 
+    let query = {}
+    if (teacherId) {
+      query = { teacherId }
+    }
+
     const classrooms = await classroomsCollection
-      .find({ teacherId })
+      .find(query)
       .sort({ createdAt: -1 })
       .toArray()
 

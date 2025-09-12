@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../contexts/authContext'
 import { useRouter } from 'next/navigation'
 import { 
@@ -13,7 +13,8 @@ import {
   LogOut,
   FileText,
   MessageCircle,
-  UserPlus
+  UserPlus,
+  Search
 } from 'lucide-react'
 
 interface Classroom {
@@ -56,6 +57,48 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
   const [showJoinClassroom, setShowJoinClassroom] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  // Search states
+  const [searchTerm, setSearchTerm] = useState('')
+  const [searchAcademicYear, setSearchAcademicYear] = useState('')
+  const [searchSemester, setSearchSemester] = useState('')
+  const [showOnlyJoined, setShowOnlyJoined] = useState(false)
+
+  // Pagination states  
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage] = useState(9) // 3x3 grid
+
+  // Filter classrooms based on search criteria
+  const filteredClassrooms = useMemo(() => {
+    return classrooms.filter(classroom => {
+      const matchesSearchTerm = !searchTerm || 
+        classroom.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        classroom.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        classroom.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      
+      const matchesAcademicYear = !searchAcademicYear || classroom.academicYear === searchAcademicYear
+      const matchesSemester = !searchSemester || classroom.semester === searchSemester
+      
+      // Check if student has joined the classroom
+      const hasJoined = classroom.students.includes(user?.id || '')
+      const matchesJoinedFilter = !showOnlyJoined || hasJoined
+      
+      return matchesSearchTerm && matchesAcademicYear && matchesSemester && matchesJoinedFilter
+    })
+  }, [classrooms, searchTerm, searchAcademicYear, searchSemester, showOnlyJoined, user?.id])
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredClassrooms.length / itemsPerPage)
+  const paginatedClassrooms = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage
+    const endIndex = startIndex + itemsPerPage
+    return filteredClassrooms.slice(startIndex, endIndex)
+  }, [filteredClassrooms, currentPage, itemsPerPage])
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, searchAcademicYear, searchSemester, showOnlyJoined])
+
   useEffect(() => {
     if (user) {
       fetchStudentClassrooms()
@@ -70,13 +113,14 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
 
   const fetchStudentClassrooms = async () => {
     try {
-      const response = await fetch(`/api/classroom/student?studentId=${user?.id}`)
+      // Fetch all classrooms for students to browse
+      const response = await fetch(`/api/classroom`)
       if (response.ok) {
         const data = await response.json()
         setClassrooms(data.classrooms || [])
       }
     } catch (error) {
-      console.error('Error fetching student classrooms:', error)
+      console.error('Error fetching classrooms:', error)
     } finally {
       setLoading(false)
     }
@@ -187,81 +231,102 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
         </button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Danh sách lớp học</p>
-              <p className="text-2xl font-bold text-gray-900">{classrooms.length} lớp học</p>
+      {/* Search Filters */}
+      <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold text-gray-900">Tìm kiếm lớp học</h3>
+          
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Tìm kiếm theo tên lớp, môn học..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+              />
             </div>
-            <div className="bg-blue-100 p-3 rounded-lg">
-              <BookOpen className="w-6 h-6 text-blue-600" />
+            <div className="flex gap-3">
+              <select
+                value={searchAcademicYear}
+                onChange={(e) => setSearchAcademicYear(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+              >
+                <option value="">Tất cả năm học</option>
+                {[...new Set(classrooms.map(c => c.academicYear).filter(Boolean))].map(year => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+              <select
+                value={searchSemester}
+                onChange={(e) => setSearchSemester(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+              >
+                <option value="">Tất cả học kỳ</option>
+                {[...new Set(classrooms.map(c => c.semester).filter(Boolean))].map(semester => (
+                  <option key={semester} value={semester}>{semester}</option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Bài học khả dụng</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {classrooms.reduce((total, classroom) => {
-                  // You can get lesson count from API or calculate here
-                  return total + (classroom._id === selectedClassroom?._id ? lessons.length : 0)
-                }, 0)} bài học
-              </p>
-            </div>
-            <div className="bg-green-100 p-3 rounded-lg">
-              <FileText className="w-6 h-6 text-green-600" />
+
+          {/* Filter by joined status */}
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showOnlyJoined}
+                onChange={(e) => setShowOnlyJoined(e.target.checked)}
+                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <span className="text-sm text-gray-700">Chỉ hiển thị lớp đã tham gia</span>
+            </label>
+            <div className="flex items-center gap-4 text-sm text-gray-500">
+              <span>Đã tham gia: {classrooms.filter(c => c.students.includes(user?.id || '')).length} lớp</span>
+              <span>Tổng cộng: {classrooms.length} lớp</span>
             </div>
           </div>
         </div>
       </div>
 
+      
+      
+
       {/* Classroom Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {classrooms.length === 0 ? (
+        {paginatedClassrooms.length === 0 ? (
           <div className="col-span-full text-center py-12">
             <BookOpen className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Chưa có lớp học nào</h3>
-            <p className="text-gray-600 mb-4">Tham gia lớp học để bắt đầu học tập</p>
-            <button
-              onClick={() => setShowJoinClassroom(true)}
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-            >
-              Tham gia lớp học ngay
-            </button>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              {classrooms.length === 0 ? 'Chưa có lớp học nào' : 'Không tìm thấy lớp học phù hợp'}
+            </h3>
+            <p className="text-gray-600 mb-4">
+              {classrooms.length === 0 ? 'Tham gia lớp học để bắt đầu học tập' : 'Thử thay đổi bộ lọc để tìm lớp học khác'}
+            </p>
+            {classrooms.length === 0 && (
+              <button
+                onClick={() => setShowJoinClassroom(true)}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+              >
+                Tham gia lớp học ngay
+              </button>
+            )}
           </div>
         ) : (
-          classrooms.map((classroom) => (
-            <div key={classroom._id} className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+          paginatedClassrooms.map((classroom) => {
+            const hasJoined = classroom.students.includes(user?.id || '')
+            
+            return (
+            <div key={classroom._id} className={`bg-white rounded-lg shadow-sm border transition-shadow ${hasJoined ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200'} hover:shadow-md`}>
               <div className="p-6">
                 {/* Classroom Status */}
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                    <span className="text-sm text-green-600 font-medium">Hoạt động</span>
-                  </div>
-                  <div className="relative group">
-                    <button className="p-1 rounded hover:bg-gray-100">
-                      <MoreVertical className="w-4 h-4 text-gray-400" />
-                    </button>
-                    <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-10 hidden group-hover:block min-w-[120px]">
-                      <button 
-                        onClick={() => router.push(`/classroom/${classroom._id}`)}
-                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 flex items-center gap-2"
-                      >
-                        <Eye className="w-3 h-3" />
-                        Xem chi tiết
-                      </button>
-                      <button 
-                        onClick={() => handleLeaveClassroom(classroom._id)}
-                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 flex items-center gap-2 text-red-600"
-                      >
-                        <LogOut className="w-3 h-3" />
-                        Rời lớp
-                      </button>
-                    </div>
+                    <div className={`w-3 h-3 rounded-full ${hasJoined ? 'bg-blue-500' : 'bg-green-500'}`}></div>
+                    <span className={`text-sm font-medium ${hasJoined ? 'text-blue-600' : 'text-green-600'}`}>
+                      {hasJoined ? 'Đã tham gia' : 'Hoạt động'}
+                    </span>
                   </div>
                 </div>
 
@@ -278,12 +343,11 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
                 </div>
 
                 {/* Stats */}
-                <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
+                <div className="flex items-center text-sm text-gray-500 mb-4">
                   <span className="flex items-center gap-1">
                     <Users className="w-4 h-4" />
                     {classroom.students?.length || 0} học sinh
                   </span>
-                  <span>Mã: {classroom.classCode}</span>
                 </div>
 
                 {/* Description */}
@@ -292,17 +356,129 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
                 </p>
 
                 {/* Action Button */}
-                <button
-                  onClick={() => router.push(`/classroom/${classroom._id}`)}
-                  className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  Vào lớp
-                </button>
+                {hasJoined ? (
+                  <button
+                    onClick={() => router.push(`/classroom/${classroom._id}`)}
+                    className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Vào lớp
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowJoinClassroom(true)}
+                    className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                  >
+                    Tham gia lớp học
+                  </button>
+                )}
               </div>
             </div>
-          ))
+            )
+          })
         )}
       </div>
+
+      {/* Pagination */}
+      {filteredClassrooms.length > itemsPerPage && (
+        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <span>
+                Hiển thị {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, filteredClassrooms.length)} 
+                trong tổng số {filteredClassrooms.length} lớp học
+              </span>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trước
+              </button>
+              
+              <div className="flex items-center gap-1">
+                {totalPages <= 7 ? (
+                  // Show all pages if 7 or fewer
+                  Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`px-3 py-2 text-sm rounded-md ${
+                        page === currentPage
+                          ? 'bg-blue-600 text-white'
+                          : 'border border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))
+                ) : (
+                  // Show abbreviated pagination for many pages
+                  <>
+                    {[1, 2].map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-2 text-sm rounded-md ${
+                          page === currentPage
+                            ? 'bg-blue-600 text-white'
+                            : 'border border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    
+                    {currentPage > 4 && <span className="px-2 text-gray-500">...</span>}
+                    
+                    {Array.from({ length: 3 }, (_, i) => currentPage - 1 + i)
+                      .filter(page => page > 2 && page < totalPages - 1)
+                      .map(page => (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`px-3 py-2 text-sm rounded-md ${
+                            page === currentPage
+                              ? 'bg-blue-600 text-white'
+                              : 'border border-gray-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                    
+                    {currentPage < totalPages - 3 && <span className="px-2 text-gray-500">...</span>}
+                    
+                    {[totalPages - 1, totalPages].map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-2 text-sm rounded-md ${
+                          page === currentPage
+                            ? 'bg-blue-600 text-white'
+                            : 'border border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+              
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Tiếp
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Join Classroom Modal */}
       {showJoinClassroom && (
@@ -327,39 +503,45 @@ function JoinClassroomModal({ onSubmit, onClose }: { onSubmit: (data: any) => vo
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h3 className="text-lg font-semibold mb-4">Tham gia lớp học</h3>
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Mã lớp học
-            </label>
-            <input
-              type="text"
-              value={classCode}
-              onChange={(e) => setClassCode(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Nhập mã lớp học..."
-              required
-            />
-          </div>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              Tham gia
-            </button>
-          </div>
-        </form>
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 w-full max-w-md shadow-2xl border border-white/20 relative overflow-hidden">
+        {/* Glass morphism gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-white/10 pointer-events-none"></div>
+        
+        {/* Content */}
+        <div className="relative z-10">
+          <h3 className="text-xl font-semibold mb-6 text-gray-800">Tham gia lớp học</h3>
+          <form onSubmit={handleSubmit}>
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-3">
+                Mã lớp học
+              </label>
+              <input
+                type="text"
+                value={classCode}
+                onChange={(e) => setClassCode(e.target.value)}
+                className="w-full px-4 py-3 bg-white/70 backdrop-blur-sm border border-white/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-400 transition-all duration-200 placeholder-gray-500"
+                placeholder="Nhập mã lớp học..."
+                required
+              />
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl hover:bg-white/80 transition-all duration-200 text-gray-700 font-medium"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 font-medium shadow-lg"
+              >
+                Tham gia
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   )
