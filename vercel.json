@@ -1,5 +1,6 @@
 {
-  "crons": [
+  "_comment": "Cron jobs disabled for Vercel Hobby plan",
+  "_disabled_crons": [
     {
       "path": "/api/cron/update-timer",
       "schedule": "* * * * *"

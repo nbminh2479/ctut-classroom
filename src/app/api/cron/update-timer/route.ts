@@ -12,6 +12,14 @@ const CRON_SECRET = process.env.CRON_SECRET || 'your-secret-key'
 
 export async function GET(request: NextRequest) {
   try {
+    // Disable cron jobs on Vercel Hobby plan
+    if (process.env.VERCEL && !process.env.VERCEL_PRO) {
+      return NextResponse.json({ 
+        message: 'Cron jobs disabled on Vercel Hobby plan',
+        disabled: true 
+      }, { status: 200 })
+    }
+
     // Verify cron secret để đảm bảo chỉ Vercel có thể call
     const authHeader = request.headers.get('authorization')
     if (authHeader !== `Bearer ${CRON_SECRET}`) {
@@ -87,7 +95,7 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('❌ Vercel Cron update-timer failed:', error)
+    console.error('update-timer failed:', error)
     return NextResponse.json({ 
       error: 'Cron job failed', 
       details: String(error)

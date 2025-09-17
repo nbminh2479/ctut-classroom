@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '../../contexts/authContext'
 import MaterialManager from '../../components/classroom/MaterialManager'
+import VideoManager from '../../components/classroom/VideoManager'
 import AIChat from '../../components/classroom/AIChat'
-import { BookOpen, ArrowLeft, Upload, MessageCircle, Clock, FileText } from 'lucide-react'
+import { BookOpen, ArrowLeft, Upload, MessageCircle, Clock, FileText, Video } from 'lucide-react'
 
 interface Lesson {
   _id: string
@@ -54,7 +55,7 @@ export default function LessonDetailPage() {
   const [materials, setMaterials] = useState<Material[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'materials' | 'chat'>('materials')
+  const [activeTab, setActiveTab] = useState<'overview' | 'videos' | 'materials' | 'chat'>('overview')
 
   useEffect(() => {
     if (lessonId) {
@@ -211,6 +212,28 @@ export default function LessonDetailPage() {
           <div className="border-b border-gray-200">
             <div className="flex overflow-x-auto">
               <button
+                onClick={() => setActiveTab('overview')}
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+                  activeTab === 'overview'
+                    ? 'border-blue-500 text-blue-600 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <BookOpen className="w-4 h-4 inline mr-2" />
+                Tổng quan
+              </button>
+              <button
+                onClick={() => setActiveTab('videos')}
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+                  activeTab === 'videos'
+                    ? 'border-blue-500 text-blue-600 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <Video className="w-4 h-4 inline mr-2" />
+                Video bài giảng
+              </button>
+              <button
                 onClick={() => setActiveTab('materials')}
                 className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
                   activeTab === 'materials'
@@ -236,6 +259,56 @@ export default function LessonDetailPage() {
           </div>
 
           <div className="p-6">
+            {activeTab === 'overview' && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Thông tin bài học</h3>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <span className="text-sm font-medium text-gray-500">Ngày tạo:</span>
+                        <p className="text-gray-900">{new Date(lesson.createdAt).toLocaleDateString('vi-VN')}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-medium text-gray-500">Trạng thái:</span>
+                        <p className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                          lesson.isPublished 
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {lesson.isPublished ? 'Đã xuất bản' : 'Bản nháp'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-medium text-gray-500">Thứ tự bài học:</span>
+                        <p className="text-gray-900">Bài {lesson.order}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-medium text-gray-500">Số tài liệu:</span>
+                        <p className="text-gray-900">{materials.length} tài liệu</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Hướng dẫn sử dụng</h3>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <ul className="space-y-2 text-sm text-blue-800">
+                      <li>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</li>
+                      <li>2. Cho AI xử lý và trích xuất nội dung (OCR)</li>
+                      <li>3. Học sinh có thể hỏi về nội dung tài liệu đã tải</li>
+                      <li>4. AI sẽ trả lời dựa trên tài liệu đã tải</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'videos' && (
+              <VideoManager lessonId={lessonId} />
+            )}
+
             {activeTab === 'materials' && (
               <MaterialManager
                 lessonId={lessonId}
