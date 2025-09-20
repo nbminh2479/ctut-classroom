@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../../contexts/authContext'
+import GoogleDriveAuth from '@/components/auth/GoogleDriveAuth'
 import { 
   Upload, 
   Video, 
@@ -49,6 +50,8 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
   const [uploading, setUploading] = useState(false)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
+  const [needsGoogleAuth, setNeedsGoogleAuth] = useState(false)
+  const [googleAuthChecked, setGoogleAuthChecked] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [uploadForm, setUploadForm] = useState({
@@ -59,7 +62,37 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
 
   useEffect(() => {
     fetchVideos()
+    checkGoogleAuthStatus()
   }, [lessonId])
+
+  const checkGoogleAuthStatus = async () => {
+    try {
+      const response = await fetch('/api/auth/google/status')
+      const data = await response.json()
+      setNeedsGoogleAuth(!data.hasTokens)
+      setGoogleAuthChecked(true)
+    } catch (error) {
+      console.error('Error checking Google auth status:', error)
+      setNeedsGoogleAuth(true)
+      setGoogleAuthChecked(true)
+    }
+  }
+
+  const handleGoogleAuthSuccess = () => {
+    setNeedsGoogleAuth(false)
+    setGoogleAuthChecked(true)
+    
+    // Reload videos in case auth status affects what's shown
+    fetchVideos()
+    
+    // Show success message briefly
+    alert('🎉 Kết nối Google Drive thành công! Bạn có thể upload video ngay bây giờ.')
+    
+    // Auto-show upload modal after successful auth
+    setTimeout(() => {
+      setShowUploadModal(true)
+    }, 500)
+  }
 
   const fetchVideos = async () => {
     try {
@@ -140,6 +173,15 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
         alert('Upload video thành công!')
       } else {
         const errorData = await response.json()
+        
+        // Check if it's a Google auth error
+        if (errorData.requiresGoogleAuth) {
+          setNeedsGoogleAuth(true)
+          setShowUploadModal(false)
+          alert('Bạn cần kết nối với Google Drive để upload video')
+          return
+        }
+        
         alert(`Lỗi: ${errorData.error}`)
       }
     } catch (error) {
@@ -205,7 +247,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           <Video className="w-5 h-5 text-blue-600" />
           <h3 className="text-lg font-semibold text-gray-900">Video bài giảng</h3>
         </div>
-        {user?.role === 'teacher' && (
+        {user?.role === 'teacher' && !needsGoogleAuth && (
           <button
             onClick={() => setShowUploadModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
@@ -215,6 +257,13 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           </button>
         )}
       </div>
+
+      {/* Google Drive Auth Component */}
+      {googleAuthChecked && needsGoogleAuth && user?.role === 'teacher' && (
+        <div className="mb-6">
+          <GoogleDriveAuth onAuthSuccess={handleGoogleAuthSuccess} />
+        </div>
+      )}
 
       {videos.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg">

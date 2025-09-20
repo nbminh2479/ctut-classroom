@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { uploadVideoToDrive, createLessonVideoFolder } from '@/lib/googleDrive'
+import { uploadVideoWithOAuth, createUserVideoFolder } from '@/lib/googleOAuth'
+import { getUserTokens, setUserTokens } from '@/lib/tokenStorage'
+import { loadTokensFromFile } from '@/lib/fileTokenStorage'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -125,14 +127,80 @@ export async function POST(
       // Upload to Google Drive
       const videoBuffer = Buffer.from(await videoFile.arrayBuffer())
       
+      // Get actual user ID from Google auth cookie (optional for this flow)
+      let userId = request.cookies.get('google_user_id')?.value;
+      
+      console.log('🔍 Debug - Available cookies:', {
+        google_user_id: userId ? 'present' : 'missing',
+        google_access_token: request.cookies.get('google_access_token')?.value ? 'present' : 'missing',
+        google_refresh_token: request.cookies.get('google_refresh_token')?.value ? 'present' : 'missing'
+      });
+      
+      // If no Google userId, generate a temporary one based on session or request
+      if (!userId) {
+        // Option 1: Use a session-based temp ID (for demo)
+        userId = `temp-${Date.now()}`;
+        console.log(`🆔 Generated temporary userId: ${userId}`);
+      } else {
+        console.log(`👤 Existing Google User ID: ${userId}`);
+      }
+      
+      // Get user's OAuth tokens from storage or cookies or file
+      let userTokens = getUserTokens(userId)
+      
+      // If no tokens in memory, try to get from cookies
+      if (!userTokens) {
+        const accessToken = request.cookies.get('google_access_token')?.value
+        const refreshToken = request.cookies.get('google_refresh_token')?.value
+        
+        if (accessToken || refreshToken) {
+          userTokens = {
+            access_token: accessToken,
+            refresh_token: refreshToken
+          }
+          // Store back in memory for this session
+          setUserTokens(userId, userTokens)
+        }
+      }
+      
+      // If still no tokens, try to load from file
+      if (!userTokens) {
+        userTokens = loadTokensFromFile(userId)
+        if (userTokens) {
+          setUserTokens(userId, userTokens) // Store in memory
+        }
+      }
+      
+      if (!userTokens || !userTokens.access_token) {
+        console.log('❌ No Google Drive tokens found - user needs to authorize Google Drive');
+        return NextResponse.json(
+          { 
+            error: 'Để upload video, bạn cần authorize Google Drive.',
+            authUrl: '/api/auth/google',
+            message: 'Click vào đây để kết nối với Google Drive của bạn',
+            requiresGoogleAuth: true
+          },
+          { status: 401 }
+        )
+      }
+
       // Create folder structure and upload to Google Drive
-      const folderId = await createLessonVideoFolder(lesson.title, classroom.name)
-      const uploadResult = await uploadVideoToDrive(
+      // Each teacher uploads to their own Drive with organized folder structure
+      const folderId = await createUserVideoFolder(userTokens, lesson.title, classroom.name)
+      
+      if (!folderId) {
+        return NextResponse.json(
+          { error: 'Không thể tạo folder trong Google Drive' },
+          { status: 500 }
+        )
+      }
+      
+      const uploadResult = await uploadVideoWithOAuth(
+        userTokens,
         videoBuffer,
-        videoFile.name,
+        `[${lesson.title}] ${videoFile.name}`, // Add lesson title prefix
         videoFile.type,
-        folderId,
-        lesson.title // Add lesson title for better file naming
+        folderId
       )
 
       // Save video info to database

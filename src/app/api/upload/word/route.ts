@@ -1,0 +1,433 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { ObjectId } from 'mongodb'
+import fs from 'fs'
+import path from 'path'
+import mammoth from 'mammoth'
+
+// Types for question parsing
+interface ParsedQuestion {
+  question: string
+  type: '1A' | '2A' | 'Form'
+  answer: string[]
+  correctAnswer: string | string[] | null
+  formAnswer?: string
+  image?: string | null
+}
+
+// Database question format
+interface DatabaseQuestion {
+  _id: ObjectId
+  questionText: string
+  questionType: '1A' | '2A' | 'Form'
+  answer1: string
+  answer2: string
+  answer3: string
+  answer4: string
+  correctAnswer: string
+  correctAnswer2: string
+  image: string
+  level: string
+}
+
+// Utility function to parse Word document
+async function parseWordDocument(filePath: string) {
+  try {
+    const ext = path.extname(filePath).toLowerCase()
+    
+    if (ext === '.docx' || ext === '.doc') {
+      // Use mammoth to convert to HTML to preserve images and formatting
+      console.log('📄 Parsing .docx/.doc file with mammoth...')
+      // Store images separately to preserve base64 data
+      const imageMap = new Map<string, string>()
+      
+      const result = await mammoth.convertToHtml({ path: filePath }, {
+        convertImage: mammoth.images.imgElement(function(image) {
+          return image.read().then(function(imageBuffer) {
+            // Convert image to base64 data URL
+            const base64 = imageBuffer.toString('base64')
+            const mimeType = image.contentType || 'image/png'
+            const dataUrl = `data:${mimeType};base64,${base64}`
+            
+            // Create a unique marker for this image
+            const imageId = `EMBEDDED_IMAGE_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+            
+            // Store the base64 data for later use
+            imageMap.set(imageId, dataUrl)
+            
+            return {
+              src: dataUrl,
+              alt: imageId
+            }
+          })
+        })
+      })
+      
+      if (result.messages && result.messages.length > 0) {
+        console.log('⚠️ Mammoth warnings:', result.messages)
+      }
+      
+      // Convert HTML back to a text format that preserves image markers and data
+      let content = result.value
+      
+      // Replace img tags with special markers that include base64 data
+      content = content
+        .replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*>/g, (match, alt, src) => {
+          // If it's an embedded image, preserve the base64 data
+          if (imageMap.has(alt)) {
+            return `[IMAGE:${alt}:${imageMap.get(alt)}]`
+          }
+          return alt
+        })
+        .replace(/<p[^>]*>/g, '\n') // Paragraph breaks
+        .replace(/<\/p>/g, '')
+        .replace(/<br[^>]*>/g, '\n') // Line breaks
+        .replace(/<[^>]*>/g, '') // Remove other HTML tags
+        .replace(/\n+/g, '\n') // Normalize line breaks
+        .trim()
+      
+      console.log('🖼️ Extracted images:', imageMap.size)
+      return content
+    } else {
+      // Read as plain text file (.txt)
+      console.log('📄 Reading .txt file...')
+      const content = fs.readFileSync(filePath, 'utf8')
+      return content
+    }
+  } catch (error) {
+    console.error('❌ Error parsing document:', error)
+    throw new Error(`Failed to parse document: ${error instanceof Error ? error.message : 'Unknown error'}`)
+  }
+}
+
+// Parse questions from Word content
+function parseWordContent(content: string) {
+  const questions: DatabaseQuestion[] = []
+  const lines = content.split('\n').map(line => line.trim()).filter(line => line)
+  
+  let currentQuestion: ParsedQuestion | null = null
+  let questionIndex = 0
+  let rawAnswerLines: string[] = [] // Store raw answer lines to reprocess
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+
+    // Parse Question - Starts a new question block
+    if (line.startsWith('Question:')) {
+      // Save previous question
+      if (currentQuestion?.question) {
+        // Process any stored answer lines before finalizing
+        processAnswerLines(currentQuestion, rawAnswerLines)
+        questions.push(finalizeQuestion(currentQuestion, questionIndex))
+        questionIndex++
+      }
+      
+      currentQuestion = {
+        question: line.replace('Question:', '').trim(),
+        type: '1A', // Default type
+        answer: [],
+        correctAnswer: null,
+        image: null
+      }
+      rawAnswerLines = [] // Reset for new question
+    }
+    
+    // Parse Type - Can appear anywhere in the question block
+    else if (line.startsWith('Type:') && currentQuestion) {
+      const typeText = line.replace('Type:', '').trim().toLowerCase()
+      let type: '1A' | '2A' | 'Form' = '1A' // default
+      
+      if (typeText === '1a' || typeText.includes('1 đáp án') || typeText.includes('trắc nghiệm 1')) {
+        type = '1A'
+      } else if (typeText === '2a' || typeText.includes('2 đáp án') || typeText.includes('trắc nghiệm 2')) {
+        type = '2A'
+      } else if (typeText === 'form' || typeText.includes('điền') || typeText.includes('khuyết')) {
+        type = 'Form'
+      }
+      
+      currentQuestion.type = type
+      // Reprocess stored answer lines with correct type
+      if (rawAnswerLines.length > 0) {
+        processAnswerLines(currentQuestion, rawAnswerLines)
+      }
+    }
+    
+    // Parse Image - Can appear anywhere in the question block
+    else if (line.startsWith('Image:') && currentQuestion) {
+      const imagePath = line.replace('Image:', '').trim()
+      if (imagePath) {
+        currentQuestion.image = imagePath
+      }
+    }
+    
+    // Store answer lines for later processing
+    else if (currentQuestion && (/^[A-D]\.\s/.test(line) || line.startsWith('Answer:'))) {
+      rawAnswerLines.push(line)
+    }
+  }
+
+  // Add last question
+  if (currentQuestion?.question) {
+    processAnswerLines(currentQuestion, rawAnswerLines)
+    questions.push(finalizeQuestion(currentQuestion, questionIndex))
+  }
+
+  console.log(`📊 Parsed ${questions.length} questions from Word file`)
+  return questions
+}
+
+// Process answer lines based on question type
+function processAnswerLines(question: ParsedQuestion, answerLines: string[]) {
+  // Reset answers
+  question.answer = []
+  question.correctAnswer = null
+  
+  for (const line of answerLines) {
+    if (question.type === 'Form' && line.startsWith('Answer:')) {
+      const formAnswer = line.replace('Answer:', '').trim()
+      if (formAnswer) {
+        question.formAnswer = formAnswer
+        question.correctAnswer = formAnswer
+      }
+    }
+    else if (question.type !== 'Form' && /^[A-D]\.\s/.test(line)) {
+      // Handle [#] marker that can be at the beginning or end
+      const hasCorrectMarkerEnd = line.endsWith('[#]') || line.endsWith(' [#]')
+      const hasCorrectMarkerStart = line.includes('[#]') && (line.includes('A. [#]') || line.includes('B. [#]') || line.includes('C. [#]') || line.includes('D. [#]'))
+      const hasCorrectMarker = hasCorrectMarkerEnd || hasCorrectMarkerStart
+      
+      let answerText = line.replace(/^[A-D]\.\s/, '')
+      
+      // Remove [#] marker from beginning or end
+      if (hasCorrectMarkerStart) {
+        answerText = answerText.replace(/^\[#\]\s*/, '').trim()
+      } else if (hasCorrectMarkerEnd) {
+        answerText = answerText.replace(/\s*\[#\]$/, '').trim()
+      }
+      
+      // Convert embedded image markers to displayable format
+      const originalAnswerText = answerText
+      answerText = answerText.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, base64Data) => {
+        console.log('🖼️ Converting image:', { imageId, base64Length: base64Data.length })
+        // Return a special format that frontend can recognize and render as image
+        return `<img src="${base64Data}" alt="Embedded Image" style="max-width:100px;max-height:100px;"/>`
+      })
+      
+      if (originalAnswerText !== answerText) {
+        console.log('📝 Answer text changed:', { before: originalAnswerText.substring(0, 100), after: answerText.substring(0, 100) })
+      }
+      
+      question.answer.push(answerText)
+      
+      if (hasCorrectMarker) {
+        if (question.type === '1A') {
+          question.correctAnswer = answerText
+        } else if (question.type === '2A') {
+          if (!Array.isArray(question.correctAnswer)) {
+            question.correctAnswer = []
+          }
+          (question.correctAnswer as string[]).push(answerText)
+        }
+      }
+    }
+  }
+}
+
+function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQuestion {
+  // Validate question
+  if (!question.question) {
+    throw new Error(`Câu hỏi ${index + 1}: Thiếu nội dung câu hỏi`)
+  }
+
+  console.log(`📝 Finalizing question ${index + 1}:`, {
+    question: question.question.substring(0, 50) + '...',
+    type: question.type,
+    answerCount: question.answer.length,
+    correctAnswer: question.correctAnswer
+  })
+
+  if (question.type === 'Form') {
+    if (!question.formAnswer) {
+      throw new Error(`Câu hỏi ${index + 1}: Form question thiếu trường Answer`)
+    }
+    
+    // Database format for Form questions
+    return {
+      _id: new ObjectId(),
+      questionText: question.question,
+      questionType: question.type,
+      answer1: '',
+      answer2: '',
+      answer3: '',
+      answer4: '',
+      correctAnswer: question.formAnswer, // Form answer goes to correctAnswer
+      correctAnswer2: '', // Empty for Form
+      image: question.image || '',
+      level: 'understand'
+    }
+  } else {
+    // 1A or 2A - Check if we have answers
+    if (!question.answer || question.answer.length === 0) {
+      throw new Error(`Câu hỏi ${index + 1}: Không tìm thấy đáp án A, B, C, D`)
+    }
+
+    // Ensure we have exactly 4 answers (pad with empty strings if needed)
+    while (question.answer.length < 4) {
+      question.answer.push('')
+    }
+
+    console.log(`📝 Finalizing question ${index + 1}:`, {
+      question: question.question.substring(0, 50) + '...',
+      type: question.type,
+      answerCount: question.answer?.length || 0,
+      answers: question.answer,
+      correctAnswer: question.correctAnswer,
+      hasCorrectAnswer: !!question.correctAnswer
+    })
+
+    if (!question.correctAnswer) {
+      console.log(`❌ Question ${index + 1} missing correct answer:`, question)
+      throw new Error(`Câu hỏi ${index + 1}: Thiếu đáp án đúng (đánh dấu bằng [#])`)
+    }
+
+    // Auto-detect type based on correct answers if not explicitly set
+    if (Array.isArray(question.correctAnswer)) {
+      if (question.correctAnswer.length === 2) {
+        question.type = '2A'
+      } else if (question.correctAnswer.length === 1) {
+        question.type = '1A'
+        question.correctAnswer = question.correctAnswer[0]
+      }
+    }
+
+    if (question.type === '1A' && Array.isArray(question.correctAnswer)) {
+      throw new Error(`Câu hỏi ${index + 1}: Type 1A chỉ được có 1 đáp án đúng`)
+    }
+
+    if (question.type === '2A') {
+      if (!Array.isArray(question.correctAnswer) || question.correctAnswer.length !== 2) {
+        throw new Error(`Câu hỏi ${index + 1}: Type 2A cần đúng 2 đáp án đúng`)
+      }
+    }
+
+    // Database format for multiple choice questions
+    const correctAnswers = Array.isArray(question.correctAnswer) 
+      ? question.correctAnswer 
+      : [question.correctAnswer]
+
+    return {
+      _id: new ObjectId(),
+      questionText: question.question,
+      questionType: question.type,
+      answer1: question.answer[0] || '',
+      answer2: question.answer[1] || '',
+      answer3: question.answer[2] || '',
+      answer4: question.answer[3] || '',
+      correctAnswer: correctAnswers[0] || '', // First correct answer
+      correctAnswer2: correctAnswers[1] || '', // Second correct answer (for 2A type)
+      image: question.image || '',
+      level: 'understand'
+    }
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    // For now, skip authentication for testing
+    // const session = await getServerSession(authOptions)
+    // if (!session?.user) {
+    //   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    // }
+
+    // Parse form data
+    const data = await request.formData()
+    const file = data.get('file') as File
+    
+    if (!file) {
+      return NextResponse.json(
+        { error: 'No file uploaded' },
+        { status: 400 }
+      )
+    }
+
+    // Validate file type
+    const allowedTypes = [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+      'application/msword', // .doc
+      'text/plain' // .txt for testing
+    ]
+    
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json(
+        { error: 'Invalid file type. Please upload .docx, .doc, or .txt file' },
+        { status: 400 }
+      )
+    }
+
+    // Create uploads directory if it doesn't exist
+    const uploadsDir = path.join(process.cwd(), 'uploads', 'word')
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true })
+    }
+
+    // Save file temporarily
+    const fileName = `${Date.now()}_${file.name}`
+    const filePath = path.join(uploadsDir, fileName)
+    
+    const buffer = await file.arrayBuffer()
+    fs.writeFileSync(filePath, Buffer.from(buffer))
+
+    try {
+      // Parse Word document
+      const content = await parseWordDocument(filePath)
+      const questions = parseWordContent(content)
+
+      // Clean up temporary file
+      fs.unlinkSync(filePath)
+
+      return NextResponse.json({
+        success: true,
+        questions: questions,
+        total: questions.length,
+        summary: {
+          total: questions.length,
+          type1A: questions.filter(q => q.questionType === '1A').length,
+          type2A: questions.filter(q => q.questionType === '2A').length,
+          typeForm: questions.filter(q => q.questionType === 'Form').length,
+          withImages: questions.filter(q => q.image).length
+        }
+      })
+
+    } catch (parseError) {
+      // Clean up file on error
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath)
+      }
+      throw parseError
+    }
+
+  } catch (error: any) {
+    console.error('Word upload error:', error)
+    return NextResponse.json(
+      { 
+        error: error.message || 'Failed to process Word document',
+        details: error.stack 
+      },
+      { status: 500 }
+    )
+  }
+}
+
+// Handle GET requests (for testing)
+export async function GET() {
+  return NextResponse.json({
+    message: 'Word upload API endpoint',
+    supportedFormats: ['.docx', '.doc', '.txt'],
+    maxSize: '10MB',
+    features: [
+      'Multiple question types (1A, 2A, Form)',
+      'Image support',
+      'AI analysis for Form questions',
+      'Format validation'
+    ]
+  })
+}

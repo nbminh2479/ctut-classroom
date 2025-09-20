@@ -1,0 +1,28 @@
+Question: Thủ đô của Việt Nam là gì?
+Image:
+A. Hồ Chí Minh
+B. Hà Nội [#]
+C. Đà Nẵng
+D. Cần Thơ
+Type: 1A
+
+Question: Ngôn ngữ nào dùng cho web frontend?
+Image:
+A. HTML [#]
+B. Python
+C. JavaScript [#]
+D. Java
+Type: 2A
+
+Question: Việt Nam có bao nhiêu tỉnh thành?
+Image:
+Answer: 63
+Type: Form
+
+Question: Ai trong đây là Skirk?
+Image: path/to/image.png
+A. [#] [Hình ảnh A]
+B. [Hình ảnh B]
+C. [Hình ảnh C]
+D. [Hình ảnh D]
+Type: 1A
