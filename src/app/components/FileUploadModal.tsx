@@ -67,156 +67,156 @@ export default function FileUploadModal({
 
   return (
     <>
-      {/* File Upload Modal */}
-      <div className="fixed inset-0 z-40 flex items-center justify-center backdrop-blur-md">
-        {/* Modern Glassmorphism Backdrop */}
+      {/* File Upload Modal - Full Screen */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center">
+        {/* Full Screen Dark Backdrop */}
         <div 
-          className="absolute inset-0 backdrop-blur-md bg-black/20"
+          className="absolute inset-0 bg-black/80 backdrop-blur-sm"
           onClick={handleModalClose}
         />
         
-        {/* Modern Glassmorphism Modal */}
-        <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20 w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col overflow-hidden">
-          {/* Modern Header */}
-          <div className="flex items-center justify-between p-6 border-b border-white/20 bg-white/80 backdrop-blur-sm">
+        {/* Full Screen Modal Container */}
+        <div className="relative bg-white/95 backdrop-blur-sm w-full h-full flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between p-6 border-b border-blue-200 bg-gradient-to-r from-blue-600 to-purple-600">
             <div>
-              <h2 className="text-2xl font-bold text-gray-800">📁 Tải lên file câu hỏi</h2>
-              <p className="text-gray-600 mt-1">
+              <h2 className="text-2xl font-semibold text-white">Tải lên file câu hỏi</h2>
+              <p className="text-blue-100 mt-1">
                 Hỗ trợ file Excel (.xlsx, .xls) và Word (.docx, .doc)
               </p>
             </div>
             <button
               onClick={handleModalClose}
-              className="p-2 hover:bg-white/60 rounded-lg transition-all duration-200 border border-white/20"
+              className="p-2 hover:bg-white/20 rounded-lg transition"
             >
-              <MdClose size={24} className="text-gray-700" />
+              <MdClose size={24} className="text-white" />
             </button>
           </div>
 
-          {/* Modern Tab Navigation */}
-          <div className="flex border-b border-white/20 bg-white/50 backdrop-blur-sm">
+          {/* Tab Navigation */}
+          <div className="flex border-b border-blue-200 bg-gradient-to-r from-slate-100 to-blue-100">
             <button
               onClick={() => setActiveTab('excel')}
-              className={`flex-1 py-3 px-4 text-center font-medium transition-all duration-300 ${
+              className={`flex-1 py-3 px-4 text-center font-medium transition ${
                 activeTab === 'excel'
-                  ? 'text-blue-700 border-b-2 border-blue-500 bg-blue-50/60'
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/30'
+                  ? 'text-blue-700 border-b-2 border-blue-500 bg-blue-50'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
               }`}
             >
-              <div className="flex items-center justify-center gap-2">
-                <MdTableChart size={20} />
-                <span>Excel Upload</span>
-              </div>
+              Excel Upload
             </button>
             <button
               onClick={() => setActiveTab('word')}
-              className={`flex-1 py-3 px-4 text-center font-medium transition-all duration-300 ${
+              className={`flex-1 py-3 px-4 text-center font-medium transition ${
                 activeTab === 'word'
-                  ? 'text-purple-700 border-b-2 border-purple-500 bg-purple-50/60'
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/30'
+                  ? 'text-purple-700 border-b-2 border-purple-500 bg-purple-50'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
               }`}
             >
-              <div className="flex items-center justify-center gap-2">
-                <MdDescription size={20} />
-                <span>Word Upload</span>
-              </div>
+              Word Upload
             </button>
           </div>
 
-          {/* Modern Content */}
-          <div className="flex-1 overflow-y-auto p-6 bg-white/40 backdrop-blur-sm">
-            {activeTab === 'excel' ? (
-              <div>
-                <SimpleExcelUploader setQuestions={handleQuestionsFromUpload} />
-                
-                {/* Excel Format Guide with Glassmorphism */}
-                <div className="mt-6 p-4 bg-gradient-to-br from-blue-100/70 via-blue-50/50 to-white/40 backdrop-blur-md rounded-2xl border border-blue-200/50 shadow-lg">
-                  <h3 className="font-bold text-blue-800 mb-3 drop-shadow-sm">📋 Hướng dẫn format Excel:</h3>
-                  <div className="space-y-2 text-sm text-blue-700">
-                    <p><strong>Các cột bắt buộc:</strong></p>
-                    <ul className="list-disc list-inside space-y-1 ml-4">
-                      <li><code className="bg-white/60 px-1 rounded">Question</code>: Nội dung câu hỏi</li>
-                      <li><code className="bg-white/60 px-1 rounded">Answer1</code>, <code className="bg-white/60 px-1 rounded">Answer2</code>, <code className="bg-white/60 px-1 rounded">Answer3</code>, <code className="bg-white/60 px-1 rounded">Answer4</code>: Các lựa chọn A, B, C, D</li>
-                      <li><code className="bg-white/60 px-1 rounded">CorrectAnswer</code>: Đáp án đúng (A, B, C, D hoặc nội dung đáp án)</li>
-                    </ul>
-                    <p><strong>Ví dụ:</strong></p>
-                    <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg border border-white/40 text-xs shadow-inner">
-                      <code>
-                        Question: Thủ đô của Việt Nam?<br/>
-                        Answer1: Hà Nội | Answer2: TP.HCM | Answer3: Đà Nẵng | Answer4: Huế<br/>
-                        CorrectAnswer: A
-                      </code>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <WordUploader setQuestions={handleQuestionsFromUpload} />
-                
-                {/* Word Format Guide with Glassmorphism */}
-                <div className="mt-6 p-4 bg-gradient-to-br from-purple-100/70 via-purple-50/50 to-white/40 backdrop-blur-md rounded-2xl border border-purple-200/50 shadow-lg">
-                  <h3 className="font-bold text-purple-800 mb-3 drop-shadow-sm">📝 Hướng dẫn format Word:</h3>
-                  <div className="space-y-3 text-sm text-purple-700">
-                    <div>
-                      <p><strong>1. Trắc nghiệm 1 đáp án (1A):</strong></p>
-                      <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg border border-white/40 text-xs shadow-inner">
-                        <code>
-                          Question: Thủ đô của Việt Nam là gì?<br/>
-                          A. Hồ Chí Minh<br/>
-                          B. Hà Nội [#]<br/>
-                          C. Đà Nẵng<br/>
-                          D. Cần Thơ<br/>
-                          Type: 1A
-                        </code>
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <p><strong>2. Trắc nghiệm 2 đáp án (2A):</strong></p>
-                      <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg border border-white/40 text-xs shadow-inner">
-                        <code>
-                          Question: Ngôn ngữ nào dùng cho web frontend?<br/>
-                          A. HTML [#]<br/>
-                          B. Python<br/>
-                          C. JavaScript [#]<br/>
-                          D. Java<br/>
-                          Type: 2A
-                        </code>
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <p><strong>3. Điền khuyết (Form):</strong></p>
-                      <div className="bg-white/80 backdrop-blur-sm p-2 rounded-lg border border-white/40 text-xs shadow-inner">
-                        <code>
-                          Question: Việt Nam có bao nhiêu tỉnh thành?<br/>
-                          Answer: 63<br/>
-                          Type: Form
-                        </code>
-                      </div>
-                    </div>
-                    
-                    <div className="text-purple-600 text-xs">
-                      <p><strong>Lưu ý:</strong></p>
-                      <ul className="list-disc list-inside space-y-1">
-                        <li>Đáp án đúng đánh dấu bằng <code className="bg-white/60 px-1 rounded">[#]</code></li>
-                        <li>Type có thể đặt ở bất kỳ vị trí nào trong câu hỏi</li>
-                        <li>Mỗi câu hỏi cách nhau bằng 1 dòng trống</li>
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto bg-gradient-to-br from-slate-50 to-blue-50">
+            <div className="max-w-6xl mx-auto p-6 h-full">
+              {activeTab === 'excel' ? (
+                <div className="space-y-8">
+                  <SimpleExcelUploader setQuestions={handleQuestionsFromUpload} />
+                  
+                  {/* Excel Format Guide */}
+                  <div className="bg-blue-50 rounded-lg border border-blue-200 p-6 mt-6">
+                    <h3 className="text-lg font-semibold text-blue-800 mb-4">
+                      Hướng dẫn format Excel
+                    </h3>
+                    <div className="space-y-4 text-blue-700">
+                      <p><strong>Các cột bắt buộc:</strong></p>
+                      <ul className="list-disc list-inside space-y-1 ml-4 text-sm">
+                        <li><code className="bg-white px-2 py-1 rounded">Question</code>: Nội dung câu hỏi</li>
+                        <li><code className="bg-white px-2 py-1 rounded">Answer1, Answer2, Answer3, Answer4</code>: Các lựa chọn A, B, C, D</li>
+                        <li><code className="bg-white px-2 py-1 rounded">CorrectAnswer</code>: Đáp án đúng (A, B, C, D)</li>
                       </ul>
+                      <p><strong>Ví dụ:</strong></p>
+                      <div className="bg-white p-3 rounded border border-blue-200 text-sm">
+                        <code className="text-gray-800">
+                          Question: Thủ đô của Việt Nam?<br/>
+                          Answer1: Hà Nội | Answer2: TP.HCM<br/>
+                          CorrectAnswer: A
+                        </code>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+              ) : (
+                <div className="space-y-8">
+                  <WordUploader setQuestions={handleQuestionsFromUpload} />
+                  
+                  {/* Word Format Guide */}
+                  <div className="bg-purple-50 rounded-lg border border-purple-200 p-6 mt-6">
+                    <h3 className="text-lg font-semibold text-purple-800 mb-4">
+                      Hướng dẫn format Word
+                    </h3>
+                    <div className="space-y-4 text-purple-700">
+                      <div>
+                        <p><strong>1. Trắc nghiệm 1 đáp án (1A):</strong></p>
+                        <div className="bg-white p-3 rounded border border-purple-200 text-sm mt-2">
+                          <code>
+                            Question: Thủ đô của Việt Nam?<br/>
+                            A. Hồ Chí Minh<br/>
+                            B. Hà Nội [#]<br/>
+                            C. Đà Nẵng<br/>
+                            D. Cần Thơ<br/>
+                            Type: 1A
+                          </code>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <p><strong>2. Trắc nghiệm 2 đáp án (2A):</strong></p>
+                        <div className="bg-white p-3 rounded border border-purple-200 text-sm mt-2">
+                          <code>
+                            Question: Ngôn ngữ cho web frontend?<br/>
+                            A. HTML [#]<br/>
+                            B. Python<br/>
+                            C. JavaScript [#]<br/>
+                            D. Java<br/>
+                            Type: 2A
+                          </code>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <p><strong>3. Điền khuyết (Form):</strong></p>
+                        <div className="bg-white p-3 rounded border border-purple-200 text-sm mt-2">
+                          <code>
+                            Question: Việt Nam có bao nhiêu tỉnh thành?<br/>
+                            Answer: 63<br/>
+                            Type: Form
+                          </code>
+                        </div>
+                      </div>
+                      
+                      <div className="text-sm">
+                        <p><strong>Lưu ý:</strong></p>
+                        <ul className="list-disc list-inside space-y-1 mt-2">
+                          <li>Đáp án đúng đánh dấu bằng <code className="bg-white px-1 rounded">[#]</code></li>
+                          <li>Type có thể đặt ở bất kỳ vị trí nào trong câu hỏi</li>
+                          <li>Mỗi câu hỏi cách nhau bằng 1 dòng trống</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Modern Footer */}
-          <div className="p-6 border-t border-white/20 bg-white/80 backdrop-blur-sm">
-            <div className="flex justify-end">
+          {/* Footer */}
+          <div className="p-4 border-t border-blue-200 bg-gradient-to-r from-slate-100 to-blue-100">
+            <div className="flex justify-end max-w-6xl mx-auto">
               <button
                 onClick={handleModalClose}
-                className="px-6 py-2 bg-gray-200/80 text-gray-700 rounded-xl hover:bg-gray-300/80 transition-all duration-200 border border-white/20 shadow-md"
+                className="px-6 py-2 bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-lg hover:from-blue-600 hover:to-indigo-600 transition shadow-lg"
               >
                 Đóng
               </button>
