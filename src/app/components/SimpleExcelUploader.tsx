@@ -38,10 +38,16 @@ export default function ExcelUploader({ setQuestions }: Props) {
   }
 
   // Determine question type from data
-  const determineQuestionType = (row: Record<string, unknown>): '1A' | '2A' | 'Form' => {
+  const determineQuestionType = (row: Record<string, unknown>): '1A' | '2A' | 'Form' | 'Writing' => {
     const typeFromColumn = String(row['Type'] || '').trim().toUpperCase()
-    if (typeFromColumn === '1A' || typeFromColumn === '2A' || typeFromColumn === 'FORM') {
-      return typeFromColumn as '1A' | '2A' | 'Form'
+    if (typeFromColumn === '1A' || typeFromColumn === '2A' || typeFromColumn === 'FORM' || typeFromColumn === 'WRITING') {
+      return typeFromColumn as '1A' | '2A' | 'Form' | 'Writing'
+    }
+
+    // Check for Writing type indicators
+    const typeText = typeFromColumn.toLowerCase()
+    if (typeText.includes('writing') || typeText.includes('tự luận') || typeText.includes('văn bản')) {
+      return 'Writing'
     }
 
     const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
@@ -102,7 +108,12 @@ export default function ExcelUploader({ setQuestions }: Props) {
         let formAnswer: string | undefined
         let finalQuestionType = questionType
 
-        if (finalQuestionType === 'Form') {
+        if (finalQuestionType === 'Writing') {
+          // Writing type - no answers needed
+          answers = []
+          correctAnswer = ''
+          formAnswer = undefined
+        } else if (finalQuestionType === 'Form') {
           // Form type - no multiple choice answers
           answers = []
           const answerValue = String(row['Answer'] || row['CorrectAnswer'] || '').trim()
@@ -156,6 +167,7 @@ export default function ExcelUploader({ setQuestions }: Props) {
         type1A: result.filter(q => q.type === '1A').length,
         type2A: result.filter(q => q.type === '2A').length,
         typeForm: result.filter(q => q.type === 'Form').length,
+        typeWriting: result.filter(q => q.type === 'Writing').length,
         withImages: result.filter(q => q.image).length
       })
 
@@ -242,12 +254,24 @@ export default function ExcelUploader({ setQuestions }: Props) {
             </div>
           </div>
 
+          <div className="bg-orange-50 border border-orange-200 rounded p-3">
+            <p className="font-semibold text-orange-800">📝 4. Tự luận (Writing):</p>
+            <div className="bg-white p-2 rounded border text-xs mt-2">
+              <code>
+                Question: Anh/Chị hãy viết đoạn văn 200 chữ...<br/>
+                Type: Writing<br/>
+                <span className="text-orange-600 font-medium">(Không cần Answer1, Answer2, Answer3, Answer4)</span>
+              </code>
+            </div>
+          </div>
+
           <div className="text-blue-600 text-xs">
             <p><strong>Lưu ý:</strong></p>
             <ul className="list-disc list-inside space-y-1">
               <li>Cột <code>Question</code> là bắt buộc</li>
               <li>Với 2A: Dùng <code>[#]</code> để ngăn cách nhiều đáp án đúng</li>
               <li>Với Form: Dùng cột <code>Answer</code> thay vì Answer1-4</li>
+              <li className="text-orange-700 font-medium">Với Writing: KHÔNG cần Answer1-4, chỉ cần Question + Type: Writing</li>
               <li>Cột <code>Type</code> có thể bỏ trống (hệ thống sẽ tự nhận diện)</li>
               <li>Cột <code>Image</code> để đường dẫn ảnh (tùy chọn)</li>
             </ul>

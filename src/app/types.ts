@@ -28,7 +28,7 @@ export type AuthUser = {
 }
 
 // Question Types
-export type QuestionType = '1A' | '2A' | 'Form'|'1a'|'2a'|'form'
+export type QuestionType = '1A' | '2A' | 'Form' | 'Writing' | '1a' | '2a' | 'form' | 'writing'
 
 export type Question = {
   id?: string

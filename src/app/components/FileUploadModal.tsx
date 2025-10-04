@@ -22,8 +22,41 @@ export default function FileUploadModal({
   const [showClassificationModal, setShowClassificationModal] = useState(false)
   const [activeTab, setActiveTab] = useState<'excel' | 'word'>('excel')
 
+  // Check if there are writing questions
+  const hasWritingQuestions = (questions: Question[]) => {
+    return questions.some(q => 
+      q.type === 'Writing' || 
+      q.type === 'writing' || 
+      q.questionType === 'Writing' || 
+      q.questionType === 'writing'
+    )
+  }
+
+  // Get question type statistics
+  const getQuestionTypeStats = (questions: Question[]) => {
+    const stats = {
+      '1A': 0, '2A': 0, 'Form': 0, 'Writing': 0
+    }
+    
+    questions.forEach(q => {
+      const type = q.type || q.questionType || '1A'
+      if (type === '1A' || type === '1a') stats['1A']++
+      else if (type === '2A' || type === '2a') stats['2A']++
+      else if (type === 'Form' || type === 'form') stats['Form']++
+      else if (type === 'Writing' || type === 'writing') stats['Writing']++
+      else stats['1A']++ // default
+    })
+    
+    return stats
+  }
+
   const handleQuestionsFromUpload = (questions: Question[]) => {
     console.log('📝 Questions loaded from upload:', questions.length)
+    
+    // Log question type statistics
+    const stats = getQuestionTypeStats(questions)
+    console.log('📊 Question types:', stats)
+    
     setUploadedQuestions(questions)
     setShowClassificationModal(true)
   }
@@ -84,6 +117,21 @@ export default function FileUploadModal({
               <p className="text-blue-100 mt-1">
                 Hỗ trợ file Excel (.xlsx, .xls) và Word (.docx, .doc)
               </p>
+              
+              {/* Writing Questions Alert */}
+              {uploadedQuestions.length > 0 && hasWritingQuestions(uploadedQuestions) && (
+                <div className="mt-3 p-3 bg-orange-500/20 border border-orange-300 rounded-lg backdrop-blur-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">📝</span>
+                    <div>
+                      <p className="text-white font-semibold">Phát hiện câu hỏi tự luận!</p>
+                      <p className="text-orange-100 text-sm">
+                        Bộ file này chứa {getQuestionTypeStats(uploadedQuestions).Writing} câu hỏi tự luận
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
             <button
               onClick={handleModalClose}
@@ -129,20 +177,51 @@ export default function FileUploadModal({
                     <h3 className="text-lg font-semibold text-blue-800 mb-4">
                       Hướng dẫn format Excel
                     </h3>
-                    <div className="space-y-4 text-blue-700">
-                      <p><strong>Các cột bắt buộc:</strong></p>
-                      <ul className="list-disc list-inside space-y-1 ml-4 text-sm">
-                        <li><code className="bg-white px-2 py-1 rounded">Question</code>: Nội dung câu hỏi</li>
-                        <li><code className="bg-white px-2 py-1 rounded">Answer1, Answer2, Answer3, Answer4</code>: Các lựa chọn A, B, C, D</li>
-                        <li><code className="bg-white px-2 py-1 rounded">CorrectAnswer</code>: Đáp án đúng (A, B, C, D)</li>
-                      </ul>
-                      <p><strong>Ví dụ:</strong></p>
-                      <div className="bg-white p-3 rounded border border-blue-200 text-sm">
-                        <code className="text-gray-800">
-                          Question: Thủ đô của Việt Nam?<br/>
-                          Answer1: Hà Nội | Answer2: TP.HCM<br/>
-                          CorrectAnswer: A
-                        </code>
+                    <div className="space-y-6 text-blue-700">
+                      <div>
+                        <p><strong>Các cột bắt buộc cho trắc nghiệm:</strong></p>
+                        <ul className="list-disc list-inside space-y-1 ml-4 text-sm">
+                          <li><code className="bg-white px-2 py-1 rounded">Question</code>: Nội dung câu hỏi</li>
+                          <li><code className="bg-white px-2 py-1 rounded">Answer1, Answer2, Answer3, Answer4</code>: Các lựa chọn A, B, C, D</li>
+                          <li><code className="bg-white px-2 py-1 rounded">CorrectAnswer</code>: Đáp án đúng (A, B, C, D)</li>
+                          <li><code className="bg-white px-2 py-1 rounded">Type</code>: 1A (1 đáp án đúng), 2A (2 đáp án đúng), Form (điền khuyết)</li>
+                        </ul>
+                      </div>
+
+                      {/* Writing Questions Section */}
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <p><strong className="text-orange-800">📝 Câu hỏi tự luận (Type: Writing):</strong></p>
+                        <ul className="list-disc list-inside space-y-1 ml-4 text-sm text-orange-700 mt-2">
+                          <li><code className="bg-white px-2 py-1 rounded">Question</code>: Nội dung câu hỏi tự luận</li>
+                          <li><code className="bg-white px-2 py-1 rounded">Type</code>: Writing</li>
+                          <li><code className="bg-white px-2 py-1 rounded">Image</code>: <strong>ĐƯỢC PHÉP BỎ TRỐNG</strong></li>
+                          <li><strong>Các cột Answer1, Answer2, Answer3, Answer4 KHÔNG CẦN điền (bỏ trống)</strong></li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <p><strong>Ví dụ:</strong></p>
+                        <div className="bg-white p-3 rounded border border-blue-200 text-sm">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <p className="font-medium text-blue-800 mb-2">Trắc nghiệm:</p>
+                              <code className="text-gray-800 text-xs">
+                                Question: Thủ đô của Việt Nam?<br/>
+                                Answer1: Hà Nội | Answer2: TP.HCM<br/>
+                                Type: 1A | CorrectAnswer: A
+                              </code>
+                            </div>
+                            <div>
+                              <p className="font-medium text-orange-800 mb-2">Tự luận:</p>
+                              <code className="text-gray-800 text-xs">
+                                Question: Anh/Chị hãy viết đoạn văn 200 chữ nói về thực trạng thần tượng những người có hành vi không chuẩn mực trên mạng xã hội của giới trẻ.<br/>
+                                Image:<br/>
+                                Type: Writing<br/>
+                                <span className="text-orange-600 font-medium">(Answer1, Answer2, Answer3, Answer4 để trống)</span>
+                              </code>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -195,13 +274,35 @@ export default function FileUploadModal({
                           </code>
                         </div>
                       </div>
+
+                      {/* Writing Questions Section */}
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <p><strong className="text-orange-800">📝 4. Tự luận (Writing):</strong></p>
+                        <div className="bg-white p-3 rounded border border-orange-200 text-sm mt-2">
+                          <code className="text-orange-700">
+                            Question: Anh/Chị hãy viết đoạn văn 200 chữ nói về thực trạng thần tượng những người có hành vi không chuẩn mực trên mạng xã hội của giới trẻ.<br/>
+                            Image:<br/>
+                            Type: Writing
+                          </code>
+                        </div>
+                        <div className="text-orange-700 text-sm mt-2 space-y-1">
+                          <p><strong>Lưu ý quan trọng:</strong></p>
+                          <ul className="list-disc list-inside ml-2 space-y-1">
+                            <li>Câu hỏi tự luận <strong>KHÔNG cần</strong> các đáp án A, B, C, D</li>
+                            <li>Phần Image có thể <strong>để trống</strong> như ví dụ trên</li>
+                            <li>Chỉ cần: Question + Image: (trống) + Type: Writing</li>
+                          </ul>
+                        </div>
+                      </div>
                       
                       <div className="text-sm">
-                        <p><strong>Lưu ý:</strong></p>
+                        <p><strong>Lưu ý chung:</strong></p>
                         <ul className="list-disc list-inside space-y-1 mt-2">
-                          <li>Đáp án đúng đánh dấu bằng <code className="bg-white px-1 rounded">[#]</code></li>
+                          <li>Đáp án đúng đánh dấu bằng <code className="bg-white px-1 rounded">[#]</code> (chỉ áp dụng cho trắc nghiệm)</li>
                           <li>Type có thể đặt ở bất kỳ vị trí nào trong câu hỏi</li>
                           <li>Mỗi câu hỏi cách nhau bằng 1 dòng trống</li>
+                          <li className="text-orange-700 font-medium">Câu hỏi tự luận (Writing): không cần A,B,C,D - chỉ cần Question + Image: + Type: Writing</li>
+                          <li className="text-orange-700 font-medium">Hệ thống sẽ tự động đánh dấu nổi bật câu hỏi tự luận khi phát hiện</li>
                         </ul>
                       </div>
                     </div>

@@ -174,11 +174,17 @@ export default function QuestionClassificationModal({
     const type = question.type || '1A'
     switch (type) {
       case '1A':
+      case '1a':
         return { label: 'Trắc nghiệm 1 đáp án', color: 'bg-blue-100 text-blue-800' }
       case '2A':
+      case '2a':
         return { label: 'Trắc nghiệm 2 đáp án', color: 'bg-green-100 text-green-800' }
       case 'Form':
+      case 'form':
         return { label: 'Điền khuyết', color: 'bg-purple-100 text-purple-800' }
+      case 'Writing':
+      case 'writing':
+        return { label: 'Tự luận', color: 'bg-orange-100 text-orange-800 border border-orange-300 font-semibold' }
       default:
         return { label: 'Trắc nghiệm', color: 'bg-gray-100 text-gray-800' }
     }
@@ -315,16 +321,31 @@ export default function QuestionClassificationModal({
                   )}
 
                   {/* Answers */}
-                  {currentQuestion.type === 'Form' ? (
+                  {currentQuestion.type === 'Form' || currentQuestion.type === 'form' ? (
                     <div className="space-y-2">
                       <p className="text-sm text-gray-600">Đáp án mẫu:</p>
                       <div className="bg-blue-50 p-3 rounded border">
                         <strong>{currentQuestion.formAnswer || currentQuestion.correctAnswer}</strong>
                       </div>
                     </div>
+                  ) : currentQuestion.type === 'Writing' || currentQuestion.type === 'writing' ? (
+                    <div className="space-y-2">
+                      <p className="text-sm text-gray-600">Câu hỏi tự luận:</p>
+                      <div className="bg-orange-50 p-4 rounded border border-orange-200">
+                        <p className="text-orange-800 font-medium">📝 Đây là câu hỏi tự luận, học sinh sẽ trả lời bằng văn bản tự do</p>
+                        {currentQuestion.formAnswer && (
+                          <div className="mt-3">
+                            <p className="text-sm text-gray-600 mb-1">Gợi ý đáp án:</p>
+                            <div className="bg-white p-2 rounded border text-sm">
+                              {currentQuestion.formAnswer}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   ) : (
                     <div className="space-y-2">
-                      {currentQuestion.answer.map((answer, index) => {
+                      {currentQuestion.answer && currentQuestion.answer.map((answer, index) => {
                         const letter = String.fromCharCode(65 + index)
                         const isCorrect = Array.isArray(currentQuestion.correctAnswer) 
                           ? currentQuestion.correctAnswer.includes(answer)

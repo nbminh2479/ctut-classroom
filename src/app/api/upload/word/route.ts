@@ -7,7 +7,7 @@ import mammoth from 'mammoth'
 // Types for question parsing
 interface ParsedQuestion {
   question: string
-  type: '1A' | '2A' | 'Form'
+  type: '1A' | '2A' | 'Form' | 'Writing'
   answer: string[]
   correctAnswer: string | string[] | null
   formAnswer?: string
@@ -18,7 +18,7 @@ interface ParsedQuestion {
 interface DatabaseQuestion {
   _id: ObjectId
   questionText: string
-  questionType: '1A' | '2A' | 'Form'
+  questionType: '1A' | '2A' | 'Form' | 'Writing'
   answer1: string
   answer2: string
   answer3: string
@@ -134,7 +134,7 @@ function parseWordContent(content: string) {
     // Parse Type - Can appear anywhere in the question block
     else if (line.startsWith('Type:') && currentQuestion) {
       const typeText = line.replace('Type:', '').trim().toLowerCase()
-      let type: '1A' | '2A' | 'Form' = '1A' // default
+      let type: '1A' | '2A' | 'Form' | 'Writing' = '1A' // default
       
       if (typeText === '1a' || typeText.includes('1 đáp án') || typeText.includes('trắc nghiệm 1')) {
         type = '1A'
@@ -142,6 +142,8 @@ function parseWordContent(content: string) {
         type = '2A'
       } else if (typeText === 'form' || typeText.includes('điền') || typeText.includes('khuyết')) {
         type = 'Form'
+      } else if (typeText === 'writing' || typeText.includes('tự luận') || typeText.includes('văn bản')) {
+        type = 'Writing'
       }
       
       currentQuestion.type = type
@@ -180,6 +182,11 @@ function processAnswerLines(question: ParsedQuestion, answerLines: string[]) {
   // Reset answers
   question.answer = []
   question.correctAnswer = null
+  
+  // Writing questions don't need to process answer lines
+  if (question.type === 'Writing') {
+    return
+  }
   
   for (const line of answerLines) {
     if (question.type === 'Form' && line.startsWith('Answer:')) {
@@ -245,7 +252,22 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
     correctAnswer: question.correctAnswer
   })
 
-  if (question.type === 'Form') {
+  if (question.type === 'Writing') {
+    // Writing questions don't need answers or correct answers
+    return {
+      _id: new ObjectId(),
+      questionText: question.question,
+      questionType: question.type,
+      answer1: '',
+      answer2: '',
+      answer3: '',
+      answer4: '',
+      correctAnswer: '', // No correct answer for Writing
+      correctAnswer2: '', // Empty for Writing
+      image: question.image || '',
+      level: 'understand'
+    }
+  } else if (question.type === 'Form') {
     if (!question.formAnswer) {
       throw new Error(`Câu hỏi ${index + 1}: Form question thiếu trường Answer`)
     }
@@ -265,7 +287,7 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
       level: 'understand'
     }
   } else {
-    // 1A or 2A - Check if we have answers
+    // 1A or 2A - Check if we have answers (skip for Writing questions)
     if (!question.answer || question.answer.length === 0) {
       throw new Error(`Câu hỏi ${index + 1}: Không tìm thấy đáp án A, B, C, D`)
     }
@@ -393,6 +415,7 @@ export async function POST(request: NextRequest) {
           type1A: questions.filter(q => q.questionType === '1A').length,
           type2A: questions.filter(q => q.questionType === '2A').length,
           typeForm: questions.filter(q => q.questionType === 'Form').length,
+          typeWriting: questions.filter(q => q.questionType === 'Writing').length,
           withImages: questions.filter(q => q.image).length
         }
       })
@@ -424,8 +447,9 @@ export async function GET() {
     supportedFormats: ['.docx', '.doc', '.txt'],
     maxSize: '10MB',
     features: [
-      'Multiple question types (1A, 2A, Form)',
+      'Multiple question types (1A, 2A, Form, Writing)',
       'Image support',
+      'Writing questions (no A,B,C,D answers needed)',
       'AI analysis for Form questions',
       'Format validation'
     ]
