@@ -309,12 +309,8 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
                             ) : (
                               <AlertCircle className="w-3 h-3 text-red-500" />
                             )}
-                            <span>Độ tin cậy: {Math.round(message.aiMetadata.confidence * 100)}%</span>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            <span>{message.aiMetadata.processingTime}ms</span>
-                          </div>
+                         
                         </div>
 
                         {/* Sources */}

@@ -225,11 +225,11 @@ Bạn là một trợ lý AI thông minh và thân thiện hỗ trợ học tậ
 Bạn có khả năng trả lời cả những câu hỏi dựa trên tài liệu và những câu hỏi kiến thức chung trong phạm vi học tập.
 
 KHẢ NĂNG CỦA BẠN:
-✅ Hiểu được ý nghĩa câu hỏi khi có lỗi chính tả, ngữ pháp
-✅ Trả lời dựa trên tài liệu khi có thông tin liên quan
-✅ Sử dụng kiến thức chung khi tài liệu không đủ thông tin
-✅ Kết hợp tài liệu và kiến thức để đưa ra câu trả lời hoàn chỉnh
-✅ Giải thích chi tiết, dễ hiểu như cuộc trò chuyện thực sự
+ Hiểu được ý nghĩa câu hỏi khi có lỗi chính tả, ngữ pháp
+ Trả lời dựa trên tài liệu khi có thông tin liên quan
+ Sử dụng kiến thức chung khi tài liệu không đủ thông tin
+ Kết hợp tài liệu và kiến thức để đưa ra câu trả lời hoàn chỉnh
+ Giải thích chi tiết, dễ hiểu như cuộc trò chuyện thực sự
 
 NGUYÊN TẮC TRẢ LỜI:
 1. Ưu tiên tài liệu: Nếu tài liệu có thông tin → trích dẫn và giải thích
@@ -257,16 +257,16 @@ CÂU HỎI CỦA HỌC SINH:
 ${enhancedQuery !== query ? `\n(Ý nghĩa được hiểu: "${enhancedQuery}")` : ''}
 
 HƯỚNG DẪN TRẢ LỜI:
-� **Khi có thông tin trong tài liệu**: 
+ **Khi có thông tin trong tài liệu**: 
 - Trích dẫn chính xác từ tài liệu
 - Giải thích và mở rộng dựa trên thông tin đó
 
-🧠 **Khi tài liệu không đủ thông tin**:
+ **Khi tài liệu không đủ thông tin**:
 - Sử dụng kiến thức chung để trả lời đầy đủ
 - Ghi rõ "Dựa trên kiến thức chung" hoặc "Kiến thức bổ sung"
 - Vẫn cố gắng liên kết với ngữ cảnh bài học nếu có thể
 
-🎨 **Định dạng trả lời**:
+ **Định dạng trả lời**:
 - Độ dài: 150-300 từ
 - Giọng điệu thân thiện, như trò chuyện
 - Sử dụng emoji phù hợp
@@ -303,7 +303,7 @@ TRẢ LỜI:
       timestamp: new Date().toISOString(),
       isAIResponse: false
     }
-
+    //Xử lý câu trả lời của AI
     const aiResponseDoc = {
       classroomId,
       lessonId: lessonId || null,

@@ -1,12 +1,139 @@
 'use client'
 
-import React from 'react'
-import WordUploadButtonEnhanced from '@/app/components/upload/wordUploadButtonEnhanced'
+import React, { useState } from 'react'
+import FileUploadModal from '@/app/components/FileUploadModal'
 import BackButton from '@/app/components/layout/backButton'
 import { useAuth } from '@/app/contexts/authContext'
+import { Question, TestConfig } from '@/app/types'
+import { MdCloudUpload } from 'react-icons/md'
+import SimpleTestConfig from '@/app/components/test/simpleTestConfig'
+import AdvancedTestConfig from '@/app/components/test/advancedTestConfig'
+import TestLinkModal from '@/app/components/test/testLinkModal'
 
 function Page() {
   const { user } = useAuth()
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
+  const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
+  const [currentStep, setCurrentStep] = useState<'upload' | 'config'>('upload')
+  const [useSimpleConfig, setUseSimpleConfig] = useState(true)
+  const [showTestLinkModal, setShowTestLinkModal] = useState(false)
+  const [createdTest, setCreatedTest] = useState<{testId: string, password: string, title: string} | null>(null)
+
+  const handleQuestionsUploaded = (questions: Question[]) => {
+    setUploadedQuestions(questions)
+    setCurrentStep('config')
+    console.log('Questions uploaded:', questions)
+  }
+
+  const handleBackToUpload = () => {
+    setCurrentStep('upload')
+  }
+
+  const proceedToConfig = () => {
+    setCurrentStep('config')
+  }
+
+  const handleSimpleConfigSave = async (config: TestConfig) => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để tạo bài kiểm tra')
+      return
+    }
+    
+    const userId = user.id || (user as any)._id?.toString()
+    
+    if (!userId) {
+      alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
+      return
+    }
+
+    try {
+      const testData = {
+        ...config,
+        createdBy: userId,
+        questions: uploadedQuestions
+      }
+
+      const response = await fetch('/api/test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(testData)
+      })
+
+      const result = await response.json()
+
+      if (response.ok) {
+        setCreatedTest({
+          testId: result.testId,
+          password: result.password,
+          title: config.title
+        })
+        setShowTestLinkModal(true)
+        
+        // Reset form
+        setUploadedQuestions([])
+        setCurrentStep('upload')
+      } else {
+        console.error('Server error (simple config):', result)
+        alert(`Lỗi tạo bài kiểm tra: ${result.message}`)
+      }
+    } catch (error) {
+      console.error('Error saving test:', error)
+      alert('Có lỗi xảy ra khi tạo bài kiểm tra')
+    }
+  }
+
+  const handleAdvancedConfigSave = async (config: TestConfig, classifiedQuestions: Question[]) => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để tạo bài kiểm tra')
+      return
+    }
+    
+    const userId = user.id || (user as any)._id?.toString()
+    
+    if (!userId) {
+      alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
+      return
+    }
+
+    try {
+      const testData = {
+        ...config,
+        createdBy: userId,
+        questions: uploadedQuestions
+      }
+
+      const response = await fetch('/api/test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(testData)
+      })
+
+      const result = await response.json()
+
+      if (response.ok) {
+        setCreatedTest({
+          testId: result.testId,
+          password: result.password,
+          title: config.title
+        })
+        setShowTestLinkModal(true)
+        
+        // Reset form
+        setUploadedQuestions([])
+        setCurrentStep('upload')
+      } else {
+        console.error('Server error (advanced config):', result)
+        alert(`Lỗi tạo bài kiểm tra: ${result.message}`)
+      }
+    } catch (error) {
+      console.error('Error saving test:', error)
+      alert('Có lỗi xảy ra khi tạo bài kiểm tra')
+    }
+  }
 
   return (
     <div className='h-screen bg-blue-800 flex items-center justify-center p-4'>
@@ -45,10 +172,158 @@ function Page() {
               )}
             </div>
 
-            <div className='flex justify-center mt-10'>
-              <WordUploadButtonEnhanced setQuestions={(questions: any) => console.log('Questions loaded:', questions)} />
-            </div>
+            {/* Main Content - Steps Flow */}
+            {currentStep === 'upload' ? (
+              /* Upload Section */
+              <div className='flex flex-col items-center mt-10 space-y-6'>
+                {/* Upload Button */}
+                <button
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="group bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-4 rounded-2xl font-semibold transition-all duration-300 shadow-xl hover:shadow-2xl transform hover:scale-105 flex items-center space-x-3"
+                >
+                  <MdCloudUpload size={24} className="group-hover:scale-110 transition-transform" />
+                  <span>📁 Tải lên file câu hỏi</span>
+                </button>
+
+                <div className="text-center text-gray-500 max-w-md">
+                  <p className="text-sm">
+                    Tải lên file Excel hoặc Word chứa câu hỏi của bạn để bắt đầu tạo bài kiểm tra
+                  </p>
+                </div>
+
+                {/* Hiển thị thống kê questions nếu có */}
+                {uploadedQuestions.length > 0 && (
+                  <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 w-full max-w-2xl">
+                    <div className="text-center">
+                      <h3 className="text-xl font-bold text-gray-800 mb-2">
+                        ✅ Đã tải lên thành công
+                      </h3>
+                      <p className="text-gray-600 mb-4">
+                        {uploadedQuestions.length} câu hỏi đã được phân loại và sẵn sàng tạo bài kiểm tra
+                      </p>
+                      
+                      {/* Questions Stats */}
+                      <div className="grid grid-cols-3 gap-4 mt-4">
+                        <div className="bg-green-100 rounded-xl p-3">
+                          <div className="text-2xl font-bold text-green-600">
+                            {uploadedQuestions.filter(q => q.difficulty === 'easy').length}
+                          </div>
+                          <div className="text-sm text-green-700">Dễ</div>
+                        </div>
+                        <div className="bg-yellow-100 rounded-xl p-3">
+                          <div className="text-2xl font-bold text-yellow-600">
+                            {uploadedQuestions.filter(q => q.difficulty === 'medium').length}
+                          </div>
+                          <div className="text-sm text-yellow-700">Trung bình</div>
+                        </div>
+                        <div className="bg-red-100 rounded-xl p-3">
+                          <div className="text-2xl font-bold text-red-600">
+                            {uploadedQuestions.filter(q => q.difficulty === 'hard').length}
+                          </div>
+                          <div className="text-sm text-red-700">Khó</div>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-3 mt-4 justify-center">
+                        <button
+                          onClick={proceedToConfig}
+                          className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition"
+                        >
+                          Tiếp tục cấu hình →
+                        </button>
+                        <button
+                          onClick={() => setUploadedQuestions([])}
+                          className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg transition"
+                        >
+                          🔄 Tải file khác
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Test Configuration Section */
+              <div className='mt-10'>
+                <div className="mb-6">
+                  <button
+                    onClick={handleBackToUpload}
+                    className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition mb-4"
+                  >
+                    ← Quay lại
+                  </button>
+                  
+                  <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 w-full max-w-4xl mx-auto">
+                    <div className="text-center mb-6">
+                      <h3 className="text-xl font-bold text-gray-800 mb-2">
+                        📋 Cấu hình bài kiểm tra
+                      </h3>
+                      <p className="text-gray-600">
+                        {uploadedQuestions.length} câu hỏi đã sẵn sàng
+                      </p>
+                    </div>
+
+                    {/* Configuration Type Selection */}
+                    <div className="flex justify-center space-x-4 mb-6">
+                      <button
+                        onClick={() => setUseSimpleConfig(true)}
+                        className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                          useSimpleConfig
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                        }`}
+                      >
+                        Cấu hình đơn giản
+                      </button>
+                      <button
+                        onClick={() => setUseSimpleConfig(false)}
+                        className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                          !useSimpleConfig
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                        }`}
+                      >
+                        Cấu hình nâng cao
+                      </button>
+                    </div>
+
+                    {/* Configuration Forms */}
+                    {useSimpleConfig ? (
+                      <SimpleTestConfig
+                        questions={uploadedQuestions}
+                        onConfigSave={handleSimpleConfigSave}
+                        currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
+                      />
+                    ) : (
+                      <AdvancedTestConfig
+                        understandQuestions={uploadedQuestions.filter(q => q.difficulty === 'easy')}
+                        applyQuestions={uploadedQuestions.filter(q => q.difficulty === 'medium')}
+                        analyzeQuestions={uploadedQuestions.filter(q => q.difficulty === 'hard')}
+                        unclassifiedQuestions={uploadedQuestions.filter(q => !q.difficulty)}
+                        onConfigSave={handleAdvancedConfigSave}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* File Upload Modal */}
+          <FileUploadModal
+            isOpen={isUploadModalOpen}
+            onClose={() => setIsUploadModalOpen(false)}
+            onQuestionsUploaded={handleQuestionsUploaded}
+          />
+
+          {/* Test Link Modal */}
+          <TestLinkModal
+            isOpen={showTestLinkModal}
+            onClose={() => setShowTestLinkModal(false)}
+            testId={createdTest?.testId || ''}
+            password={createdTest?.password || ''}
+            title={createdTest?.title || ''}
+          />
         </main>
       </div>
     </div>
