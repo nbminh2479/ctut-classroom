@@ -324,8 +324,30 @@ export default function QuestionClassificationModal({
                   {currentQuestion.type === 'Form' || currentQuestion.type === 'form' ? (
                     <div className="space-y-2">
                       <p className="text-sm text-gray-600">Đáp án mẫu:</p>
-                      <div className="bg-blue-50 p-3 rounded border">
-                        <strong>{currentQuestion.formAnswer || currentQuestion.correctAnswer}</strong>
+                      <div className="bg-purple-50 p-3 rounded border border-purple-200">
+                        {(() => {
+                          const answer = currentQuestion.formAnswer || currentQuestion.correctAnswer
+                          if (typeof answer === 'string' && answer.includes('[#]')) {
+                            // Multiple answers separated by [#]
+                            const answers = answer.split('[#]').map(ans => ans.trim()).filter(ans => ans !== '')
+                            return (
+                              <div className="space-y-2">
+                                <p className="text-purple-800 font-medium">Các đáp án được chấp nhận:</p>
+                                {answers.map((ans, idx) => (
+                                  <div key={idx} className="bg-white p-2 rounded border flex items-center gap-2">
+                                    <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                      {idx + 1}
+                                    </span>
+                                    <strong className="text-gray-800">{ans}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            )
+                          } else {
+                            // Single answer
+                            return <strong className="text-purple-800">{answer}</strong>
+                          }
+                        })()}
                       </div>
                     </div>
                   ) : currentQuestion.type === 'Writing' || currentQuestion.type === 'writing' ? (

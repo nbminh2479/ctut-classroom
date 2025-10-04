@@ -40,9 +40,14 @@ export default function ExcelUploader({ setQuestions }: Props) {
   // Determine question type from data
   const determineQuestionType = (row: Record<string, unknown>): '1A' | '2A' | 'Form' | 'Writing' => {
     const typeFromColumn = String(row['Type'] || '').trim().toUpperCase()
-    if (typeFromColumn === '1A' || typeFromColumn === '2A' || typeFromColumn === 'FORM' || typeFromColumn === 'WRITING') {
-      return typeFromColumn as '1A' | '2A' | 'Form' | 'Writing'
-    }
+    
+    console.log(`🔍 Determining type for row with Type column: "${typeFromColumn}"`)
+    
+    // Direct type matching
+    if (typeFromColumn === '1A') return '1A'
+    if (typeFromColumn === '2A') return '2A'
+    if (typeFromColumn === 'FORM') return 'Form'
+    if (typeFromColumn === 'WRITING') return 'Writing'
 
     // Check for Writing type indicators
     const typeText = typeFromColumn.toLowerCase()
@@ -92,16 +97,21 @@ export default function ExcelUploader({ setQuestions }: Props) {
 
       const result: Question[] = []
 
+      console.log(`📊 Processing ${data.length} rows from Excel file`)
+      
       for (let index = 0; index < data.length; index++) {
-        const row = data[index]
-        const question = String(row['Question'] || '').trim()
-        
-        if (!question) {
-          console.warn(`Dòng ${index + 2}: Thiếu nội dung câu hỏi, bỏ qua.`)
-          continue
-        }
+        try {
+          const row = data[index]
+          console.log(`📝 Processing row ${index + 2}:`, row)
+          
+          const question = String(row['Question'] || '').trim()
+          
+          if (!question) {
+            console.warn(`⚠️ Dòng ${index + 2}: Thiếu nội dung câu hỏi, bỏ qua.`)
+            continue
+          }
 
-        const questionType = determineQuestionType(row)
+          const questionType = determineQuestionType(row)
         
         let answers: string[] = []
         let correctAnswer: string | string[]
@@ -114,23 +124,54 @@ export default function ExcelUploader({ setQuestions }: Props) {
           correctAnswer = ''
           formAnswer = undefined
         } else if (finalQuestionType === 'Form') {
-          // Form type - no multiple choice answers
+          // Form type - no multiple choice answers, use CorrectAnswer column
           answers = []
-          const answerValue = String(row['Answer'] || row['CorrectAnswer'] || '').trim()
-          formAnswer = answerValue
-          correctAnswer = answerValue
+          const correctAnswerRaw = String(row['CorrectAnswer'] || row['Answer'] || '').trim()
+          
+          if (!correctAnswerRaw) {
+            throw new Error(`Câu hỏi ${index + 1}: Loại Form thiếu trường CorrectAnswer`)
+          }
+          
+          // Handle multiple correct answers separated by [#]
+          if (correctAnswerRaw.includes('[#]')) {
+            // Multiple answers - join them for display but keep all for validation
+            const multipleAnswers = correctAnswerRaw.split('[#]').map(ans => ans.trim()).filter(ans => ans !== '')
+            formAnswer = multipleAnswers.join(' / ') // Display format
+            correctAnswer = correctAnswerRaw // Keep original format with [#]
+          } else {
+            // Single answer
+            formAnswer = correctAnswerRaw
+            correctAnswer = correctAnswerRaw
+          }
         } else {
           // 1A or 2A type - multiple choice
-          answers = [
-            String(row['Answer1'] || '').trim(),
-            String(row['Answer2'] || '').trim(),
-            String(row['Answer3'] || '').trim(),
-            String(row['Answer4'] || '').trim()
-          ].filter(ans => ans !== '')
+          const rawAnswers = {
+            answer1: String(row['Answer1'] || '').trim(),
+            answer2: String(row['Answer2'] || '').trim(), 
+            answer3: String(row['Answer3'] || '').trim(),
+            answer4: String(row['Answer4'] || '').trim()
+          }
+          
+          console.log(`📋 Raw answers for row ${index + 2}:`, rawAnswers)
+          
+          answers = [rawAnswers.answer1, rawAnswers.answer2, rawAnswers.answer3, rawAnswers.answer4].filter(ans => ans !== '')
 
           if (answers.length === 0) {
-            console.warn(`Dòng ${index + 2}: Câu hỏi ${finalQuestionType} thiếu đáp án, bỏ qua.`)
-            continue
+            console.warn(`⚠️ Dòng ${index + 2}: Câu hỏi ${finalQuestionType} thiếu đáp án, thử convert sang Form`)
+            console.log(`🔍 Available columns:`, Object.keys(row))
+            
+            // Try to convert to Form type if has CorrectAnswer
+            const correctAnswerCheck = String(row['CorrectAnswer'] || '').trim()
+            if (correctAnswerCheck) {
+              console.log(`🔄 Converting to Form type for row ${index + 2}`)
+              finalQuestionType = 'Form'
+              formAnswer = correctAnswerCheck
+              correctAnswer = correctAnswerCheck
+              answers = []
+            } else {
+              console.warn(`❌ Skipping row ${index + 2} - no valid answers found`)
+              continue
+            }
           }
 
           const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
@@ -155,7 +196,19 @@ export default function ExcelUploader({ setQuestions }: Props) {
           image: String(row['Image'] || '').trim() || undefined
         }
 
+        console.log(`✅ Successfully created question ${index + 1}:`, {
+          type: finalQuestionType,
+          question: question.substring(0, 50) + '...',
+          answerCount: answers.length,
+          hasCorrectAnswer: !!correctAnswer
+        })
+
         result.push(transformedQuestion)
+        } catch (rowError: unknown) {
+          console.error(`❌ Error processing row ${index + 2}:`, rowError)
+          console.log(`📋 Row data:`, data[index])
+          // Continue to next row instead of stopping entirely
+        }
       }
 
       if (result.length === 0) {
@@ -163,13 +216,19 @@ export default function ExcelUploader({ setQuestions }: Props) {
         return
       }
 
-      console.log(`📊 Parsed ${result.length} questions from Excel:`, {
+      const stats = {
         type1A: result.filter(q => q.type === '1A').length,
         type2A: result.filter(q => q.type === '2A').length,
         typeForm: result.filter(q => q.type === 'Form').length,
         typeWriting: result.filter(q => q.type === 'Writing').length,
         withImages: result.filter(q => q.image).length
-      })
+      }
+      
+      console.log(`📊 Successfully parsed ${result.length}/${data.length} questions from Excel:`, stats)
+      
+      if (result.length < data.length) {
+        console.warn(`⚠️ ${data.length - result.length} rows were skipped due to missing required data`)
+      }
 
       setQuestions(result)
       setError(null)
@@ -247,9 +306,10 @@ export default function ExcelUploader({ setQuestions }: Props) {
             <p className="font-semibold">3. Điền khuyết (Form):</p>
             <div className="bg-white p-2 rounded border text-xs">
               <code>
-                Question: Việt Nam có bao nhiêu tỉnh thành?<br/>
-                Answer: 63<br/>
-                Type: Form
+                Question: Điền vào ô trống: Có __ tỉnh thành ở Việt Nam?<br/>
+                CorrectAnswer: 34 [#] Ba mươi bốn [#] Ba mươi tư<br/>
+                Type: Form<br/>
+                <span className="text-purple-600">(Nhiều đáp án đúng ngăn cách bằng [#])</span>
               </code>
             </div>
           </div>
@@ -270,7 +330,7 @@ export default function ExcelUploader({ setQuestions }: Props) {
             <ul className="list-disc list-inside space-y-1">
               <li>Cột <code>Question</code> là bắt buộc</li>
               <li>Với 2A: Dùng <code>[#]</code> để ngăn cách nhiều đáp án đúng</li>
-              <li>Với Form: Dùng cột <code>Answer</code> thay vì Answer1-4</li>
+              <li>Với Form: Dùng cột <code>CorrectAnswer</code>, nhiều đáp án ngăn cách bằng <code>[#]</code></li>
               <li className="text-orange-700 font-medium">Với Writing: KHÔNG cần Answer1-4, chỉ cần Question + Type: Writing</li>
               <li>Cột <code>Type</code> có thể bỏ trống (hệ thống sẽ tự nhận diện)</li>
               <li>Cột <code>Image</code> để đường dẫn ảnh (tùy chọn)</li>

@@ -188,6 +188,18 @@ export default function FileUploadModal({
                         </ul>
                       </div>
 
+                      {/* Form Questions Section */}
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <p><strong className="text-purple-800">🔤 Câu hỏi điền khuyết (Type: Form):</strong></p>
+                        <ul className="list-disc list-inside space-y-1 ml-4 text-sm text-purple-700 mt-2">
+                          <li><code className="bg-white px-2 py-1 rounded">Question</code>: Nội dung câu hỏi điền khuyết</li>
+                          <li><code className="bg-white px-2 py-1 rounded">Type</code>: Form</li>
+                          <li><code className="bg-white px-2 py-1 rounded">CorrectAnswer</code>: Đáp án đúng, nhiều đáp án ngăn cách bằng <code>[#]</code></li>
+                          <li><code className="bg-white px-2 py-1 rounded">Image</code>: <strong>ĐƯỢC PHÉP BỎ TRỐNG</strong></li>
+                          <li><strong>Các cột Answer1, Answer2, Answer3, Answer4 KHÔNG CẦN điền (bỏ trống)</strong></li>
+                        </ul>
+                      </div>
+
                       {/* Writing Questions Section */}
                       <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                         <p><strong className="text-orange-800">📝 Câu hỏi tự luận (Type: Writing):</strong></p>
@@ -202,7 +214,7 @@ export default function FileUploadModal({
                       <div>
                         <p><strong>Ví dụ:</strong></p>
                         <div className="bg-white p-3 rounded border border-blue-200 text-sm">
-                          <div className="grid grid-cols-2 gap-4">
+                          <div className="grid grid-cols-3 gap-4">
                             <div>
                               <p className="font-medium text-blue-800 mb-2">Trắc nghiệm:</p>
                               <code className="text-gray-800 text-xs">
@@ -212,12 +224,20 @@ export default function FileUploadModal({
                               </code>
                             </div>
                             <div>
+                              <p className="font-medium text-purple-800 mb-2">Điền khuyết:</p>
+                              <code className="text-gray-800 text-xs">
+                                Question: Có __ tỉnh thành ở VN?<br/>
+                                CorrectAnswer: 34 [#] Ba mươi bốn [#] Ba mươi tư<br/>
+                                Type: Form | Image:
+                              </code>
+                            </div>
+                            <div>
                               <p className="font-medium text-orange-800 mb-2">Tự luận:</p>
                               <code className="text-gray-800 text-xs">
-                                Question: Anh/Chị hãy viết đoạn văn 200 chữ nói về thực trạng thần tượng những người có hành vi không chuẩn mực trên mạng xã hội của giới trẻ.<br/>
+                                Question: Viết đoạn văn 200 chữ...<br/>
                                 Image:<br/>
                                 Type: Writing<br/>
-                                <span className="text-orange-600 font-medium">(Answer1, Answer2, Answer3, Answer4 để trống)</span>
+                                <span className="text-orange-600 font-medium">(Không cần Answer1-4)</span>
                               </code>
                             </div>
                           </div>
