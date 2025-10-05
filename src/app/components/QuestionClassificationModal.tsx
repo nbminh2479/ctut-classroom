@@ -660,6 +660,336 @@ export default function QuestionClassificationModal({
           </div>
         </div>
       </div>
+
+      {/* Add/Edit Question Modal */}
+      {(showAddModal || editingQuestion) && (
+        <AddEditQuestionModal
+          isOpen={showAddModal || !!editingQuestion}
+          onClose={() => {
+            setShowAddModal(false)
+            setEditingQuestion(null)
+          }}
+          onSave={(newQuestion) => {
+            if (editingQuestion) {
+              // Edit existing question
+              const updatedQuestions = allQuestions.map(q => 
+                q.id === editingQuestion.id ? { ...newQuestion, id: editingQuestion.id } : q
+              )
+              setAllQuestions(updatedQuestions)
+            } else {
+              // Add new question
+              const questionWithId = {
+                ...newQuestion,
+                id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+              }
+              setAllQuestions([...allQuestions, questionWithId])
+            }
+            setShowAddModal(false)
+            setEditingQuestion(null)
+          }}
+          initialQuestion={editingQuestion}
+        />
+      )}
+    </div>
+  )
+}
+
+// Add/Edit Question Modal Component
+interface AddEditQuestionModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSave: (question: Question) => void
+  initialQuestion?: Question | null
+}
+
+function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddEditQuestionModalProps) {
+  const [formData, setFormData] = useState<{
+    question: string
+    type: Question['type']
+    answer: string[]
+    correctAnswer: string | string[]
+    formAnswer: string
+    image: string
+  }>({
+    question: '',
+    type: '1A',
+    answer: ['', '', '', ''],
+    correctAnswer: '',
+    formAnswer: '',
+    image: ''
+  })
+
+  useEffect(() => {
+    if (initialQuestion) {
+      setFormData({
+        question: initialQuestion.question || '',
+        type: initialQuestion.type || '1A',
+        answer: initialQuestion.answer || ['', '', '', ''],
+        correctAnswer: initialQuestion.correctAnswer || '',
+        formAnswer: initialQuestion.formAnswer || '',
+        image: typeof initialQuestion.image === 'string' ? initialQuestion.image : ''
+      })
+    } else {
+      setFormData({
+        question: '',
+        type: '1A',
+        answer: ['', '', '', ''],
+        correctAnswer: '',
+        formAnswer: '',
+        image: ''
+      })
+    }
+  }, [initialQuestion, isOpen])
+
+  const handleSave = () => {
+    if (!formData.question?.trim()) {
+      alert('Vui lòng nhập nội dung câu hỏi')
+      return
+    }
+
+    // Validation based on question type
+    if (formData.type === 'Writing') {
+      // Writing questions don't need answers
+      onSave({
+        ...formData,
+        answer: [],
+        correctAnswer: ''
+      } as Question)
+    } else if (formData.type === 'Form') {
+      if (!formData.formAnswer?.trim()) {
+        alert('Vui lòng nhập đáp án cho câu hỏi điền khuyết')
+        return
+      }
+      onSave({
+        ...formData,
+        answer: [],
+        correctAnswer: formData.formAnswer
+      } as Question)
+    } else {
+      // Multiple choice questions
+      const validAnswers = (formData.answer || []).filter(ans => ans.trim() !== '')
+      if (validAnswers.length < 2) {
+        alert('Vui lòng nhập ít nhất 2 lựa chọn cho câu hỏi trắc nghiệm')
+        return
+      }
+      if (!formData.correctAnswer || (typeof formData.correctAnswer === 'string' && !formData.correctAnswer.trim())) {
+        alert('Vui lòng chọn đáp án đúng')
+        return
+      }
+      onSave({
+        ...formData,
+        answer: formData.answer
+      } as Question)
+    }
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center">
+      <div 
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        onClick={onClose}
+      />
+      
+      <div className="relative bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-semibold">
+              {initialQuestion ? 'Sửa câu hỏi' : 'Thêm câu hỏi mới'}
+            </h3>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-gray-100 rounded-lg transition"
+            >
+              <MdClose size={20} />
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {/* Question Type */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Loại câu hỏi
+              </label>
+              <select
+                value={formData.type}
+                onChange={(e) => setFormData({ 
+                  ...formData, 
+                  type: e.target.value as Question['type'],
+                  // Reset answers when changing type
+                  answer: e.target.value === 'Writing' || e.target.value === 'Form' ? [] : ['', '', '', ''],
+                  correctAnswer: '',
+                  formAnswer: ''
+                })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+              >
+                <option value="1A">Trắc nghiệm 1 đáp án</option>
+                <option value="2A">Trắc nghiệm 2 đáp án</option>
+                <option value="Form">Điền khuyết</option>
+                <option value="Writing">Tự luận</option>
+              </select>
+            </div>
+
+            {/* Question Content */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Nội dung câu hỏi <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={formData.question}
+                onChange={(e) => setFormData({ ...formData, question: e.target.value })}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                placeholder="Nhập nội dung câu hỏi..."
+              />
+            </div>
+
+            {/* Image URL */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Hình ảnh (URL)
+              </label>
+              <input
+                type="url"
+                value={typeof formData.image === 'string' ? formData.image : ''}
+                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                placeholder="https://..."
+              />
+            </div>
+
+            {/* Answers for Multiple Choice */}
+            {formData.type !== 'Writing' && formData.type !== 'Form' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Các lựa chọn <span className="text-red-500">*</span>
+                </label>
+                <div className="space-y-2">
+                  {['A', 'B', 'C', 'D'].map((letter, index) => (
+                    <div key={letter} className="flex items-center gap-2">
+                      <span className="font-medium w-6">{letter}.</span>
+                      <input
+                        type="text"
+                        value={formData.answer?.[index] || ''}
+                        onChange={(e) => {
+                          const newAnswers = [...(formData.answer || ['', '', '', ''])]
+                          newAnswers[index] = e.target.value
+                          setFormData({ ...formData, answer: newAnswers })
+                        }}
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                        placeholder={`Lựa chọn ${letter}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Correct Answer Selection */}
+                <div className="mt-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Đáp án đúng <span className="text-red-500">*</span>
+                  </label>
+                  {formData.type === '1A' ? (
+                    <select
+                      value={formData.correctAnswer}
+                      onChange={(e) => setFormData({ ...formData, correctAnswer: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                    >
+                      <option value="">Chọn đáp án đúng</option>
+                      {(formData.answer || []).map((answer, index) => 
+                        answer.trim() && (
+                          <option key={index} value={answer}>
+                            {String.fromCharCode(65 + index)}. {answer}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="text-sm text-gray-600">Chọn 2 đáp án đúng:</p>
+                      {(formData.answer || []).map((answer, index) => 
+                        answer.trim() && (
+                          <label key={index} className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={Array.isArray(formData.correctAnswer) ? 
+                                formData.correctAnswer.includes(answer) : 
+                                formData.correctAnswer === answer
+                              }
+                              onChange={(e) => {
+                                let newCorrect: string[] = Array.isArray(formData.correctAnswer) ? 
+                                  [...formData.correctAnswer] : 
+                                  formData.correctAnswer ? [formData.correctAnswer] : []
+                                
+                                if (e.target.checked) {
+                                  if (!newCorrect.includes(answer)) {
+                                    newCorrect.push(answer)
+                                  }
+                                } else {
+                                  newCorrect = newCorrect.filter(ans => ans !== answer)
+                                }
+                                
+                                setFormData({ ...formData, correctAnswer: newCorrect })
+                              }}
+                              className="w-4 h-4"
+                            />
+                            <span>{String.fromCharCode(65 + index)}. {answer}</span>
+                          </label>
+                        )
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Form Answer */}
+            {formData.type === 'Form' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Đáp án mẫu <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.formAnswer}
+                  onChange={(e) => setFormData({ ...formData, formAnswer: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                  placeholder="Nhập đáp án mẫu cho câu hỏi điền khuyết..."
+                />
+                <p className="text-sm text-gray-600 mt-1">
+                  Có thể nhập nhiều đáp án ngăn cách bằng [#]. Ví dụ: 34 [#] Ba mươi bốn
+                </p>
+              </div>
+            )}
+
+            {/* Writing Note */}
+            {formData.type === 'Writing' && (
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                <p className="text-orange-800 font-medium">📝 Câu hỏi tự luận</p>
+                <p className="text-orange-700 text-sm mt-1">
+                  Câu hỏi này không cần đáp án trắc nghiệm. Học sinh sẽ trả lời bằng văn bản tự do.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+            >
+              Hủy
+            </button>
+            <button
+              onClick={handleSave}
+              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+            >
+              {initialQuestion ? 'Cập nhật' : 'Thêm câu hỏi'}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
