@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     let total = 0
     let partialScoring = false
 
-    const session = await db.collection('test-restore').findOne({
+    const session = await db.collection('test_restore').findOne({
       studentId,
       testId
     })

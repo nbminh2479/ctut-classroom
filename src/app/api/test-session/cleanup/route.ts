@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    const collection = db.collection('test-restore')
+    const collection = db.collection('test_restore')
 
     // Log cleanup activity trước khi xóa (optional)
     const sessionToDelete = await collection.findOne({ studentId, testId })
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    const collection = db.collection('test-restore')
+    const collection = db.collection('test_restore')
 
     let query: any = { status }
     

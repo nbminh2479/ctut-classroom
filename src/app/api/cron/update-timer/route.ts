@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     const db = client.db(DB_NAME)
     
     // Lấy tất cả active sessions
-    const activeSessions = await db.collection('test-restore').find({
+    const activeSessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
     }).toArray()
 
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
         const actualRemainingTime = Math.max(0, originalDuration - elapsedTime)
 
         // Update remainingTime
-        await db.collection('test-restore').updateOne(
+        await db.collection('test_restore').updateOne(
           { _id: session._id },
           { 
             $set: { 

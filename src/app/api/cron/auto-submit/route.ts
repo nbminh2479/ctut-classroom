@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const db = client.db(DB_NAME)
     
     // Tìm sessions đã hết giờ
-    const expiredSessions = await db.collection('test-restore').find({
+    const expiredSessions = await db.collection('test_restore').find({
       status: 'ACTIVE',
       remainingTime: { $lte: 0 }
     }).toArray()
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
         await db.collection('test-results').insertOne(testResult)
 
         // Update session status
-        await db.collection('test-restore').updateOne(
+        await db.collection('test_restore').updateOne(
           { _id: session._id },
           { 
             $set: { 

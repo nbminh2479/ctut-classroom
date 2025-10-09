@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     const db = client.db('CTUT-TEST')
     
     // 🔍 Lấy session data để auto-submit
-    const session = await db.collection('test-restore').findOne({
+    const session = await db.collection('test_restore').findOne({
       studentId,
       testId,
       status: 'ACTIVE'
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     const now = new Date()
     
     //Dựa trên deadline thực của bài thi thay vì 4 giờ cố định
-    const sessions = await db.collection('test-restore').find({
+    const sessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
     }).toArray()
     

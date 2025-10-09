@@ -33,10 +33,16 @@ export async function POST(request: NextRequest) {
     console.log('- typeof allowReview:', typeof allowReview)
 
     console.log('📋 Creating test with config:')
-    console.log('- showResults (received):', showResults)
-    console.log('- showResults (type):', typeof showResults)
-    console.log('- allowReview (received):', allowReview)
-    console.log('- allowReview (type):', typeof allowReview)
+    console.log('- Title:', title)
+    console.log('- Duration:', duration, 'minutes')
+    console.log('- MaxAttempts:', maxAttempts)
+    console.log('- TotalQuestions:', totalQuestions)
+    console.log('- StartDate:', startDate)
+    console.log('- EndDate:', endDate)
+    console.log('- ShowResults:', showResults)
+    console.log('- AllowReview:', allowReview)
+    console.log('- Questions count:', questions?.length)
+    console.log('- CreatedBy:', createdBy)
 
     if (!title || !password || !duration || !createdBy) {
       console.log('Missing required fields:', {
@@ -137,9 +143,19 @@ export async function POST(request: NextRequest) {
       isPublic: isPublic || false,
       createdBy,
       sourceQuestionSetId: sourceQuestionSetId || null, // *** NEW: Liên kết với questionSet gốc ***
+      // Lưu toàn bộ câu hỏi, đáp án, hình ảnh (chuyển thành chuỗi base64)
       questions: questions.map((q: any) => ({
         ...q,
-        _id: new ObjectId()
+        _id: new ObjectId(),
+        // Đảm bảo hình ảnh được lưu dưới dạng chuỗi (base64 hoặc URL)
+        image: q.image ? (typeof q.image === 'string' ? q.image : q.image.toString()) : null,
+        // Đảm bảo các trường cần thiết tồn tại
+        question: q.question || '',
+        type: q.type || '1A',
+        answer: Array.isArray(q.answer) ? q.answer : [],
+        correctAnswer: q.correctAnswer || '',
+        formAnswer: q.formAnswer || null,
+        difficulty: q.difficulty || 'medium'
       })),
       createdAt: new Date(),
       updatedAt: new Date()

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const db = client.db('CTUT-TEST')
     
     // Lấy session hiện tại
-    const session = await db.collection('test-restore').findOne({
+    const session = await db.collection('test_restore').findOne({
       studentId,
       testId,
       status: 'ACTIVE'
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     )
 
     // Cập nhật session với remainingTime mới
-    const updateResult = await db.collection('test-restore').updateOne(
+    const updateResult = await db.collection('test_restore').updateOne(
       { studentId, testId, status: 'ACTIVE' },
       { 
         $set: { 
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
     const db = client.db('CTUT-TEST')
     
     // Tìm tất cả active sessions
-    const activeSessions = await db.collection('test-restore').find({
+    const activeSessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
     }).toArray()
 
@@ -189,7 +189,7 @@ export async function GET(request: NextRequest) {
 
           // Update session nếu requested
           if (updateAll) {
-            await db.collection('test-restore').updateOne(
+            await db.collection('test_restore').updateOne(
               { _id: session._id },
               { 
                 $set: { 

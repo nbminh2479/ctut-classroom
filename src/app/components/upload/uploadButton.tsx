@@ -148,6 +148,70 @@ function ExcelReaderContent() {
     setSourceQuestionSetId(null) // *** RESET sourceQuestionSetId ***
   }
 
+  // Handlers for QuestionBankManager
+  const handleQuestionSetSelect = async (questionSet: any) => {
+    console.log('Selected question set for import:', questionSet)
+    
+    try {
+      // Set sourceQuestionSetId để track nguồn gốc
+      setSourceQuestionSetId(questionSet._id || questionSet.id)
+      
+      // Import questions từ questionSet
+      const transformedQuestions: Question[] = (questionSet.questions || []).map((q: any, index: number) => {
+        // Transform theo format chuẩn
+        let answerArray: string[] = [];
+        if (q.answer && Array.isArray(q.answer)) {
+          answerArray = q.answer;
+        } else {
+          answerArray = [
+            q.answer1 || q.answerA || '',
+            q.answer2 || q.answerB || '',
+            q.answer3 || q.answerC || '',
+            q.answer4 || q.answerD || ''
+          ].filter(Boolean);
+        }
+        
+        return {
+          id: q._id || q.id || `q-${index}`,
+          question: q.questionText || q.question || '',
+          answer: answerArray,
+          correctAnswer: q.correctAnswerText || q.correctAnswer || '',
+          image: q.image || '',
+          type: q.type || '1A',
+          level: q.level === 'remember' ? 'understand' : 
+                 q.level === 'apply' ? 'apply' : 
+                 q.level === 'analyze' ? 'analyze' : 'understand',
+          subject: q.subject || questionSet.subject,
+          difficulty: q.difficulty || 'medium'
+        } as Question;
+      }).filter((q: Question) => q.question && q.answer && q.answer.length > 0);
+      
+      if (transformedQuestions.length === 0) {
+        alert('Bộ câu hỏi không có câu hỏi hợp lệ nào.');
+        return;
+      }
+      
+      // Set questions và chuyển sang classify
+      setQuestions(transformedQuestions)
+      setCurrentStep('classify')
+      setShowQuestionBank(false)
+      
+      console.log(`Imported ${transformedQuestions.length} questions from question set`)
+      
+    } catch (error) {
+      console.error('Error importing question set:', error)
+      alert('Có lỗi xảy ra khi import bộ câu hỏi.')
+    }
+  }
+
+  const handleQuestionSetImport = async (questionSet: any) => {
+    // Redirect to new-test page với questionSet ID
+    if (questionSet._id || questionSet.id) {
+      const questionSetId = questionSet._id || questionSet.id
+      window.location.href = `/new-test?importQuestionSet=${questionSetId}`
+    }
+  }
+
   const highlight = (text: string) => {
     if (!searchQuery.trim()) return text
     const pattern = new RegExp(`(${searchQuery})`, 'gi')
@@ -235,37 +299,6 @@ function ExcelReaderContent() {
       setAnalyze([])
     }
     setCurrentSlide(questions.length)
-  }
-
-  const handleQuestionSetSelect = (questionSet: QuestionSet) => {
-    console.log('=== handleQuestionSetSelect ===')
-    console.log('Received questionSet:', questionSet)
-    console.log('questionSet.questions:', questionSet.questions)
-    console.log('Number of questions:', questionSet.questions?.length || 0)
-    
-    const transformedQuestions = questionSet.questions.map(q => ({ ...q, level: q.level || 'understand' }))
-    console.log('Transformed questions:', transformedQuestions)
-    
-    setQuestions(transformedQuestions)
-    setCurrentStep('classify')
-    
-    console.log('After setting state - currentStep should be classify')
-  }
-
-  const handleQuestionSetImport = (questionSet: QuestionSet) => {
-    // Import questions and auto-classify them
-    const importedQuestions = questionSet.questions.map(q => ({ ...q, level: q.level || 'understand' }))
-    
-    const understandQuestions = importedQuestions.filter(q => q.level === 'understand')
-    const applyQuestions = importedQuestions.filter(q => q.level === 'apply')
-    const analyzeQuestions = importedQuestions.filter(q => q.level === 'analyze')
-    
-    setUnderstand(understandQuestions)
-    setApply(applyQuestions)
-    setAnalyze(analyzeQuestions)
-    setQuestions([])
-    
-    setCurrentStep('config')
   }
 
   const handleFileUpload = (uploadedQuestions: Question[]) => {

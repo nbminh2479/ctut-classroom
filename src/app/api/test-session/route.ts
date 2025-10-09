@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const db = await connectToDatabase()
     
     // Upsert session (update if exists, create if not)
-    const result = await db.collection('test-restore').updateOne(
+    const result = await db.collection('test_restore').updateOne(
       { 
         studentId: sessionData.studentId,
         testId: sessionData.testId,
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     const db = await connectToDatabase()
     
     // Tìm session active/paused gần nhất
-    const session = await db.collection('test-restore').findOne({
+    const session = await db.collection('test_restore').findOne({
       studentId,
       testId,
       status: { $in: ['ACTIVE', 'PAUSED'] }
@@ -128,7 +128,7 @@ export async function DELETE(request: NextRequest) {
     }
     
     // Xóa session sau khi hoàn thành
-    const result = await db.collection('test-restore').deleteMany(deleteQuery)
+    const result = await db.collection('test_restore').deleteMany(deleteQuery)
     
     return NextResponse.json({ 
       success: true, 
