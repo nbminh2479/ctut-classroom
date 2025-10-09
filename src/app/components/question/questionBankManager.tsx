@@ -62,8 +62,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
 
   // Handle questions from FileUploadModal
-  const handleQuestionsUploaded = async (questions: Question[]) => {
-    console.log('📝 Questions received from FileUploadModal:', questions.length)
+  const handleQuestionsUploaded = async (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
+    console.log('📝 Questions received from FileUploadModal:', {
+      count: questions.length,
+      configType,
+      hasWritingQuestions
+    })
     
     if (!user) {
       alert('Vui lòng đăng nhập để tải lên câu hỏi')

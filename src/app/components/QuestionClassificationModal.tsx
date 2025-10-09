@@ -12,7 +12,7 @@ interface QuestionClassificationModalProps {
     easy: Question[]
     medium: Question[]
     hard: Question[]
-  }) => void
+  }, configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => void
 }
 
 interface ClassifiedQuestions {
@@ -119,19 +119,27 @@ export default function QuestionClassificationModal({
     }
   }
 
-  // Handle save
+  // Helper to check if there are writing questions
+  const checkHasWritingQuestions = (questions: {easy: Question[], medium: Question[], hard: Question[]}) => {
+    const allQuestions = [...questions.easy, ...questions.medium, ...questions.hard]
+    return allQuestions.some(q => q.type?.toLowerCase() === 'writing')
+  }
+
+  // Handle save (advanced configuration)
   const handleSave = () => {
-    onSave(classifiedQuestions)
+    const hasWritingQuestions = checkHasWritingQuestions(classifiedQuestions)
+    onSave(classifiedQuestions, 'advanced', hasWritingQuestions)
     onClose()
   }
 
-  // Skip classification and use all remaining as medium
+  // Skip classification and use all remaining as medium (simple configuration)
   const skipClassification = () => {
     const finalClassified = {
       ...classifiedQuestions,
       medium: [...classifiedQuestions.medium, ...allQuestions]
     }
-    onSave(finalClassified)
+    const hasWritingQuestions = checkHasWritingQuestions(finalClassified)
+    onSave(finalClassified, 'simple', hasWritingQuestions)
     onClose()
   }
 
@@ -845,18 +853,90 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
               />
             </div>
 
-            {/* Image URL */}
+            {/* Image Upload */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Hình ảnh (URL)
+                Hình ảnh
               </label>
-              <input
-                type="url"
-                value={typeof formData.image === 'string' ? formData.image : ''}
-                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                placeholder="https://..."
-              />
+              
+              <div className="space-y-3">
+                {/* File Upload */}
+                <div className="flex items-center gap-3">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        // Validate file size (max 5MB)
+                        if (file.size > 5 * 1024 * 1024) {
+                          alert('Kích thước file không được vượt quá 5MB')
+                          return
+                        }
+                        
+                        // Convert to base64 for preview and storage
+                        const reader = new FileReader()
+                        reader.onload = () => {
+                          setFormData({ ...formData, image: reader.result as string })
+                        }
+                        reader.readAsDataURL(file)
+                      }
+                    }}
+                    className="hidden"
+                    id="image-upload"
+                  />
+                  <label
+                    htmlFor="image-upload"
+                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer transition flex items-center gap-2"
+                  >
+                    📁 Chọn ảnh
+                  </label>
+                  
+                  {formData.image && (
+                    <button
+                      onClick={() => setFormData({ ...formData, image: '' })}
+                      className="px-3 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition text-sm"
+                    >
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+                
+                {/* URL Input Alternative */}
+                <div>
+                  <input
+                    type="url"
+                    value={typeof formData.image === 'string' && formData.image.startsWith('http') ? formData.image : ''}
+                    onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm"
+                    placeholder="Hoặc nhập URL ảnh: https://..."
+                  />
+                </div>
+                
+                {/* Image Preview */}
+                {formData.image && (
+                  <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                    <p className="text-sm text-gray-600 mb-2">Xem trước:</p>
+                    <img 
+                      src={typeof formData.image === 'string' ? formData.image : ''}
+                      alt="Preview" 
+                      className="max-w-full max-h-48 rounded border object-contain mx-auto block"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement
+                        target.style.display = 'none'
+                        const errorDiv = document.createElement('div')
+                        errorDiv.className = 'text-red-500 text-sm p-2'
+                        errorDiv.textContent = 'Không thể tải ảnh'
+                        target.parentNode?.appendChild(errorDiv)
+                      }}
+                    />
+                  </div>
+                )}
+                
+                <p className="text-xs text-gray-500">
+                  Hỗ trợ: JPG, PNG, GIF. Tối đa 5MB
+                </p>
+              </div>
             </div>
 
             {/* Answers for Multiple Choice */}

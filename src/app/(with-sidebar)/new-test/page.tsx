@@ -18,11 +18,34 @@ function Page() {
   const [useSimpleConfig, setUseSimpleConfig] = useState(true)
   const [showTestLinkModal, setShowTestLinkModal] = useState(false)
   const [createdTest, setCreatedTest] = useState<{testId: string, password: string, title: string} | null>(null)
+  const [configType, setConfigType] = useState<'simple' | 'advanced'>('simple')
+  const [hasWritingQuestions, setHasWritingQuestions] = useState(false)
+  const [showConfigSelection, setShowConfigSelection] = useState(true)
 
-  const handleQuestionsUploaded = (questions: Question[]) => {
+  const handleQuestionsUploaded = (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     setUploadedQuestions(questions)
     setCurrentStep('config')
-    console.log('Questions uploaded:', questions)
+    
+    // Set config info
+    setConfigType(configType)
+    setHasWritingQuestions(hasWritingQuestions)
+    
+    // If skipped classification (simple), hide selection UI and go straight to simple config
+    if (configType === 'simple') {
+      setUseSimpleConfig(true)
+      setShowConfigSelection(false)
+    } else {
+      // If advanced, show selection UI defaulting to advanced
+      setUseSimpleConfig(false)
+      setShowConfigSelection(true)
+    }
+    
+    console.log('Questions uploaded:', {
+      count: questions.length,
+      configType,
+      hasWritingQuestions,
+      questions: questions.slice(0, 2) // Log first 2 questions for debugging
+    })
   }
 
   const handleBackToUpload = () => {
@@ -263,29 +286,58 @@ function Page() {
                       </p>
                     </div>
 
-                    {/* Configuration Type Selection */}
-                    <div className="flex justify-center space-x-4 mb-6">
-                      <button
-                        onClick={() => setUseSimpleConfig(true)}
-                        className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                          useSimpleConfig
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
-                      >
-                        Cấu hình đơn giản
-                      </button>
-                      <button
-                        onClick={() => setUseSimpleConfig(false)}
-                        className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                          !useSimpleConfig
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
-                      >
-                        Cấu hình nâng cao
-                      </button>
-                    </div>
+                    {/* Configuration Type Selection - Only show if classification was completed */}
+                    {showConfigSelection && (
+                      <div className="flex justify-center space-x-4 mb-6">
+                        <button
+                          onClick={() => setUseSimpleConfig(true)}
+                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                            useSimpleConfig
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Cấu hình đơn giản
+                        </button>
+                        <button
+                          onClick={() => setUseSimpleConfig(false)}
+                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                            !useSimpleConfig
+                              ? 'bg-purple-600 text-white'
+                              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Cấu hình nâng cao
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Notification if config was auto-selected */}
+                    {!showConfigSelection && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-center">
+                        <p className="text-blue-800">
+                          <span className="font-medium">📋 Cấu hình đơn giản</span>
+                          <br />
+                          <span className="text-sm">Vì bạn đã bỏ qua phân loại câu hỏi, hệ thống sẽ sử dụng cấu hình đơn giản</span>
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Writing questions warning */}
+                    {hasWritingQuestions && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+                        <div className="flex items-start space-x-3">
+                          <span className="text-amber-500 text-xl">⚠️</span>
+                          <div>
+                            <p className="text-amber-800 font-medium">Phát hiện câu hỏi tự luận</p>
+                            <p className="text-amber-700 text-sm mt-1">
+                              Bài kiểm tra này có câu hỏi tự luận, chức năng tự chấm điểm sẽ được tự động tắt. 
+                              Bạn sẽ cần chấm điểm thủ công cho các câu tự luận.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Configuration Forms */}
                     {useSimpleConfig ? (
@@ -293,6 +345,7 @@ function Page() {
                         questions={uploadedQuestions}
                         onConfigSave={handleSimpleConfigSave}
                         currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
+                        hasWritingQuestions={hasWritingQuestions}
                       />
                     ) : (
                       <AdvancedTestConfig
@@ -301,6 +354,7 @@ function Page() {
                         analyzeQuestions={uploadedQuestions.filter(q => q.difficulty === 'hard')}
                         unclassifiedQuestions={uploadedQuestions.filter(q => !q.difficulty)}
                         onConfigSave={handleAdvancedConfigSave}
+                        hasWritingQuestions={hasWritingQuestions}
                       />
                     )}
                   </div>

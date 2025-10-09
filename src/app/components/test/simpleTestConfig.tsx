@@ -32,9 +32,10 @@ interface Props {
   questions: Question[]
   onConfigSave: (config: SimpleTestConfig, selectedQuestions: Question[]) => void
   currentUser?: { id: string; fullName: string }
+  hasWritingQuestions?: boolean
 }
 
-export default function SimpleTestConfig({ questions, onConfigSave, currentUser }: Props) {
+export default function SimpleTestConfig({ questions, onConfigSave, currentUser, hasWritingQuestions }: Props) {
   const [config, setConfig] = useState<Partial<SimpleTestConfig>>({
     title: '',
     description: '',
@@ -50,6 +51,13 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser 
 
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
+
+  // Auto-disable showResults if there are writing questions
+  useEffect(() => {
+    if (hasWritingQuestions && config.showResults) {
+      setConfig(prev => ({ ...prev, showResults: false }))
+    }
+  }, [hasWritingQuestions])
 
   useEffect(() => {
     validateConfig()
@@ -424,14 +432,22 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser 
 
               
 
-                <label className="flex items-center gap-2">
+                <label className={`flex items-center gap-2 ${hasWritingQuestions ? 'opacity-50' : ''}`}>
                   <input
                     type="checkbox"
                     checked={config.showResults}
                     onChange={(e) => setConfig(prev => ({ ...prev, showResults: e.target.checked }))}
-                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                    disabled={hasWritingQuestions}
+                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 disabled:opacity-50"
                   />
-                  <span className="text-sm text-gray-700">Hiển thị kết quả ngay</span>
+                  <span className="text-sm text-gray-700">
+                    Hiển thị kết quả ngay (Tự chấm điểm)
+                    {hasWritingQuestions && (
+                      <span className="block text-xs text-amber-600 mt-1">
+                        ⚠️ Đã tắt do có câu hỏi tự luận
+                      </span>
+                    )}
+                  </span>
                 </label>
               </div>
             </div>

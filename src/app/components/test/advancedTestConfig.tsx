@@ -36,6 +36,7 @@ interface Props {
   unclassifiedQuestions?: Question[] // Câu hỏi chưa phân loại
   onConfigSave: (config: TestConfig, classifiedQuestions: Question[]) => void
   onConfigLoad?: (config: TestConfig) => void
+  hasWritingQuestions?: boolean
 }
 
 export default function AdvancedTestConfig({
@@ -44,7 +45,8 @@ export default function AdvancedTestConfig({
   analyzeQuestions,
   unclassifiedQuestions = [],
   onConfigSave,
-  onConfigLoad
+  onConfigLoad,
+  hasWritingQuestions
 }: Props) {
   // Tính tổng số câu hỏi đã phân loại
   const totalClassifiedQuestions = understandQuestions.length + applyQuestions.length + analyzeQuestions.length
@@ -84,6 +86,13 @@ export default function AdvancedTestConfig({
   const totalDistribution = (config.questionDistribution?.understand || 0) +
     (config.questionDistribution?.apply || 0) +
     (config.questionDistribution?.analyze || 0)
+
+  // Auto-disable showResults if there are writing questions
+  useEffect(() => {
+    if (hasWritingQuestions && config.showResults) {
+      setConfig(prev => ({ ...prev, showResults: false }))
+    }
+  }, [hasWritingQuestions])
 
   useEffect(() => {
     validateConfig()
@@ -543,14 +552,22 @@ export default function AdvancedTestConfig({
             </div>
 
             <div className="flex items-center gap-4">
-              <label className="flex items-center gap-2">
+              <label className={`flex items-center gap-2 ${hasWritingQuestions ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   checked={config.showResults}
                   onChange={(e) => setConfig(prev => ({ ...prev, showResults: e.target.checked }))}
-                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                  disabled={hasWritingQuestions}
+                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 disabled:opacity-50"
                 />
-                <span className="text-sm text-gray-700">Hiển thị kết quả ngay</span>
+                <span className="text-sm text-gray-700">
+                  Hiển thị kết quả ngay (Tự chấm điểm)
+                  {hasWritingQuestions && (
+                    <span className="block text-xs text-amber-600 mt-1">
+                      ⚠️ Đã tắt do có câu hỏi tự luận
+                    </span>
+                  )}
+                </span>
               </label>
               <label className="flex items-center gap-2">
                 <input

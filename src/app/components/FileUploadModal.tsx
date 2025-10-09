@@ -10,7 +10,7 @@ import { MdClose, MdCloudUpload, MdDescription, MdTableChart } from 'react-icons
 interface FileUploadModalProps {
   isOpen: boolean
   onClose: () => void
-  onQuestionsUploaded: (questions: Question[]) => void
+  onQuestionsUploaded: (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => void
 }
 
 export default function FileUploadModal({
@@ -61,15 +61,21 @@ export default function FileUploadModal({
     setShowClassificationModal(true)
   }
 
-  const handleClassificationSave = (classifiedQuestions: {
-    easy: Question[]
-    medium: Question[]
-    hard: Question[]
-  }) => {
+  const handleClassificationSave = (
+    classifiedQuestions: {
+      easy: Question[]
+      medium: Question[]
+      hard: Question[]
+    },
+    configType: 'simple' | 'advanced',
+    hasWritingQuestions: boolean
+  ) => {
     console.log('📊 Classification completed:', {
       easy: classifiedQuestions.easy.length,
       medium: classifiedQuestions.medium.length,
-      hard: classifiedQuestions.hard.length
+      hard: classifiedQuestions.hard.length,
+      configType,
+      hasWritingQuestions
     })
 
     // Combine all classified questions with difficulty levels
@@ -79,7 +85,7 @@ export default function FileUploadModal({
       ...classifiedQuestions.hard.map(q => ({ ...q, difficulty: 'hard' as const }))
     ]
 
-    onQuestionsUploaded(allClassified)
+    onQuestionsUploaded(allClassified, configType, hasWritingQuestions)
     setShowClassificationModal(false)
     setUploadedQuestions([])
     onClose()
