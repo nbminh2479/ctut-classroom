@@ -2,7 +2,7 @@
 // API để tính toán remainingTime server-side - không phụ thuộc client
 
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient } from 'mongodb'
+import { MongoClient, ObjectId } from 'mongodb'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -28,13 +28,22 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
+    // Validate studentId là ObjectId hợp lệ
+    if (!ObjectId.isValid(studentId)) {
+      console.error('❌ Invalid studentId:', { studentId, type: typeof studentId })
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     await client.connect()
     const db = client.db('CTUT-TEST')
     
     // Lấy session hiện tại
     const session = await db.collection('test_restore').findOne({
-      studentId,
-      testId,
+      studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
+      testId, // Keep string as stored
       status: 'ACTIVE'
     })
 
@@ -68,7 +77,11 @@ export async function POST(request: NextRequest) {
 
     // Cập nhật session với remainingTime mới
     const updateResult = await db.collection('test_restore').updateOne(
-      { studentId, testId, status: 'ACTIVE' },
+      { 
+        studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
+        testId, 
+        status: 'ACTIVE' 
+      },
       { 
         $set: { 
           remainingTime: actualRemainingTime,

@@ -31,14 +31,23 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
+    // Validate studentId là ObjectId hợp lệ
+    if (!ObjectId.isValid(studentId)) {
+      console.error('❌ Invalid studentId:', { studentId, type: typeof studentId })
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     await client.connect()
     const db = client.db('CTUT-TEST')
     
     // Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
       sessionId,
-      studentId,
-      testId,
+      studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
+      testId, // Keep string as stored
       status: { $in: ['ACTIVE', 'PAUSED'] }
     })
 
@@ -68,7 +77,11 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await db.collection('test_restore').updateOne(
-      { sessionId, studentId, testId },
+      { 
+        sessionId, 
+        studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
+        testId 
+      },
       { 
         $set: updateData,
         $currentDate: { updatedAt: true }
@@ -98,10 +111,16 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error saving answer:', error)
+    console.error('❌ Error saving answer:', error)
+    console.error('Error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : null
+    })
+    
     return NextResponse.json({
       error: 'Failed to save answer',
-      message: 'Lỗi khi lưu đáp án'
+      message: 'Lỗi khi lưu đáp án',
+      details: error instanceof Error ? error.message : 'Lỗi không xác định'
     }, { status: 500 })
   } finally {
     await client.close()
@@ -123,13 +142,22 @@ export async function GET(request: NextRequest) {
       }, { status: 400 })
     }
 
+    // Validate studentId là ObjectId hợp lệ
+    if (!ObjectId.isValid(studentId)) {
+      console.error('❌ Invalid studentId in GET:', { studentId, type: typeof studentId })
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     await client.connect()
     const db = client.db('CTUT-TEST')
     
     const session = await db.collection('test_restore').findOne({
       sessionId,
-      studentId,
-      testId,
+      studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
+      testId, // Keep string as stored
       status: { $in: ['ACTIVE', 'PAUSED'] }
     })
 

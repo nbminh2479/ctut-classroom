@@ -29,13 +29,21 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
+    // Validate studentId là ObjectId hợp lệ
+    if (!ObjectId.isValid(studentId)) {
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     await client.connect()
     const db = client.db('CTUT-TEST')
     
     // 1. Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
       sessionId,
-      studentId,
+      studentId: new ObjectId(studentId), // Dùng ObjectId
       testId,
       status: { $in: ['ACTIVE', 'PAUSED'] }
     })
@@ -106,59 +114,130 @@ export async function POST(request: NextRequest) {
     const actualDuration = Math.floor((currentTime.getTime() - startTime.getTime()) / 1000) // seconds
     const timeSpent = Math.min(actualDuration, session.testDuration * 60) // không vượt quá thời gian qui định
 
-    // 6. Tạo record trong testAttempt
-    const testAttemptData = {
-      _id: new ObjectId(),
-      studentId,
-      testId: new ObjectId(testId),
-      sessionId,
-      
-      // *** Thông tin bài làm ***
-      testTitle: session.testTitle,
-      studentName: session.studentName,
-      
-      // *** Kết quả ***
-      isSubmitted: true,
+    // 6. Cập nhật hoặc tạo record trong testAttempt
+    const existingAttempt = await db.collection('testAttempt').findOne({
+      studentId: new ObjectId(studentId), // Dùng ObjectId
+      testId: new ObjectId(testId)
+    })
+
+    const newAttemptCount = existingAttempt ? (existingAttempt.attemptCount || 1) + 1 : 1
+    
+    // Tạo thông tin attempt mới nhất
+    const latestAttemptData = {
       score: score,
       percentage: percentage,
       correctAnswers: correctCount,
       totalQuestions: totalQuestions,
-      
-      // *** Chi tiết đáp án ***
       answers: finalAnswers || session.selectedAnswers,
       detailedResults: detailedResults,
-      
-      // *** Thông tin thời gian ***
       startTime: startTime,
       submitTime: currentTime,
-      timeSpent: timeSpent, // seconds
+      timeSpent: timeSpent,
       remainingTime: session.remainingTime || 0,
-      
-      // *** Thông tin nộp bài ***
       submissionType: submissionType,
+      sessionId: sessionId
+    }
+
+    const testAttemptData = existingAttempt ? {
+      // Update existing document
+      $set: {
+        // *** Cập nhật thông tin attempt mới nhất ***
+        ...latestAttemptData,
+        studentName: session.studentName,
+        isSubmitted: true,
+        attemptCount: newAttemptCount,
+        updatedAt: currentTime,
+        
+        // *** Lưu lịch sử các lần làm ***
+        [`attempts.${newAttemptCount - 1}`]: {
+          ...latestAttemptData,
+          attemptNumber: newAttemptCount,
+          createdAt: currentTime
+        }
+      },
+      $setOnInsert: {
+        _id: new ObjectId(),
+        studentId: new ObjectId(studentId), // Dùng ObjectId
+        testId: new ObjectId(testId),
+        testTitle: session.testTitle,
+        deviceFingerprint: session.deviceFingerprint,
+        violations: session.violations || [],
+        createdAt: existingAttempt?.createdAt || currentTime
+      }
+    } : {
+      // Create new document
+      _id: new ObjectId(),
+      studentId: new ObjectId(studentId), // Dùng ObjectId
+      testId: new ObjectId(testId),
+      testTitle: session.testTitle,
+      studentName: session.studentName,
+      
+      // *** Kết quả attempt hiện tại ***
+      ...latestAttemptData,
+      isSubmitted: true,
+      attemptCount: 1,
+      
+      // *** Lịch sử các lần làm ***
+      attempts: {
+        0: {
+          ...latestAttemptData,
+          attemptNumber: 1,
+          createdAt: currentTime
+        }
+      },
       
       // *** Metadata ***
       deviceFingerprint: session.deviceFingerprint,
       violations: session.violations || [],
-      
       createdAt: currentTime,
       updatedAt: currentTime
     }
 
-    // 7. Lưu vào collection testAttempt
-    const attemptResult = await db.collection('testAttempt').insertOne(testAttemptData)
+    // 7. Upsert vào collection testAttempt
+    const attemptResult = existingAttempt 
+      ? await db.collection('testAttempt').updateOne(
+          { studentId: new ObjectId(studentId), testId: new ObjectId(testId) }, // Dùng ObjectId
+          testAttemptData
+        )
+      : await db.collection('testAttempt').insertOne(testAttemptData)
 
     console.log('✅ Test attempt saved:', {
-      attemptId: attemptResult.insertedId,
+      attemptId: existingAttempt ? existingAttempt._id : (attemptResult as any).insertedId,
       score: score,
       correctCount: correctCount,
-      totalQuestions: totalQuestions
+      totalQuestions: totalQuestions,
+      attemptCount: newAttemptCount,
+      isNewAttempt: !existingAttempt
     })
 
     // 8. *** CLEANUP: Xóa backup trong test_restore ***
-    const deleteResult = await db.collection('test_restore').deleteMany({
-      studentId: studentId,
+    // Check existing sessions before delete
+    const existingSessions = await db.collection('test_restore').find({
+      studentId: new ObjectId(studentId), // Dùng ObjectId
       testId: testId
+    }).toArray()
+
+    console.log('🔍 Sessions before cleanup:', {
+      count: existingSessions.length,
+      testId: testId,
+      studentId: studentId,
+      sessions: existingSessions.map(s => ({
+        sessionId: s.sessionId,
+        status: s.status,
+        createdAt: s.startTime
+      }))
+    })
+
+    const deleteResult = await db.collection('test_restore').deleteMany({
+      studentId: new ObjectId(studentId), // Dùng ObjectId 
+      testId: testId
+    })
+
+    console.log('🔍 Cleanup details:', {
+      studentId: studentId,
+      testId: testId,
+      testIdType: typeof testId,
+      sessionId: sessionId
     })
 
     console.log('🗑️ Cleanup completed:', {
@@ -172,14 +251,15 @@ export async function POST(request: NextRequest) {
       success: true,
       message: 'Nộp bài thành công',
       result: {
-        attemptId: attemptResult.insertedId,
+        attemptId: existingAttempt ? existingAttempt._id : (attemptResult as any).insertedId,
         score: score,
         percentage: percentage,
         correctAnswers: correctCount,
         totalQuestions: totalQuestions,
         timeSpent: timeSpent,
         submissionType: submissionType,
-        canViewResults: testConfig.showResults || false
+        canViewResults: testConfig.showResults || false,
+        attemptCount: newAttemptCount
       },
       cleanup: {
         deletedSessions: deleteResult.deletedCount

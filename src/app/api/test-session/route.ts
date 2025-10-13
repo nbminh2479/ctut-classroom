@@ -27,10 +27,18 @@ export async function POST(request: NextRequest) {
     const sessionData = await request.json()
     const db = await connectToDatabase()
     
+    // Validate studentId nếu có
+    if (sessionData.studentId && !ObjectId.isValid(sessionData.studentId)) {
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     // Upsert session (update if exists, create if not)
     const result = await db.collection('test_restore').updateOne(
       { 
-        studentId: sessionData.studentId,
+        studentId: sessionData.studentId ? new ObjectId(sessionData.studentId) : sessionData.studentId,
         testId: sessionData.testId,
         status: { $in: ['ACTIVE', 'PAUSED'] }
       },

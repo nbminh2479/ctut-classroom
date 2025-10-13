@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import TakeTestComponent from '@/components/TakeTestComponent'
+import { useAuth } from '@/app/contexts/authContext'
 
 export default function TakeTestPage() {
   const params = useParams()
+  const { user } = useAuth()
   const testId = params?.id as string
   const [sessionData, setSessionData] = useState(null)
   const [error, setError] = useState('')
@@ -32,15 +34,24 @@ export default function TakeTestPage() {
     setFormError('')
     
     try {
-      // Tạo studentId từ tên để đảm bảo consistency
-      const studentId = `student_${studentName.trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')}`
+      // Lấy studentId từ authenticated user thay vì tạo từ tên
+      if (!user) {
+        setFormError('Bạn cần đăng nhập để làm bài')
+        return
+      }
+
+      const studentId = user.id || (user as any)._id?.toString()
+      if (!studentId) {
+        setFormError('Không tìm thấy ID người dùng')
+        return
+      }
       
       const startResponse = await fetch(`/api/test/${testId}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          studentName: studentName.trim(),
-          studentId: studentId.trim(),
+          studentName: user.fullName || studentName.trim(),
+          studentId: studentId,
           testPassword: password.trim(),
           deviceFingerprint: navigator.userAgent || 'browser_device'
         })

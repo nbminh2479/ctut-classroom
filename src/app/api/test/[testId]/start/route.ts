@@ -15,6 +15,14 @@ export async function POST(
     const { studentId, studentName, testPassword } = requestBody
     const { testId } = await params
 
+    // Validate studentId là ObjectId hợp lệ
+    if (!studentId || !ObjectId.isValid(studentId)) {
+      return NextResponse.json({
+        error: 'Invalid student ID',
+        message: 'ID học sinh không hợp lệ'
+      }, { status: 400 })
+    }
+
     console.log('🚀 Start test API called:', {
       testId,
       studentId,
@@ -84,29 +92,63 @@ export async function POST(
     }
 
     // 2. Kiểm tra có session backup không (theo studentId và testId)
-    const existingSession = await db.collection('test_restore').findOne({
-      studentId,
-      testId,
-      status: { $in: ['ACTIVE', 'PAUSED'] }
+    // CHỈ restore session khi chưa submit xong, KHÔNG restore khi đã submit
+    
+    // Kiểm tra xem đã từng nộp bài chưa
+    const hasSubmittedBefore = await db.collection('testAttempt').findOne({
+      studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
+      testId: new ObjectId(testId),
+      isSubmitted: true
     })
 
-    if (existingSession) {
-      console.log('🔄 Found existing session for student:', {
+    // *** FIX: Cleanup any orphaned sessions first for consistency ***
+    const cleanupResult = await db.collection('test_restore').deleteMany({
+      studentId: new ObjectId(studentId),
+      testId: testId, // Keep consistent - use string as stored
+      isSubmitted: true // Clean up submitted sessions that weren't properly deleted
+    })
+
+    if (cleanupResult.deletedCount > 0) {
+      console.log('🧹 Cleaned up orphaned sessions:', cleanupResult.deletedCount)
+    }
+
+    // Chỉ tìm session ACTIVE/PAUSED khi chưa từng nộp bài
+    let activeSession = null
+    if (!hasSubmittedBefore) {
+      activeSession = await db.collection('test_restore').findOne({
+        studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
+        testId: testId, // *** FIX: Use consistent string format as stored in sessionData ***
+        status: { $in: ['ACTIVE', 'PAUSED'] }
+      })
+    }
+
+    console.log('🔍 Session restoration check:', {
+      studentId,
+      testId,
+      hasSubmittedBefore: !!hasSubmittedBefore,
+      willRestoreSession: !!activeSession,
+      reason: hasSubmittedBefore ? 'Previously submitted - will create new session' : 'No previous submission',
+      cleanupCount: cleanupResult.deletedCount
+    })
+
+    if (activeSession) {
+      console.log('🔄 Found active session for student:', {
         studentId,
         testId,
-        sessionId: existingSession.sessionId,
-        questionsCount: existingSession.shuffledQuestions?.length || 0,
-        selectedAnswersCount: Object.keys(existingSession.selectedAnswers || {}).length
+        sessionId: activeSession.sessionId,
+        questionsCount: activeSession.shuffledQuestions?.length || 0,
+        selectedAnswersCount: Object.keys(activeSession.selectedAnswers || {}).length,
+        status: activeSession.status
       })
       
       // Cập nhật thời gian truy cập
       await db.collection('test_restore').updateOne(
-        { _id: existingSession._id },
+        { _id: activeSession._id },
         { 
           $set: { 
             lastAccessTime: new Date(),
             // Cập nhật thông tin student nếu cần
-            studentName: studentName || existingSession.studentName
+            studentName: studentName || activeSession.studentName
           } 
         }
       )
@@ -115,27 +157,80 @@ export async function POST(
         success: true,
         action: 'RESTORE',
         session: {
-          ...existingSession,
-          shuffledQuestions: existingSession.shuffledQuestions || [],
-          selectedAnswers: existingSession.selectedAnswers || {},
-          answerOrders: existingSession.answerOrders || [],
-          questionImages: existingSession.questionImages || [],
+          ...activeSession,
+          shuffledQuestions: activeSession.shuffledQuestions || [],
+          selectedAnswers: activeSession.selectedAnswers || {},
+          answerOrders: activeSession.answerOrders || [],
+          questionImages: activeSession.questionImages || [],
           lastAccessTime: new Date()
         },
-        message: `Khôi phục bài làm của "${studentName}" - Đã làm ${Object.keys(existingSession.selectedAnswers || {}).length}/${existingSession.totalQuestions || 0} câu`
+        message: `Khôi phục bài làm của "${studentName}" - Đã làm ${Object.keys(activeSession.selectedAnswers || {}).length}/${activeSession.totalQuestions || 0} câu`
+      })
+    }
+
+    // 2.1 Kiểm tra số lần đã làm và maxAttempts
+    const existingAttempt = await db.collection('testAttempt').findOne({
+      studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
+      testId: new ObjectId(testId)
+    })
+
+    const maxAttempts = testConfig.maxAttempts || -1 // -1 = unlimited
+    const currentAttemptCount = existingAttempt?.attemptCount || 0
+
+    console.log('🔍 Attempt validation:', {
+      studentId,
+      testId,
+      maxAttempts,
+      currentAttemptCount,
+      hasExistingAttempt: !!existingAttempt,
+      canRetake: maxAttempts === -1 || currentAttemptCount < maxAttempts
+    })
+
+    // Kiểm tra nếu đã hết số lần làm
+    if (maxAttempts !== -1 && currentAttemptCount >= maxAttempts) {
+      return NextResponse.json({
+        error: 'Max attempts reached',
+        message: `Bạn đã hết số lần làm bài. Tối đa: ${maxAttempts} lần`,
+        maxAttempts,
+        currentAttemptCount,
+        canRetake: false
+      }, { status: 403 })
+    }
+
+    // Nếu đã làm rồi và còn lượt làm -> tạo session mới với câu hỏi random mới
+    if (existingAttempt && existingAttempt.isSubmitted) {
+      console.log('🔄 Found previous completed attempt, will create NEW session with fresh random questions:', {
+        studentId,
+        testId,
+        currentAttemptCount,
+        maxAttempts,
+        remainingAttempts: maxAttempts === -1 ? 'unlimited' : maxAttempts - currentAttemptCount,
+        latestScore: existingAttempt.score || 0,
+        reason: 'User is retaking test - generate new random questions'
+      })
+      
+      // *** IMPORTANT: Xóa hết session cũ để đảm bảo tạo session hoàn toàn mới ***
+      const deleteAllOldSessions = await db.collection('test_restore').deleteMany({
+        studentId: new ObjectId(studentId),
+        testId: testId // Use string as stored
+      })
+      
+      console.log('🧹 Deleted all old sessions for retake:', {
+        deletedCount: deleteAllOldSessions.deletedCount,
+        reason: 'Ensuring fresh start for retake'
       })
     }
 
     // 3. Tạo session mới - Lấy ngẫu nhiên số lượng câu hỏi theo cấu hình
     console.log('🎲 Creating new session - selecting random questions')
     
-    console.log('🔍 Test config debug:', {
-      testConfigQuestions: testConfig.questions,
-      testConfigQuestionsType: typeof testConfig.questions,
-      testConfigQuestionsIsArray: Array.isArray(testConfig.questions),
-      testConfigQuestionsLength: testConfig.questions?.length,
-      testConfigKeys: Object.keys(testConfig)
-    })
+    // Basic validation
+    if (!Array.isArray(testConfig.questions)) {
+      return NextResponse.json({ 
+        error: 'Invalid test configuration',
+        message: 'Cấu hình bài kiểm tra không hợp lệ'
+      }, { status: 400 })
+    }
     
     const allQuestions = testConfig.questions || []
     const totalQuestionsInTest = testConfig.totalQuestions || allQuestions.length
@@ -168,52 +263,57 @@ export async function POST(
       }, { status: 400 })
     }
     
-    // Generate seeds for randomization
-    const questionSeed = `${studentId}_${testId}_${Date.now()}`
-    const shuffleSeed = `${studentId}_${testId}_shuffle_${Date.now()}`
+    // Generate seeds for randomization (include attempt count for different questions each time)
+    const attemptNumber = currentAttemptCount + 1
+    const randomComponent = Math.random().toString(36).substring(2, 15) // Extra randomness
+    const timeComponent = Date.now() + Math.floor(Math.random() * 1000) // More time variance
+    const questionSeed = `${studentId}_${testId}_attempt_${attemptNumber}_${timeComponent}_${randomComponent}`
+    const shuffleSeed = `${studentId}_${testId}_shuffle_attempt_${attemptNumber}_${timeComponent + 1}_${randomComponent.split('').reverse().join('')}`
+    
+    console.log('🎲 Enhanced randomization seeds:', {
+      attemptNumber,
+      questionSeed: questionSeed.substring(0, 60) + '...',
+      shuffleSeed: shuffleSeed.substring(0, 60) + '...',
+      note: 'Enhanced seeds with extra entropy for better randomization'
+    })
     
     // Lấy ngẫu nhiên câu hỏi từ pool
     const originalIndices = allQuestions.map((_: any, idx: number) => idx)
-    console.log(`🔍 Original indices:`, {
-      originalIndices,
-      length: originalIndices.length,
-      questionSeed,
-      allQuestionsType: typeof allQuestions,
-      allQuestionsIsArray: Array.isArray(allQuestions),
-      sampleQuestion: allQuestions[0] ? Object.keys(allQuestions[0]) : 'NO_QUESTIONS'
-    })
+    
+    console.log('🎯 Before shuffle - Original indices:', originalIndices)
+    console.log('🎯 All questions preview:', allQuestions.map((q: any, idx: number) => ({
+      index: idx,
+      id: q._id,
+      question: q.question?.substring(0, 30) + '...'
+    })))
     
     const shuffledIndices = shuffleArray(originalIndices, questionSeed)
-    console.log(`🔍 Shuffled indices:`, {
-      shuffledIndices,
-      length: shuffledIndices.length,
-      shuffleResult: shuffledIndices.map((idx, i) => ({
-        position: i,
-        value: idx,
-        type: typeof idx,
-        isValid: idx !== undefined && idx !== null && typeof idx === 'number'
-      }))
-    })
+    
+    console.log('🎯 After shuffle - Shuffled indices:', shuffledIndices)
     
     // Chọn số lượng câu hỏi theo cấu hình
     const selectedIndices = shuffledIndices.slice(0, totalQuestionsInTest)
-    console.log(`🔍 Selection process:`, {
-      totalQuestionsInTest,
-      shuffledIndicesLength: shuffledIndices.length,
-      shuffledIndices,
-      selectedIndicesBeforeMap: selectedIndices,
-      selectedIndicesLength: selectedIndices.length
-    })
+    
+    console.log('🎯 Selected indices for test:', selectedIndices)
     
     const selectedQuestions = selectedIndices
-      .map((idx: any) => allQuestions[idx as number])
+      .map((idx: any) => {
+        const question = allQuestions[idx as number]
+        console.log(`🎯 Mapping index ${idx} to question:`, {
+          index: idx,
+          id: question?._id,
+          question: question?.question?.substring(0, 40) + '...'
+        })
+        return question
+      })
       .filter(question => question != null) // Loại bỏ undefined/null
     
-    console.log(`🔍 Selected questions check:`, {
+    console.log(`🔍 Selected questions final check:`, {
       selectedIndicesLength: selectedIndices.length,
       selectedQuestionsLength: selectedQuestions.length,
       allQuestionsLength: allQuestions.length,
-      firstFewIndices: selectedIndices.slice(0, 3)
+      selectedQuestionIds: selectedQuestions.map(q => q._id),
+      selectedQuestionTitles: selectedQuestions.map(q => q.question?.substring(0, 30) + '...')
     })
     
     // Kiểm tra nếu không đủ câu hỏi hợp lệ
@@ -271,7 +371,7 @@ export async function POST(
     // 4. Lưu session vào test_restore để có thể khôi phục
     const sessionData = {
       // *** Thông tin cơ bản ***
-      studentId,
+      studentId: new ObjectId(studentId), // Lưu như ObjectId thay vì string
       testId,
       sessionId: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       
@@ -362,26 +462,45 @@ export async function POST(
 function shuffleArray<T>(array: T[], seed: string): T[] {
   const shuffled = [...array]
   
-  // Tạo seed number từ string
+  // Enhanced seed generation with better distribution
   let seedNumber = 0
   for (let i = 0; i < seed.length; i++) {
-    seedNumber = seedNumber * 31 + seed.charCodeAt(i)
+    seedNumber = (seedNumber * 33 + seed.charCodeAt(i)) % 2147483647
   }
   
-  // Simple Linear Congruential Generator
-  let rng = Math.abs(seedNumber) % 2147483647
+  // Add extra entropy from seed length and character distribution
+  const seedLength = seed.length
+  const seedSum = seed.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  seedNumber = (seedNumber + seedLength * 1009 + seedSum * 1013) % 2147483647
+  
+  // Multiple RNG passes for better distribution
+  let rng1 = Math.abs(seedNumber) % 2147483647
+  let rng2 = Math.abs(seedNumber * 48271) % 2147483647
+  
   const random = () => {
-    rng = (rng * 16807) % 2147483647
-    return rng / 2147483647
+    rng1 = (rng1 * 16807) % 2147483647
+    rng2 = (rng2 * 48271) % 2147483647
+    return ((rng1 / 2147483647) + (rng2 / 2147483647)) / 2
   }
   
-  // Fisher-Yates shuffle với RNG deterministic
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    if (j >= 0 && j < shuffled.length && i >= 0 && i < shuffled.length) {
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  // Enhanced Fisher-Yates shuffle with multiple passes for small arrays
+  const passes = Math.max(1, Math.ceil(4 / shuffled.length)) // More passes for smaller arrays
+  
+  for (let pass = 0; pass < passes; pass++) {
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      if (j >= 0 && j < shuffled.length && i >= 0 && i < shuffled.length) {
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+      }
     }
   }
+  
+  console.log('🔄 Shuffle details:', {
+    originalLength: array.length,
+    passes: passes,
+    seedHash: seedNumber.toString(16).substring(0, 8),
+    firstElement: shuffled[0] ? (typeof shuffled[0] === 'object' && '_id' in shuffled[0] ? shuffled[0]._id : 'non-object') : 'empty'
+  })
   
   return shuffled
 }
