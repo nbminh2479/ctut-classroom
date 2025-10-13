@@ -1,0 +1,178 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { MongoClient, ObjectId } from 'mongodb'
+
+const client = new MongoClient(process.env.MONGODB_URI as string)
+
+// POST - Lưu đáp án học sinh chọn real-time
+export async function POST(request: NextRequest) {
+  try {
+    const { 
+      sessionId, 
+      studentId, 
+      testId, 
+      questionIndex, 
+      selectedAnswer,
+      currentQuestionIndex 
+    } = await request.json()
+
+    console.log('💾 Saving answer real-time:', {
+      sessionId,
+      studentId,
+      testId,
+      questionIndex,
+      selectedAnswer,
+      currentQuestionIndex
+    })
+
+    if (!sessionId || !studentId || !testId || questionIndex === undefined) {
+      return NextResponse.json({
+        error: 'Missing required fields',
+        message: 'Thiếu thông tin cần thiết để lưu đáp án'
+      }, { status: 400 })
+    }
+
+    await client.connect()
+    const db = client.db('CTUT-TEST')
+    
+    // Tìm session hiện tại
+    const session = await db.collection('test_restore').findOne({
+      sessionId,
+      studentId,
+      testId,
+      status: { $in: ['ACTIVE', 'PAUSED'] }
+    })
+
+    if (!session) {
+      return NextResponse.json({
+        error: 'Session not found',
+        message: 'Không tìm thấy phiên làm bài'
+      }, { status: 404 })
+    }
+
+    // Tính toán thời gian đã trôi qua và cập nhật remainingTime
+    const currentTime = new Date()
+    const lastAccessTime = new Date(session.lastAccessTime || session.startTime)
+    const timeElapsed = Math.floor((currentTime.getTime() - lastAccessTime.getTime()) / 1000) // seconds
+    const newRemainingTime = Math.max(0, (session.remainingTime || 0) - timeElapsed)
+
+    // Cập nhật đáp án và thông tin session
+    const updateData: any = {
+      lastAccessTime: currentTime,
+      remainingTime: newRemainingTime,
+      [`selectedAnswers.${questionIndex}`]: selectedAnswer
+    }
+
+    // Cập nhật current question index nếu có
+    if (currentQuestionIndex !== undefined) {
+      updateData.currentQuestionIndex = currentQuestionIndex
+    }
+
+    const result = await db.collection('test_restore').updateOne(
+      { sessionId, studentId, testId },
+      { 
+        $set: updateData,
+        $currentDate: { updatedAt: true }
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json({
+        error: 'Session not found',
+        message: 'Không tìm thấy phiên làm bài để cập nhật'
+      }, { status: 404 })
+    }
+
+    console.log('✅ Answer saved successfully:', {
+      sessionId,
+      questionIndex,
+      selectedAnswer,
+      remainingTime: newRemainingTime
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Đáp án đã được lưu',
+      remainingTime: newRemainingTime,
+      questionIndex,
+      selectedAnswer
+    })
+
+  } catch (error) {
+    console.error('Error saving answer:', error)
+    return NextResponse.json({
+      error: 'Failed to save answer',
+      message: 'Lỗi khi lưu đáp án'
+    }, { status: 500 })
+  } finally {
+    await client.close()
+  }
+}
+
+// GET - Lấy thông tin session hiện tại (để sync thời gian)
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const sessionId = searchParams.get('sessionId')
+    const studentId = searchParams.get('studentId')
+    const testId = searchParams.get('testId')
+
+    if (!sessionId || !studentId || !testId) {
+      return NextResponse.json({
+        error: 'Missing parameters',
+        message: 'Thiếu thông tin để lấy session'
+      }, { status: 400 })
+    }
+
+    await client.connect()
+    const db = client.db('CTUT-TEST')
+    
+    const session = await db.collection('test_restore').findOne({
+      sessionId,
+      studentId,
+      testId,
+      status: { $in: ['ACTIVE', 'PAUSED'] }
+    })
+
+    if (!session) {
+      return NextResponse.json({
+        error: 'Session not found',
+        message: 'Không tìm thấy phiên làm bài'
+      }, { status: 404 })
+    }
+
+    // Tính toán thời gian đã trôi qua
+    const currentTime = new Date()
+    const lastAccessTime = new Date(session.lastAccessTime || session.startTime)
+    const timeElapsed = Math.floor((currentTime.getTime() - lastAccessTime.getTime()) / 1000)
+    const newRemainingTime = Math.max(0, (session.remainingTime || 0) - timeElapsed)
+
+    // Cập nhật lại remainingTime và lastAccessTime
+    await db.collection('test_restore').updateOne(
+      { sessionId, studentId, testId },
+      { 
+        $set: { 
+          lastAccessTime: currentTime,
+          remainingTime: newRemainingTime
+        }
+      }
+    )
+
+    return NextResponse.json({
+      success: true,
+      session: {
+        ...session,
+        remainingTime: newRemainingTime,
+        currentTime: currentTime
+      }
+    })
+
+  } catch (error) {
+    console.error('Error getting session:', error)
+    return NextResponse.json({
+      error: 'Failed to get session',
+      message: 'Lỗi khi lấy thông tin session'
+    }, { status: 500 })
+  } finally {
+    await client.close()
+  }
+}

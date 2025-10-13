@@ -11,8 +11,17 @@ export async function POST(
   { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
-    const { studentId } = await request.json()
+    const requestBody = await request.json()
+    const { studentId, studentName, testPassword } = requestBody
     const { testId } = await params
+
+    console.log('🚀 Start test API called:', {
+      testId,
+      studentId,
+      studentName,
+      testPassword: testPassword ? '[PROVIDED]' : '[EMPTY]',
+      timestamp: new Date().toISOString()
+    })
 
     await client.connect()
     const db = client.db('CTUT-TEST')
@@ -32,6 +41,29 @@ export async function POST(
       duration: testConfig.duration,
       questionsCount: testConfig.questions?.length
     })
+
+    // 1.5. Kiểm tra mật khẩu bài kiểm tra (nếu có password và được cung cấp)
+    if (testConfig.password && testConfig.password.trim() !== '') {
+      // Nếu test yêu cầu password nhưng chưa được cung cấp
+      if (!testPassword || testPassword.trim() === '') {
+        return NextResponse.json({ 
+          error: 'Password required',
+          message: 'Bài kiểm tra yêu cầu mật khẩu',
+          requirePassword: true,
+          testTitle: testConfig.title || 'Bài kiểm tra'
+        }, { status: 401 })
+      }
+      
+      // Kiểm tra mật khẩu có đúng không
+      if (testConfig.password !== testPassword) {
+        return NextResponse.json({ 
+          error: 'Invalid password',
+          message: 'Mật khẩu bài kiểm tra không đúng',
+          requirePassword: true,
+          testTitle: testConfig.title || 'Bài kiểm tra'
+        }, { status: 401 })
+      }
+    }
 
     // 2. Kiểm tra có session backup không
     const existingSession = await db.collection('test_restore').findOne({
@@ -59,6 +91,13 @@ export async function POST(
     
     const allQuestions = testConfig.questions || []
     const totalQuestionsInTest = testConfig.totalQuestions || allQuestions.length
+    
+    console.log('📊 Questions analysis:', {
+      allQuestionsLength: allQuestions.length,
+      totalQuestionsInTest,
+      firstQuestionKeys: allQuestions[0] ? Object.keys(allQuestions[0]) : [],
+      hasValidQuestions: allQuestions.every((q: any) => q != null)
+    })
     
     // Kiểm tra số lượng câu hỏi khả dụng
     if (allQuestions.length === 0) {
@@ -88,7 +127,21 @@ export async function POST(
     
     // Chọn số lượng câu hỏi theo cấu hình
     const selectedIndices = shuffledIndices.slice(0, totalQuestionsInTest)
-    const selectedQuestions = selectedIndices.map((idx: any) => allQuestions[idx as number])
+    const selectedQuestions = selectedIndices
+      .map((idx: any) => allQuestions[idx as number])
+      .filter(question => question != null) // Loại bỏ undefined/null
+    
+    console.log(`🔍 Selected questions check:`, {
+      selectedIndicesLength: selectedIndices.length,
+      selectedQuestionsLength: selectedQuestions.length,
+      allQuestionsLength: allQuestions.length,
+      firstFewIndices: selectedIndices.slice(0, 3)
+    })
+    
+    // Kiểm tra nếu không đủ câu hỏi hợp lệ
+    if (selectedQuestions.length < totalQuestionsInTest) {
+      console.log('⚠️ Some questions are invalid, using available valid questions')
+    }
     
     // Trộn thứ tự câu hỏi cho học sinh
     const shuffledQuestions = testConfig.randomizeQuestions 
@@ -96,78 +149,114 @@ export async function POST(
       : selectedQuestions
     
     // Xử lý từng câu hỏi để chuẩn bị cho học sinh
-    const processedQuestions = shuffledQuestions.map((question: any, index: number) => {
-      // Convert image từ chuỗi base64 về format hiển thị
-      const processedImage = question.image 
-        ? (question.image.startsWith('data:') ? question.image : question.image)
-        : null
+    const processedQuestions = shuffledQuestions
+      .filter(question => question != null) // Đảm bảo question không null/undefined
+      .map((question: any, index: number) => {
+        // Convert image từ chuỗi base64 về format hiển thị
+        const processedImage = question?.image 
+          ? (question.image.startsWith('data:') ? question.image : question.image)
+          : null
 
-      return {
-        _id: question._id,
-        question: question.question,
-        type: question.type || '1A',
-        answer: Array.isArray(question.answer) ? question.answer : [],
-        image: processedImage,
-        // Không trả về correctAnswer cho học sinh
-        index: index,
-        // Metadata để tracking
-        originalId: question._id,
-        difficulty: question.difficulty
-      }
-    })
+        return {
+          _id: question._id || `temp_${index}`,
+          question: question.question || 'Câu hỏi không xác định',
+          type: question.type || '1A',
+          answers: Array.isArray(question.answer) ? question.answer : [], // Sửa thành 'answers'
+          image: processedImage,
+          // Không trả về correctAnswer cho học sinh
+          index: index,
+          // Metadata để tracking
+          originalId: question._id,
+          difficulty: question.difficulty
+        }
+      })
     
     console.log(`✅ Selected ${processedQuestions.length} questions from ${allQuestions.length} available`)
 
     // 4. Lưu session vào test_restore để có thể khôi phục
     const sessionData = {
+      // *** Thông tin cơ bản ***
       studentId,
       testId,
       sessionId: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       
-      // Thông tin test
+      // *** Thông tin test ***
       testTitle: testConfig?.title || 'Bài kiểm tra',
       testDuration: testConfig?.duration || 30,
       testMaxAttempts: testConfig?.maxAttempts || 1,
+      testPassword: testPassword, // *** Lưu mật khẩu để tự load lại ***
       
-      // Câu hỏi đã được chọn và xử lý cho học sinh
+      // *** Thông tin học sinh ***
+      studentName: studentName || 'Học sinh',
+      
+      // *** Trạng thái làm bài ***
+      status: 'ACTIVE', // ACTIVE, PAUSED, COMPLETED
+      isSubmitted: false,
+      
+      // *** Câu hỏi đã được random và shuffle theo thứ tự cố định ***
       shuffledQuestions: processedQuestions,
       totalQuestions: processedQuestions.length,
       
-      // Seeds để tái tạo lại nếu cần
+      // *** Seeds để tái tạo lại nếu cần ***
       questionSeed,
       shuffleSeed,
       
-      // Session state
-      currentQuestionIndex: 0,
-      remainingTime: (testConfig?.duration || 30) * 60, // minutes to seconds
+      // *** Thông tin thời gian ***
       startTime: new Date(),
-      selectedAnswers: {},
+      remainingTime: (testConfig?.duration || 30) * 60, // minutes to seconds
+      lastAccessTime: new Date(), // *** Để tính thời gian đã trôi qua ***
+      
+      // *** Đáp án học sinh đã chọn (real-time) ***
+      selectedAnswers: {}, // { questionIndex: selectedAnswer }
+      
+      // *** Thứ tự câu hỏi và đáp án cố định ***
+      questionOrder: processedQuestions.map((_, index) => index), // [0, 1, 2, 3, ...]
+      answerOrders: processedQuestions.map((q: any) => 
+        // Giữ nguyên thứ tự đáp án như lần đầu hiển thị
+        Array.isArray(q.answers) ? q.answers.map((_: any, idx: number) => idx) : []
+      ),
+      
+      // *** Hình ảnh câu hỏi ***
+      questionImages: processedQuestions.map((q: any) => q.image || null),
+      
+      // *** Thông tin session ***
+      currentQuestionIndex: 0,
       violations: [],
-      status: 'ACTIVE',
       deviceFingerprint: request.headers.get('user-agent') || '',
       
-      // TTL
+      // *** TTL ***
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
     }
 
-    await db.collection('test_restore').insertOne(sessionData)
-
+    const insertResult = await db.collection('test_restore').insertOne(sessionData)
+    
     console.log(`✅ Created new session with ${processedQuestions.length} questions`)
+    console.log(`📝 Session saved to test_restore with ID: ${insertResult.insertedId}`)
 
     return NextResponse.json({
       success: true,
       action: 'NEW',
       session: {
         ...sessionData,
-        questions: processedQuestions
+        _id: insertResult.insertedId,
+        shuffledQuestions: processedQuestions
       },
       message: `Bài kiểm tra "${testConfig?.title || 'Không xác định'}" với ${processedQuestions.length} câu đã sẵn sàng`
     })
 
   } catch (error) {
-    console.error('Start test error:', error)
+    console.error('❌ Start test error:', error)
+    console.error('Error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : null,
+      testId: await params.then(p => p.testId),
+      timestamp: new Date().toISOString()
+    })
+    
     return NextResponse.json({ 
-      error: 'Failed to start test' 
+      error: 'Failed to start test',
+      message: 'Lỗi hệ thống khi khởi tạo bài kiểm tra',
+      details: error instanceof Error ? error.message : 'Lỗi không xác định'
     }, { status: 500 })
   } finally {
     await client.close()
