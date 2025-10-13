@@ -92,15 +92,8 @@ export async function POST(
     }
 
     // 2. Kiểm tra có session backup không (theo studentId và testId)
-    // CHỈ restore session khi chưa submit xong, KHÔNG restore khi đã submit
+    // LUÔN kiểm tra session ACTIVE/PAUSED trước, bất kể đã submit hay chưa
     
-    // Kiểm tra xem đã từng nộp bài chưa
-    const hasSubmittedBefore = await db.collection('testAttempt').findOne({
-      studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
-      testId: new ObjectId(testId),
-      isSubmitted: true
-    })
-
     // *** FIX: Cleanup any orphaned sessions first for consistency ***
     const cleanupResult = await db.collection('test_restore').deleteMany({
       studentId: new ObjectId(studentId),
@@ -112,23 +105,30 @@ export async function POST(
       console.log('🧹 Cleaned up orphaned sessions:', cleanupResult.deletedCount)
     }
 
-    // Chỉ tìm session ACTIVE/PAUSED khi chưa từng nộp bài
-    let activeSession = null
-    if (!hasSubmittedBefore) {
-      activeSession = await db.collection('test_restore').findOne({
-        studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
-        testId: testId, // *** FIX: Use consistent string format as stored in sessionData ***
-        status: { $in: ['ACTIVE', 'PAUSED'] }
-      })
-    }
+    // *** ALWAYS check for active sessions first (could be resume or retake in progress) ***
+    const activeSession = await db.collection('test_restore').findOne({
+      studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
+      testId: testId, // *** FIX: Use consistent string format as stored in sessionData ***
+      status: { $in: ['ACTIVE', 'PAUSED'] }
+    })
+
+    // Kiểm tra xem đã từng nộp bài chưa (để biết đây là lần đầu hay retake)
+    const hasSubmittedBefore = await db.collection('testAttempt').findOne({
+      studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
+      testId: new ObjectId(testId),
+      isSubmitted: true
+    })
 
     console.log('🔍 Session restoration check:', {
       studentId,
       testId,
+      hasActiveSession: !!activeSession,
       hasSubmittedBefore: !!hasSubmittedBefore,
-      willRestoreSession: !!activeSession,
-      reason: hasSubmittedBefore ? 'Previously submitted - will create new session' : 'No previous submission',
-      cleanupCount: cleanupResult.deletedCount
+      sessionId: activeSession?.sessionId,
+      sessionStatus: activeSession?.status,
+      sessionQuestionCount: activeSession?.shuffledQuestions?.length,
+      cleanupCount: cleanupResult.deletedCount,
+      decision: activeSession ? 'RESTORE existing session' : hasSubmittedBefore ? 'CREATE new session (retake)' : 'CREATE new session (first time)'
     })
 
     if (activeSession) {
@@ -197,31 +197,37 @@ export async function POST(
       }, { status: 403 })
     }
 
-    // Nếu đã làm rồi và còn lượt làm -> tạo session mới với câu hỏi random mới
-    if (existingAttempt && existingAttempt.isSubmitted) {
-      console.log('🔄 Found previous completed attempt, will create NEW session with fresh random questions:', {
-        studentId,
-        testId,
-        currentAttemptCount,
-        maxAttempts,
-        remainingAttempts: maxAttempts === -1 ? 'unlimited' : maxAttempts - currentAttemptCount,
-        latestScore: existingAttempt.score || 0,
-        reason: 'User is retaking test - generate new random questions'
-      })
+    // *** ONLY create new session if no active session exists ***
+    if (!activeSession) {
+      console.log('🆕 No active session found, creating new session...')
       
-      // *** IMPORTANT: Xóa hết session cũ để đảm bảo tạo session hoàn toàn mới ***
-      const deleteAllOldSessions = await db.collection('test_restore').deleteMany({
-        studentId: new ObjectId(studentId),
-        testId: testId // Use string as stored
-      })
-      
-      console.log('🧹 Deleted all old sessions for retake:', {
-        deletedCount: deleteAllOldSessions.deletedCount,
-        reason: 'Ensuring fresh start for retake'
-      })
-    }
+      // Nếu đã làm rồi và còn lượt làm -> tạo session mới với câu hỏi random mới
+      if (existingAttempt && existingAttempt.isSubmitted) {
+        console.log('🔄 Found previous completed attempt, will create NEW session with fresh random questions:', {
+          studentId,
+          testId,
+          currentAttemptCount,
+          maxAttempts,
+          remainingAttempts: maxAttempts === -1 ? 'unlimited' : maxAttempts - currentAttemptCount,
+          latestScore: existingAttempt.score || 0,
+          reason: 'User is retaking test - generate new random questions'
+        })
+        
+        // *** IMPORTANT: Xóa hết session cũ để đảm bảo tạo session hoàn toàn mới ***
+        const deleteAllOldSessions = await db.collection('test_restore').deleteMany({
+          studentId: new ObjectId(studentId),
+          testId: testId // Use string as stored
+        })
+        
+        console.log('🧹 Deleted all old sessions for retake:', {
+          deletedCount: deleteAllOldSessions.deletedCount,
+          reason: 'Ensuring fresh start for retake'
+        })
+      } else {
+        console.log('🔥 First time taking this test')
+      }
 
-    // 3. Tạo session mới - Lấy ngẫu nhiên số lượng câu hỏi theo cấu hình
+      // 3. Tạo session mới - Lấy ngẫu nhiên số lượng câu hỏi theo cấu hình
     console.log('🎲 Creating new session - selecting random questions')
     
     // Basic validation
@@ -438,6 +444,8 @@ export async function POST(
       },
       message: `Bài kiểm tra "${testConfig?.title || 'Không xác định'}" với ${processedQuestions.length} câu đã sẵn sàng`
     })
+    
+    } // End of if (!activeSession) block
 
   } catch (error) {
     console.error('❌ Start test error:', error)
