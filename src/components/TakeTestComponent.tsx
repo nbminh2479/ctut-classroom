@@ -27,12 +27,22 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
 
+  // 🔄 Khôi phục câu trả lời đã chọn từ session
+  useEffect(() => {
+    if (sessionData.selectedAnswers && Object.keys(sessionData.selectedAnswers).length > 0) {
+      console.log('🔄 Restoring selected answers:', sessionData.selectedAnswers)
+      setSelectedAnswers(sessionData.selectedAnswers)
+    }
+  }, [sessionData.selectedAnswers])
+
   // Debug sessionData structure
   console.log('🔍 TakeTestComponent sessionData:', {
     hasShuffledQuestions: !!sessionData.shuffledQuestions,
     questionsCount: questions.length,
     hasAnswerOrders: !!sessionData.answerOrders,
     answerOrdersLength: sessionData.answerOrders?.length,
+    hasSelectedAnswers: !!sessionData.selectedAnswers,
+    selectedAnswersCount: Object.keys(sessionData.selectedAnswers || {}).length,
     currentQuestionIndex,
     currentQuestion: currentQuestion ? {
       hasAnswers: !!currentQuestion.answers,

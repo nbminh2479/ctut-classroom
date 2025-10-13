@@ -26,6 +26,24 @@ export async function POST(
     await client.connect()
     const db = client.db('CTUT-TEST')
     
+    // Debug: Kiểm tra existing sessions cho student này
+    const allSessionsForStudent = await db.collection('test_restore').find({
+      studentId,
+      testId
+    }).toArray()
+    
+    console.log('🔍 Existing sessions for this student:', {
+      studentId,
+      testId,
+      sessionsCount: allSessionsForStudent.length,
+      sessions: allSessionsForStudent.map((s: any) => ({
+        sessionId: s.sessionId,
+        status: s.status,
+        createdAt: s.startTime,
+        answersCount: Object.keys(s.selectedAnswers || {}).length
+      }))
+    })
+    
     // 1. Lấy thông tin bài test từ collection "test"
     const testConfig = await db.collection('test').findOne({ _id: new ObjectId(testId) })
     if (!testConfig) {
@@ -65,7 +83,7 @@ export async function POST(
       }
     }
 
-    // 2. Kiểm tra có session backup không
+    // 2. Kiểm tra có session backup không (theo studentId và testId)
     const existingSession = await db.collection('test_restore').findOne({
       studentId,
       testId,
@@ -73,16 +91,38 @@ export async function POST(
     })
 
     if (existingSession) {
-      console.log('🔄 Found existing session, returning shuffled questions')
+      console.log('🔄 Found existing session for student:', {
+        studentId,
+        testId,
+        sessionId: existingSession.sessionId,
+        questionsCount: existingSession.shuffledQuestions?.length || 0,
+        selectedAnswersCount: Object.keys(existingSession.selectedAnswers || {}).length
+      })
+      
+      // Cập nhật thời gian truy cập
+      await db.collection('test_restore').updateOne(
+        { _id: existingSession._id },
+        { 
+          $set: { 
+            lastAccessTime: new Date(),
+            // Cập nhật thông tin student nếu cần
+            studentName: studentName || existingSession.studentName
+          } 
+        }
+      )
+      
       return NextResponse.json({
         success: true,
         action: 'RESTORE',
         session: {
           ...existingSession,
           shuffledQuestions: existingSession.shuffledQuestions || [],
-          questionSeed: existingSession.questionSeed,
-          answerShuffleSeed: existingSession.answerShuffleSeed
-        }
+          selectedAnswers: existingSession.selectedAnswers || {},
+          answerOrders: existingSession.answerOrders || [],
+          questionImages: existingSession.questionImages || [],
+          lastAccessTime: new Date()
+        },
+        message: `Khôi phục bài làm của "${studentName}" - Đã làm ${Object.keys(existingSession.selectedAnswers || {}).length}/${existingSession.totalQuestions || 0} câu`
       })
     }
 

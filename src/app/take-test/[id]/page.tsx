@@ -32,14 +32,15 @@ export default function TakeTestPage() {
     setFormError('')
     
     try {
-      const studentId = `student_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      // Tạo studentId từ tên để đảm bảo consistency
+      const studentId = `student_${studentName.trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')}`
       
       const startResponse = await fetch(`/api/test/${testId}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           studentName: studentName.trim(),
-          studentId: studentId,
+          studentId: studentId.trim(),
           testPassword: password.trim(),
           deviceFingerprint: navigator.userAgent || 'browser_device'
         })
@@ -50,12 +51,25 @@ export default function TakeTestPage() {
       if (startResult.success) {
         // Lưu session info
         localStorage.setItem('testSessionId', startResult.session.sessionId)
-        localStorage.setItem('studentId', startResult.session.studentId)
+        localStorage.setItem('studentId', studentId.trim())
         localStorage.setItem('studentName', studentName.trim())
+        localStorage.setItem('testPassword', password.trim())
         
         setSessionData(startResult.session)
         setShowLoginForm(false)
-        console.log('✅ New session created successfully')
+        
+        if (startResult.action === 'RESTORE') {
+          console.log('🔄 Session restored:', {
+            action: startResult.action,
+            questionsCount: startResult.session.shuffledQuestions?.length,
+            answeredCount: Object.keys(startResult.session.selectedAnswers || {}).length
+          })
+        } else {
+          console.log('✅ New session created:', {
+            action: startResult.action,
+            questionsCount: startResult.session.shuffledQuestions?.length
+          })
+        }
       } else {
         setFormError(startResult.message || startResult.error || 'Không thể khởi tạo bài kiểm tra')
       }
@@ -79,21 +93,48 @@ export default function TakeTestPage() {
         const studentId = localStorage.getItem('studentId')
         const savedStudentName = localStorage.getItem('studentName')
         
-        // Thử khôi phục session backup nếu có
-        if (sessionId && studentId) {
+        // Thử khôi phục session backup nếu có thông tin trong localStorage
+        if (sessionId && studentId && savedStudentName) {
+          console.log('🔍 Checking existing session:', { sessionId, studentId, testId })
+          
           const response = await fetch(`/api/test-session/save-answer?sessionId=${sessionId}&studentId=${studentId}&testId=${testId}`)
           const result = await response.json()
 
           if (result.success && result.sessionData) {
-            console.log('✅ Restored from session backup')
+            console.log('✅ Restored from session backup:', {
+              questionsCount: result.sessionData.shuffledQuestions?.length,
+              answeredCount: Object.keys(result.sessionData.selectedAnswers || {}).length,
+              totalQuestions: result.sessionData.totalQuestions
+            })
+            
             setSessionData(result.sessionData)
             setShowLoginForm(false)
-            if (savedStudentName) {
-              setStudentName(savedStudentName)
-            }
             setLoading(false)
             return
+          } else {
+            console.log('❌ Failed to restore session:', result.message)
+            // Xóa localStorage cũ nếu session không hợp lệ
+            localStorage.removeItem('testSessionId')
+            localStorage.removeItem('studentId')
+            localStorage.removeItem('studentName')
           }
+        }
+
+        // Pre-fill form nếu có thông tin trong localStorage
+        if (savedStudentName) {
+          setStudentName(savedStudentName)
+        }
+        
+        // Thử lấy password từ localStorage nếu có
+        const savedPassword = localStorage.getItem('testPassword')
+        if (savedPassword) {
+          setPassword(savedPassword)
+        }
+
+        // Pre-fill form nếu có thông tin cũ
+        if (savedStudentName) {
+          setStudentName(savedStudentName)
+          console.log('📝 Pre-filled student name:', savedStudentName)
         }
 
         // Không có session backup, hiển thị form đăng nhập
