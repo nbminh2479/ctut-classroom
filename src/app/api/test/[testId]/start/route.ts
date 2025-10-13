@@ -129,14 +129,27 @@ export async function POST(
     // 3. Tạo session mới - Lấy ngẫu nhiên số lượng câu hỏi theo cấu hình
     console.log('🎲 Creating new session - selecting random questions')
     
+    console.log('🔍 Test config debug:', {
+      testConfigQuestions: testConfig.questions,
+      testConfigQuestionsType: typeof testConfig.questions,
+      testConfigQuestionsIsArray: Array.isArray(testConfig.questions),
+      testConfigQuestionsLength: testConfig.questions?.length,
+      testConfigKeys: Object.keys(testConfig)
+    })
+    
     const allQuestions = testConfig.questions || []
     const totalQuestionsInTest = testConfig.totalQuestions || allQuestions.length
     
     console.log('📊 Questions analysis:', {
       allQuestionsLength: allQuestions.length,
       totalQuestionsInTest,
+      testConfigTotalQuestions: testConfig.totalQuestions,
       firstQuestionKeys: allQuestions[0] ? Object.keys(allQuestions[0]) : [],
-      hasValidQuestions: allQuestions.every((q: any) => q != null)
+      hasValidQuestions: allQuestions.every((q: any) => q != null),
+      questionsPreview: allQuestions.slice(0, 2).map((q: any) => ({
+        id: q._id,
+        question: q.question?.substring(0, 50)
+      }))
     })
     
     // Kiểm tra số lượng câu hỏi khả dụng
@@ -160,13 +173,38 @@ export async function POST(
     const shuffleSeed = `${studentId}_${testId}_shuffle_${Date.now()}`
     
     // Lấy ngẫu nhiên câu hỏi từ pool
-    const shuffledIndices = shuffleArray(
-      allQuestions.map((_: any, idx: number) => idx), 
-      questionSeed
-    )
+    const originalIndices = allQuestions.map((_: any, idx: number) => idx)
+    console.log(`🔍 Original indices:`, {
+      originalIndices,
+      length: originalIndices.length,
+      questionSeed,
+      allQuestionsType: typeof allQuestions,
+      allQuestionsIsArray: Array.isArray(allQuestions),
+      sampleQuestion: allQuestions[0] ? Object.keys(allQuestions[0]) : 'NO_QUESTIONS'
+    })
+    
+    const shuffledIndices = shuffleArray(originalIndices, questionSeed)
+    console.log(`🔍 Shuffled indices:`, {
+      shuffledIndices,
+      length: shuffledIndices.length,
+      shuffleResult: shuffledIndices.map((idx, i) => ({
+        position: i,
+        value: idx,
+        type: typeof idx,
+        isValid: idx !== undefined && idx !== null && typeof idx === 'number'
+      }))
+    })
     
     // Chọn số lượng câu hỏi theo cấu hình
     const selectedIndices = shuffledIndices.slice(0, totalQuestionsInTest)
+    console.log(`🔍 Selection process:`, {
+      totalQuestionsInTest,
+      shuffledIndicesLength: shuffledIndices.length,
+      shuffledIndices,
+      selectedIndicesBeforeMap: selectedIndices,
+      selectedIndicesLength: selectedIndices.length
+    })
+    
     const selectedQuestions = selectedIndices
       .map((idx: any) => allQuestions[idx as number])
       .filter(question => question != null) // Loại bỏ undefined/null
@@ -187,6 +225,15 @@ export async function POST(
     const shuffledQuestions = testConfig.randomizeQuestions 
       ? shuffleArray(selectedQuestions, shuffleSeed)
       : selectedQuestions
+    
+    console.log('🔄 After shuffling:', {
+      shuffledQuestionsLength: shuffledQuestions.length,
+      randomizeQuestions: testConfig.randomizeQuestions,
+      shuffledQuestionsPreview: shuffledQuestions.slice(0, 2).map((q: any) => ({
+        id: q._id,
+        question: q.question?.substring(0, 30)
+      }))
+    })
     
     // Xử lý từng câu hỏi để chuẩn bị cho học sinh
     const processedQuestions = shuffledQuestions
@@ -211,7 +258,15 @@ export async function POST(
         }
       })
     
-    console.log(`✅ Selected ${processedQuestions.length} questions from ${allQuestions.length} available`)
+    console.log(`✅ Final processed questions:`, {
+      processedQuestionsLength: processedQuestions.length,
+      totalAvailable: allQuestions.length,
+      finalQuestions: processedQuestions.map((q: any) => ({
+        id: q._id,
+        question: q.question?.substring(0, 40),
+        answersCount: q.answers?.length
+      }))
+    })
 
     // 4. Lưu session vào test_restore để có thể khôi phục
     const sessionData = {
@@ -306,21 +361,26 @@ export async function POST(
 // Utility functions
 function shuffleArray<T>(array: T[], seed: string): T[] {
   const shuffled = [...array]
-  let hash = 0
+  
+  // Tạo seed number từ string
+  let seedNumber = 0
   for (let i = 0; i < seed.length; i++) {
-    const char = seed.charCodeAt(i)
-    hash = ((hash << 5) - hash) + char
-    hash = hash & hash
+    seedNumber = seedNumber * 31 + seed.charCodeAt(i)
   }
   
+  // Simple Linear Congruential Generator
+  let rng = Math.abs(seedNumber) % 2147483647
   const random = () => {
-    hash = ((hash * 9301) + 49297) % 233280
-    return hash / 233280
+    rng = (rng * 16807) % 2147483647
+    return rng / 2147483647
   }
   
+  // Fisher-Yates shuffle với RNG deterministic
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    const j = Math.floor(random() * (i + 1))
+    if (j >= 0 && j < shuffled.length && i >= 0 && i < shuffled.length) {
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
   }
   
   return shuffled
