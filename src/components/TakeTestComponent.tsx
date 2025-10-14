@@ -76,7 +76,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           studentId: sessionData.studentId,
           testId: testId,
           questionIndex: questionIndex,
-          selectedAnswer: JSON.stringify(answer), // Serialize complex answers
+          selectedAnswer: answer, // Send raw data - will be serialized by JSON.stringify
           timestamp: new Date().toISOString()
         })
       })
@@ -106,8 +106,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     let finalAnswer = answerValue
 
     if (normalizedType === '2A') {
-      // Multiple choice - toggle selection
-      const currentAnswers = selectedAnswers[currentQuestionIndex] || []
+      // Multiple choice - toggle selection (ensure clean array)
+      let currentAnswers = selectedAnswers[currentQuestionIndex] || []
+      
+      // Parse if string (from restore)
+      if (typeof currentAnswers === 'string') {
+        try {
+          currentAnswers = JSON.parse(currentAnswers)
+        } catch {
+          currentAnswers = []
+        }
+      }
+      
       const answerArray = Array.isArray(currentAnswers) ? currentAnswers : []
       
       if (answerArray.includes(answerValue)) {
@@ -115,6 +125,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       } else {
         finalAnswer = [...answerArray, answerValue]
       }
+      
+      console.log('🔄 Multiple choice update:', {
+        questionIndex: currentQuestionIndex,
+        answerValue,
+        currentAnswers: answerArray,
+        finalAnswer
+      })
     } else if (normalizedType === 'FORM') {
       // Form fields - merge with existing form data
       const currentForm = selectedAnswers[currentQuestionIndex] || {}

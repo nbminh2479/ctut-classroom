@@ -15,12 +15,18 @@ export async function POST(request: NextRequest) {
       currentQuestionIndex 
     } = await request.json()
 
+    // Serialize selectedAnswer for storage - handle both simple strings and complex objects/arrays
+    const serializedAnswer = typeof selectedAnswer === 'string' 
+      ? selectedAnswer 
+      : JSON.stringify(selectedAnswer)
+
     console.log('💾 Saving answer real-time:', {
       sessionId,
       studentId,
       testId,
       questionIndex,
-      selectedAnswer,
+      selectedAnswer: serializedAnswer,
+      originalAnswer: selectedAnswer,
       currentQuestionIndex
     })
 
@@ -68,7 +74,7 @@ export async function POST(request: NextRequest) {
     const updateData: any = {
       lastAccessTime: currentTime,
       remainingTime: newRemainingTime,
-      [`selectedAnswers.${questionIndex}`]: selectedAnswer
+      [`selectedAnswers.${questionIndex}`]: serializedAnswer // Use serialized version
     }
 
     // Cập nhật current question index nếu có
@@ -98,7 +104,7 @@ export async function POST(request: NextRequest) {
     console.log('✅ Answer saved successfully:', {
       sessionId,
       questionIndex,
-      selectedAnswer,
+      selectedAnswer: serializedAnswer,
       remainingTime: newRemainingTime
     })
 
@@ -107,7 +113,7 @@ export async function POST(request: NextRequest) {
       message: 'Đáp án đã được lưu',
       remainingTime: newRemainingTime,
       questionIndex,
-      selectedAnswer
+      selectedAnswer: serializedAnswer
     })
 
   } catch (error) {
