@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import MathEditor from './MathEditor'
 
 interface TakeTestProps {
   testId: string
@@ -9,19 +10,29 @@ interface TakeTestProps {
 interface Question {
   question: string
   answers: string[]
-  correctAnswer: string
-  type: string
+  correctAnswer: string | string[] // Support multiple correct answers
+  type: string // '1A' = single choice, '2A' = multiple choice, 'FORM' = fill-in, 'WRITING' = essay
+  formFields?: Array<{
+    id: string
+    label: string
+    type: 'text' | 'number' | 'email'
+    required?: boolean
+  }>
+  maxFileSize?: number // For WRITING questions (in MB)
+  allowedFileTypes?: string[] // For WRITING questions
 }
 
 export default function TakeTestComponent({ testId, sessionData }: TakeTestProps) {
   const router = useRouter()
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
-  const [selectedAnswers, setSelectedAnswers] = useState<{[key: number]: string}>({})
+  const [selectedAnswers, setSelectedAnswers] = useState<{[key: number]: any}>({}) // Support various answer types
   const [timeRemaining, setTimeRemaining] = useState(sessionData.remainingTime || 0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
+  const [uploadedFiles, setUploadedFiles] = useState<{[key: number]: File[]}>({}) // Store uploaded files
+  const [writingTexts, setWritingTexts] = useState<{[key: number]: string}>({}) // Store essay texts
   
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
@@ -34,21 +45,6 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       setSelectedAnswers(sessionData.selectedAnswers)
     }
   }, [sessionData.selectedAnswers])
-
-  // Debug sessionData structure
-  console.log('🔍 TakeTestComponent sessionData:', {
-    hasShuffledQuestions: !!sessionData.shuffledQuestions,
-    questionsCount: questions.length,
-    hasAnswerOrders: !!sessionData.answerOrders,
-    answerOrdersLength: sessionData.answerOrders?.length,
-    hasSelectedAnswers: !!sessionData.selectedAnswers,
-    selectedAnswersCount: Object.keys(sessionData.selectedAnswers || {}).length,
-    currentQuestionIndex,
-    currentQuestion: currentQuestion ? {
-      hasAnswers: !!currentQuestion.answers,
-      answersCount: currentQuestion.answers?.length
-    } : null
-  })
 
   // ⏰ Timer countdown
   useEffect(() => {
@@ -69,7 +65,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   }, [timeRemaining])
 
   // 💾 Real-time answer saving
-  const saveAnswerToServer = useCallback(async (questionIndex: number, answer: string) => {
+  const saveAnswerToServer = useCallback(async (questionIndex: number, answer: any) => {
     try {
       setSaveError(null)
       const response = await fetch('/api/test-session/save-answer', {
@@ -80,7 +76,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           studentId: sessionData.studentId,
           testId: testId,
           questionIndex: questionIndex,
-          selectedAnswer: answer,
+          selectedAnswer: JSON.stringify(answer), // Serialize complex answers
           timestamp: new Date().toISOString()
         })
       })
@@ -104,17 +100,108 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [sessionData, testId])
 
-  // 📝 Handle answer selection
-  const handleAnswerSelect = useCallback((answerIndex: string) => {
+  // 📝 Handle different types of answer selection
+  const handleAnswerSelect = useCallback((answerValue: any, questionType: string = '1A') => {
+    const normalizedType = questionType.toUpperCase() // Normalize case
+    let finalAnswer = answerValue
+
+    if (normalizedType === '2A') {
+      // Multiple choice - toggle selection
+      const currentAnswers = selectedAnswers[currentQuestionIndex] || []
+      const answerArray = Array.isArray(currentAnswers) ? currentAnswers : []
+      
+      if (answerArray.includes(answerValue)) {
+        finalAnswer = answerArray.filter(a => a !== answerValue)
+      } else {
+        finalAnswer = [...answerArray, answerValue]
+      }
+    } else if (normalizedType === 'FORM') {
+      // Form fields - merge with existing form data
+      const currentForm = selectedAnswers[currentQuestionIndex] || {}
+      finalAnswer = { ...currentForm, ...answerValue }
+    } else if (normalizedType === 'WRITING') {
+      // Writing - combine text and files
+      const currentWriting = selectedAnswers[currentQuestionIndex] || {}
+      finalAnswer = { ...currentWriting, ...answerValue }
+    }
+
     // Cập nhật local state
     setSelectedAnswers(prev => ({
       ...prev,
-      [currentQuestionIndex]: answerIndex
+      [currentQuestionIndex]: finalAnswer
     }))
 
     // Lưu real-time lên server
-    saveAnswerToServer(currentQuestionIndex, answerIndex)
-  }, [currentQuestionIndex, saveAnswerToServer])
+    saveAnswerToServer(currentQuestionIndex, finalAnswer)
+  }, [currentQuestionIndex, selectedAnswers, saveAnswerToServer])
+
+  // 🗂️ Handle file upload for WRITING questions
+  const handleFileUpload = useCallback(async (files: FileList) => {
+    const maxSize = 5 * 1024 * 1024 // 5MB in bytes
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+    
+    let totalSize = 0
+    const validFiles: File[] = []
+    
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      
+      // Check file type
+      if (!allowedTypes.includes(file.type)) {
+        alert(`File "${file.name}" không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, PDF, DOC, DOCX`)
+        continue
+      }
+      
+      // Check size
+      totalSize += file.size
+      if (totalSize > maxSize) {
+        alert(`Tổng dung lượng file vượt quá 5MB. Vui lòng chọn file khác.`)
+        return
+      }
+      
+      validFiles.push(file)
+    }
+
+    if (validFiles.length > 0) {
+      // Convert files to base64 for storage
+      const fileData = await Promise.all(
+        validFiles.map(async (file) => {
+          const base64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader()
+            reader.onloadend = () => resolve(reader.result as string)
+            reader.readAsDataURL(file)
+          })
+          
+          return {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            data: base64
+          }
+        })
+      )
+
+      // Update answer with files
+      handleAnswerSelect({ files: fileData }, 'WRITING')
+      
+      // Update local file state
+      setUploadedFiles(prev => ({
+        ...prev,
+        [currentQuestionIndex]: validFiles
+      }))
+    }
+  }, [currentQuestionIndex, handleAnswerSelect])
+
+  // ✏️ Handle writing text change
+  const handleWritingTextChange = useCallback((text: string) => {
+    setWritingTexts(prev => ({
+      ...prev,
+      [currentQuestionIndex]: text
+    }))
+
+    // Update answer with text using normalized type
+    handleAnswerSelect({ text }, currentQuestion.type || 'WRITING')
+  }, [currentQuestionIndex, handleAnswerSelect, currentQuestion.type])
 
   // 🔄 Navigation between questions
   const goToQuestion = (index: number) => {
@@ -179,7 +266,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       if (result.success) {
-        alert(`✅ Nộp bài thành công!\nĐiểm: ${result.result.score}/10\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`)
+        alert(`✅ Nộp bài thành công!\\nĐiểm: ${result.result.score}/10\\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`)
         router.push(`/test-result/${result.result.attemptId}`)
       } else {
         throw new Error(result.message || 'Lỗi khi nộp bài')
@@ -201,6 +288,181 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   // 📊 Progress calculation
   const answeredCount = Object.keys(selectedAnswers).length
   const progressPercent = Math.round((answeredCount / totalQuestions) * 100)
+
+  // 🎨 Render question content based on type
+  const renderQuestionContent = () => {
+    const questionType = (currentQuestion.type || '1A').toUpperCase() // Normalize to uppercase
+    const currentAnswer = selectedAnswers[currentQuestionIndex]
+
+    switch (questionType) {
+      case '1A': // Single choice
+        return (
+          <div className="space-y-3">
+            {(sessionData.answerOrders?.[currentQuestionIndex] || 
+              currentQuestion.answers?.map((_: any, idx: number) => idx) || []
+            ).map((answerIndex: number) => (
+              <label
+                key={answerIndex}
+                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  currentAnswer === answerIndex.toString()
+                    ? 'bg-blue-50 border-blue-300'
+                    : 'border-gray-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`question-${currentQuestionIndex}`}
+                  value={answerIndex}
+                  checked={currentAnswer === answerIndex.toString()}
+                  onChange={() => handleAnswerSelect(answerIndex.toString(), currentQuestion.type || '1A')}
+                  className="mt-1"
+                />
+                <span className="flex-1 text-gray-800">
+                  {String.fromCharCode(65 + answerIndex)}. {currentQuestion.answers[answerIndex]}
+                </span>
+              </label>
+            ))}
+          </div>
+        )
+
+      case '2A': // Multiple choice
+        return (
+          <div className="space-y-3">
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <span className="text-blue-700 text-sm font-medium">
+                📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
+              </span>
+            </div>
+            {(sessionData.answerOrders?.[currentQuestionIndex] || 
+              currentQuestion.answers?.map((_: any, idx: number) => idx) || []
+            ).map((answerIndex: number) => (
+              <label
+                key={answerIndex}
+                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())
+                    ? 'bg-green-50 border-green-300'
+                    : 'border-gray-200'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  value={answerIndex}
+                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())}
+                  onChange={() => handleAnswerSelect(answerIndex.toString(), currentQuestion.type || '2A')}
+                  className="mt-1"
+                />
+                <span className="flex-1 text-gray-800">
+                  {String.fromCharCode(65 + answerIndex)}. {currentQuestion.answers[answerIndex]}
+                </span>
+              </label>
+            ))}
+          </div>
+        )
+
+      case 'FORM': // Fill-in form (also handles "Form")
+        return (
+          <div className="space-y-4">
+            <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <span className="text-green-700 text-sm font-medium">
+                📝 Câu hỏi điền form - Vui lòng điền thông tin vào các ô bên dưới
+              </span>
+            </div>
+            
+            {/* If formFields exist, render structured form */}
+            {currentQuestion.formFields && currentQuestion.formFields.length > 0 ? (
+              currentQuestion.formFields.map((field) => (
+                <div key={field.id} className="space-y-2">
+                  <label className="block text-sm font-medium text-gray-700">
+                    {field.label} {field.required && <span className="text-red-500">*</span>}
+                  </label>
+                  <input
+                    type={field.type}
+                    placeholder={`Nhập ${field.label.toLowerCase()}`}
+                    value={currentAnswer?.[field.id] || ''}
+                    onChange={(e) => handleAnswerSelect({ [field.id]: e.target.value }, currentQuestion.type || 'FORM')}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    required={field.required}
+                  />
+                </div>
+              ))
+            ) : (
+              /* Simple fill-in-the-blank */
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700">
+                  Câu trả lời của bạn:
+                </label>
+                <input
+                  type="text"
+                  placeholder="Nhập câu trả lời..."
+                  value={currentAnswer || ''}
+                  onChange={(e) => handleAnswerSelect(e.target.value, currentQuestion.type || 'FORM')}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                />
+              </div>
+            )}
+          </div>
+        )
+
+      case 'WRITING': // Essay with file upload (also handles "Writing")
+        return (
+          <div className="space-y-6">
+            <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+              <span className="text-purple-700 text-sm font-medium">
+                ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
+              </span>
+            </div>
+            
+            {/* Math-enabled text editor */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">Nội dung bài làm:</label>
+              <MathEditor
+                value={writingTexts[currentQuestionIndex] || currentAnswer?.text || ''}
+                onChange={(value) => handleWritingTextChange(value)}
+                placeholder="Nhập nội dung bài làm... Sử dụng $công thức$ cho toán học"
+              />
+            </div>
+
+            {/* File upload */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">Nộp file (tùy chọn):</label>
+              <input
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx"
+                onChange={(e) => e.target.files && handleFileUpload(e.target.files)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              />
+              <div className="text-xs text-gray-500">
+                Hỗ trợ: JPG, PNG, GIF, PDF, DOC, DOCX. Tối đa 5MB tổng cộng.
+              </div>
+
+              {/* Show uploaded files */}
+              {uploadedFiles[currentQuestionIndex]?.length > 0 && (
+                <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                  <div className="text-sm font-medium text-gray-700 mb-2">File đã tải lên:</div>
+                  <div className="space-y-1">
+                    {uploadedFiles[currentQuestionIndex].map((file, index) => (
+                      <div key={index} className="flex items-center gap-2 text-sm text-gray-600">
+                        <span>📎</span>
+                        <span>{file.name}</span>
+                        <span className="text-xs">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+
+      default:
+        return (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <span className="text-red-700">Loại câu hỏi không được hỗ trợ: {questionType}</span>
+          </div>
+        )
+    }
+  }
 
   if (!currentQuestion) {
     return (
@@ -228,23 +490,19 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         <div className="flex items-center gap-4">
           {/* Progress */}
           <div className="text-sm text-gray-600">
-            <span className="font-medium">{answeredCount}/{totalQuestions}</span> câu đã làm 
-            <span className="ml-2">({progressPercent}%)</span>
+            {answeredCount}/{totalQuestions} câu đã làm ({progressPercent}%)
           </div>
           
           {/* Timer */}
-          <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${
-            timeRemaining > 300 ? 'bg-green-100 text-green-700' : 
-            timeRemaining > 60 ? 'bg-yellow-100 text-yellow-700' : 
-            'bg-red-100 text-red-700'
+          <div className={`px-3 py-1 rounded-lg font-mono text-lg ${
+            timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
           }`}>
-            <span>⏰</span>
-            <span className="font-mono font-bold">{formatTime(timeRemaining)}</span>
+            ⏰ {formatTime(timeRemaining)}
           </div>
         </div>
       </div>
 
-      {/* Save status */}
+      {/* Save status indicators */}
       {lastSaved && (
         <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
           <div className="flex items-center gap-2 text-green-700">
@@ -316,70 +574,46 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               </h3>
             </div>
             <div className="p-4">
-              <div className="space-y-3">
-                {(sessionData.answerOrders?.[currentQuestionIndex] || 
-                  currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-                ).map((answerIndex: number) => (
-                  <label
-                    key={answerIndex}
-                    className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                      selectedAnswers[currentQuestionIndex] === answerIndex.toString()
-                        ? 'bg-blue-50 border-blue-300'
-                        : 'border-gray-200'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`question-${currentQuestionIndex}`}
-                      value={answerIndex}
-                      checked={selectedAnswers[currentQuestionIndex] === answerIndex.toString()}
-                      onChange={() => handleAnswerSelect(answerIndex.toString())}
-                      className="mt-1"
-                    />
-                    <span className="flex-1 text-gray-800">
-                      {String.fromCharCode(65 + answerIndex)}. {currentQuestion.answers[answerIndex]}
-                    </span>
-                  </label>
-                ))}
-              </div>
+              {renderQuestionContent()}
 
               {/* Navigation buttons */}
               <div className="flex justify-between items-center mt-6 pt-4 border-t">
                 <button
                   onClick={() => goToQuestion(currentQuestionIndex - 1)}
                   disabled={currentQuestionIndex === 0}
-                  className={`px-4 py-2 rounded border ${
+                  className={`px-4 py-2 rounded flex items-center gap-2 ${
                     currentQuestionIndex === 0
-                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                      : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
                   }`}
                 >
-                  Câu trước
+                  ← Câu trước
                 </button>
 
-                <div className="flex gap-2">
-                  {currentQuestionIndex < totalQuestions - 1 ? (
-                    <button
-                      onClick={() => goToQuestion(currentQuestionIndex + 1)}
-                      className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                    >
-                      Câu tiếp theo
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setShowSubmitConfirm(true)}
-                      disabled={isSubmitting}
-                      className={`px-4 py-2 rounded flex items-center gap-2 ${
-                        isSubmitting
-                          ? 'bg-gray-400 text-white cursor-not-allowed'
-                          : 'bg-green-600 text-white hover:bg-green-700'
-                      }`}
-                    >
-                      <span>📤</span>
-                      Nộp bài
-                    </button>
-                  )}
+                <div className="flex items-center gap-4">
+                  <span className="text-sm text-gray-600">
+                    {currentQuestionIndex + 1} / {totalQuestions}
+                  </span>
+                  
+                  <button
+                    onClick={() => setShowSubmitConfirm(true)}
+                    className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                  >
+                    📤 Nộp bài
+                  </button>
                 </div>
+
+                <button
+                  onClick={() => goToQuestion(currentQuestionIndex + 1)}
+                  disabled={currentQuestionIndex === totalQuestions - 1}
+                  className={`px-4 py-2 rounded flex items-center gap-2 ${
+                    currentQuestionIndex === totalQuestions - 1
+                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
+                  }`}
+                >
+                  Câu sau →
+                </button>
               </div>
             </div>
           </div>
@@ -396,20 +630,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             <div className="p-4">
               <p className="text-gray-600 mb-4">
                 Bạn đã làm <strong>{answeredCount}/{totalQuestions}</strong> câu hỏi.
-                Còn lại <strong>{totalQuestions - answeredCount}</strong> câu chưa làm.
-              </p>
-              <p className="text-gray-600 mb-6">
-                Bạn có chắc chắn muốn nộp bài không?
+                <br />
+                Bạn có chắc chắn muốn nộp bài?
               </p>
               <div className="flex gap-3">
                 <button
                   onClick={() => setShowSubmitConfirm(false)}
-                  disabled={isSubmitting}
-                  className={`flex-1 px-4 py-2 border border-gray-300 rounded ${
-                    isSubmitting
-                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                      : 'bg-white text-gray-700 hover:bg-gray-50'
-                  }`}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
                 >
                   Hủy
                 </button>
