@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
 
-const client = new MongoClient(process.env.MONGODB_URI as string)
+// Use singleton pattern for MongoDB connection
+let client: MongoClient | null = null
+
+async function getMongoClient() {
+  if (!client) {
+    client = new MongoClient(process.env.MONGODB_URI as string)
+    await client.connect()
+  }
+  return client
+}
 
 // POST - Lưu đáp án học sinh chọn real-time
 export async function POST(request: NextRequest) {
@@ -15,10 +24,32 @@ export async function POST(request: NextRequest) {
       currentQuestionIndex 
     } = await request.json()
 
-    // Serialize selectedAnswer for storage - handle both simple strings and complex objects/arrays
-    const serializedAnswer = typeof selectedAnswer === 'string' 
-      ? selectedAnswer 
-      : JSON.stringify(selectedAnswer)
+    // Serialize selectedAnswer for storage - handle strings, objects, and arrays
+    let serializedAnswer
+    
+    if (typeof selectedAnswer === 'string') {
+      serializedAnswer = selectedAnswer
+    } else if (selectedAnswer && typeof selectedAnswer === 'object') {
+      // Handle special case for file data with GridFS references
+      if (selectedAnswer.files && Array.isArray(selectedAnswer.files)) {
+        // Ensure we preserve GridFS file references
+        serializedAnswer = JSON.stringify({
+          ...selectedAnswer,
+          files: selectedAnswer.files.map((file: any) => ({
+            fileId: file.fileId,
+            filename: file.filename,
+            mimetype: file.mimetype,
+            size: file.size,
+            uploadDate: file.uploadDate,
+            extractedText: file.extractedText || null
+          }))
+        })
+      } else {
+        serializedAnswer = JSON.stringify(selectedAnswer)
+      }
+    } else {
+      serializedAnswer = selectedAnswer
+    }
 
     console.log('💾 Saving answer real-time:', {
       sessionId,
@@ -27,7 +58,10 @@ export async function POST(request: NextRequest) {
       questionIndex,
       selectedAnswer: serializedAnswer,
       originalAnswer: selectedAnswer,
-      currentQuestionIndex
+      currentQuestionIndex,
+      hasFiles: selectedAnswer?.files?.length > 0,
+      isArray: Array.isArray(selectedAnswer),
+      arrayLength: Array.isArray(selectedAnswer) ? selectedAnswer.length : 'N/A'
     })
 
     if (!sessionId || !studentId || !testId || questionIndex === undefined) {
@@ -46,8 +80,8 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const mongoClient = await getMongoClient()
+    const db = mongoClient.db('CTUT-TEST')
     
     // Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
@@ -129,7 +163,7 @@ export async function POST(request: NextRequest) {
       details: error instanceof Error ? error.message : 'Lỗi không xác định'
     }, { status: 500 })
   } finally {
-    await client.close()
+    // Don't close connection - keep it open for reuse
   }
 }
 
@@ -157,8 +191,8 @@ export async function GET(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const mongoClient = await getMongoClient()
+    const db = mongoClient.db('CTUT-TEST')
     
     const session = await db.collection('test_restore').findOne({
       sessionId,
@@ -207,6 +241,6 @@ export async function GET(request: NextRequest) {
       message: 'Lỗi khi lấy thông tin session'
     }, { status: 500 })
   } finally {
-    await client.close()
+    // Don't close connection - keep it open for reuse
   }
 }

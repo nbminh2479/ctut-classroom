@@ -153,18 +153,43 @@ export async function POST(
         }
       )
       
+      // Process selectedAnswers to ensure proper deserialization
+      const processedAnswers: {[key: string]: any} = {}
+      if (activeSession.selectedAnswers) {
+        Object.entries(activeSession.selectedAnswers).forEach(([key, value]) => {
+          if (typeof value === 'string') {
+            try {
+              // Try to parse if it's a JSON string
+              processedAnswers[key] = JSON.parse(value)
+            } catch {
+              // If parsing fails, keep as string
+              processedAnswers[key] = value
+            }
+          } else {
+            // If already an object/array, keep as is
+            processedAnswers[key] = value
+          }
+        })
+      }
+
+      console.log('🔄 Processed selected answers for restore:', {
+        original: activeSession.selectedAnswers,
+        processed: processedAnswers,
+        keys: Object.keys(processedAnswers)
+      })
+
       return NextResponse.json({
         success: true,
         action: 'RESTORE',
         session: {
           ...activeSession,
           shuffledQuestions: activeSession.shuffledQuestions || [],
-          selectedAnswers: activeSession.selectedAnswers || {},
+          selectedAnswers: processedAnswers,
           answerOrders: activeSession.answerOrders || [],
           questionImages: activeSession.questionImages || [],
           lastAccessTime: new Date()
         },
-        message: `Khôi phục bài làm của "${studentName}" - Đã làm ${Object.keys(activeSession.selectedAnswers || {}).length}/${activeSession.totalQuestions || 0} câu`
+        message: `Khôi phục bài làm của "${studentName}" - Đã làm ${Object.keys(processedAnswers).length}/${activeSession.totalQuestions || 0} câu`
       })
     }
 

@@ -41,7 +41,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   // 🔄 Khôi phục câu trả lời đã chọn từ session
   useEffect(() => {
     if (sessionData.selectedAnswers && Object.keys(sessionData.selectedAnswers).length > 0) {
-      console.log('🔄 Restoring selected answers:', sessionData.selectedAnswers)
+      console.log('🔄 Restoring selected answers:', {
+        raw: sessionData.selectedAnswers,
+        keys: Object.keys(sessionData.selectedAnswers),
+        types: Object.entries(sessionData.selectedAnswers).map(([k, v]) => [k, typeof v, Array.isArray(v)])
+      })
       setSelectedAnswers(sessionData.selectedAnswers)
     }
   }, [sessionData.selectedAnswers])
@@ -109,11 +113,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       // Multiple choice - toggle selection (ensure clean array)
       let currentAnswers = selectedAnswers[currentQuestionIndex] || []
       
+      console.log('🔄 Multiple choice DEBUG - Before processing:', {
+        currentAnswers,
+        type: typeof currentAnswers,
+        isArray: Array.isArray(currentAnswers),
+        stringValue: typeof currentAnswers === 'string' ? currentAnswers : null
+      })
+      
       // Parse if string (from restore)
       if (typeof currentAnswers === 'string') {
         try {
-          currentAnswers = JSON.parse(currentAnswers)
-        } catch {
+          const parsed = JSON.parse(currentAnswers)
+          console.log('🔧 Parsed string to:', parsed, 'Type:', typeof parsed, 'IsArray:', Array.isArray(parsed))
+          currentAnswers = parsed
+        } catch (e) {
+          console.warn('❌ Failed to parse currentAnswers string:', currentAnswers, 'Error:', e)
           currentAnswers = []
         }
       }
@@ -130,7 +144,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         questionIndex: currentQuestionIndex,
         answerValue,
         currentAnswers: answerArray,
-        finalAnswer
+        finalAnswer,
+        finalType: typeof finalAnswer,
+        finalIsArray: Array.isArray(finalAnswer)
       })
     } else if (normalizedType === 'FORM') {
       // Form fields - merge with existing form data
@@ -180,32 +196,62 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
 
     if (validFiles.length > 0) {
-      // Convert files to base64 for storage
-      const fileData = await Promise.all(
-        validFiles.map(async (file) => {
-          const base64 = await new Promise<string>((resolve) => {
-            const reader = new FileReader()
-            reader.onloadend = () => resolve(reader.result as string)
-            reader.readAsDataURL(file)
-          })
-          
-          return {
-            name: file.name,
-            type: file.type,
-            size: file.size,
-            data: base64
-          }
-        })
-      )
+      try {
+        console.log('📤 Starting file upload to GridFS...', validFiles.length, 'files')
+        
+        // Upload files to GridFS one by one
+        const uploadedFileData = await Promise.all(
+          validFiles.map(async (file) => {
+            const formData = new FormData()
+            formData.append('file', file)
+            formData.append('studentId', sessionData.studentId)
+            formData.append('testId', testId)
+            formData.append('questionIndex', currentQuestionIndex.toString())
+            formData.append('sessionId', sessionData.sessionId)
 
-      // Update answer with files
-      handleAnswerSelect({ files: fileData }, 'WRITING')
-      
-      // Update local file state
-      setUploadedFiles(prev => ({
-        ...prev,
-        [currentQuestionIndex]: validFiles
-      }))
+            const response = await fetch('/api/upload/file', {
+              method: 'POST',
+              body: formData
+            })
+
+            if (!response.ok) {
+              const error = await response.json()
+              throw new Error(error.message || 'Lỗi upload file')
+            }
+
+            const result = await response.json()
+            console.log('✅ File uploaded:', result.data)
+            
+            return {
+              fileId: result.data.fileId,
+              filename: result.data.filename,
+              size: result.data.size,
+              mimeType: result.data.mimeType,
+              extractedText: result.data.extractedText, // For Word documents
+              uploadedAt: result.data.uploadedAt
+            }
+          })
+        )
+
+        // Update answer with GridFS file references instead of Base64
+        handleAnswerSelect({ 
+          files: uploadedFileData,
+          totalFiles: uploadedFileData.length,
+          totalSize: validFiles.reduce((sum, file) => sum + file.size, 0)
+        }, currentQuestion.type || 'WRITING')
+
+        // Update local file state for UI display
+        setUploadedFiles(prev => ({
+          ...prev,
+          [currentQuestionIndex]: validFiles
+        }))
+
+        console.log('🎯 All files uploaded successfully:', uploadedFileData.length)
+        
+      } catch (error) {
+        console.error('❌ Error uploading files:', error)
+        alert(`Lỗi upload file: ${error instanceof Error ? error.message : 'Lỗi không xác định'}`)
+      }
     }
   }, [currentQuestionIndex, handleAnswerSelect])
 
@@ -306,10 +352,35 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const answeredCount = Object.keys(selectedAnswers).length
   const progressPercent = Math.round((answeredCount / totalQuestions) * 100)
 
+  // 🔧 Helper function to parse answer correctly for display
+  const parseAnswerForDisplay = (answer: any) => {
+    if (typeof answer === 'string') {
+      try {
+        // Try to parse if it's a JSON string
+        return JSON.parse(answer)
+      } catch {
+        // If parsing fails, return as string
+        return answer
+      }
+    }
+    return answer
+  }
+
   // 🎨 Render question content based on type
   const renderQuestionContent = () => {
     const questionType = (currentQuestion.type || '1A').toUpperCase() // Normalize to uppercase
-    const currentAnswer = selectedAnswers[currentQuestionIndex]
+    const rawAnswer = selectedAnswers[currentQuestionIndex]
+    const currentAnswer = parseAnswerForDisplay(rawAnswer)
+
+    console.log('🎨 Render answer debug:', {
+      questionIndex: currentQuestionIndex,
+      questionType,
+      rawAnswer,
+      currentAnswer,
+      rawType: typeof rawAnswer,
+      parsedType: typeof currentAnswer,
+      isArray: Array.isArray(currentAnswer)
+    })
 
     switch (questionType) {
       case '1A': // Single choice
@@ -457,15 +528,36 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {uploadedFiles[currentQuestionIndex]?.length > 0 && (
                 <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
                   <div className="text-sm font-medium text-gray-700 mb-2">File đã tải lên:</div>
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     {uploadedFiles[currentQuestionIndex].map((file, index) => (
-                      <div key={index} className="flex items-center gap-2 text-sm text-gray-600">
-                        <span>📎</span>
-                        <span>{file.name}</span>
-                        <span className="text-xs">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                      <div key={index} className="flex items-center justify-between p-2 bg-white border border-gray-200 rounded">
+                        <div className="flex items-center gap-2 text-sm text-gray-700">
+                          <span>📎</span>
+                          <span className="font-medium">{file.name}</span>
+                          <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                        </div>
+                        <span className="text-xs text-green-600 font-medium">✓ Đã lưu</span>
                       </div>
                     ))}
                   </div>
+                  
+                  {/* Show extracted text preview for Word documents */}
+                  {currentAnswer?.files?.some((f: any) => f.extractedText) && (
+                    <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded">
+                      <div className="text-sm font-medium text-blue-700 mb-2">📄 Nội dung text trích xuất từ Word:</div>
+                      <div className="text-xs text-blue-600 max-h-24 overflow-y-auto">
+                        {currentAnswer.files
+                          .filter((f: any) => f.extractedText)
+                          .map((f: any, idx: number) => (
+                            <div key={idx} className="mb-2">
+                              <strong>{f.filename}:</strong> {f.extractedText.slice(0, 200)}
+                              {f.extractedText.length > 200 && '...'}
+                            </div>
+                          ))
+                        }
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
