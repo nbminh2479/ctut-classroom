@@ -11,6 +11,7 @@ interface Question {
   question: string
   answer: string[]
   correctAnswer: string
+  type: string
 }
 
 interface TestResult {
@@ -46,12 +47,23 @@ export default function TestResultPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (user?.role !== 'student') {
+    console.log('🔍 Test result page - User info:', {
+      user: user,
+      role: user?.role,
+      id: user?.id || (user as any)?._id,
+      params: params.id
+    })
+    
+    // Cho phép cả teacher và student xem kết quả test
+    if (user && !['student', 'teacher', 'admin'].includes(user?.role)) {
+      console.log('❌ User role not authorized, redirecting to dashboard. Role:', user?.role)
       router.push('/dashboard')
       return
     }
     
-    if (params.id) {
+    // Chỉ fetch khi đã có user và params.id
+    if (user && params.id) {
+      console.log('✅ Loading test result for attemptId:', params.id)
       fetchTestResult(params.id as string)
     }
   }, [params.id, user, router])
@@ -85,6 +97,11 @@ export default function TestResultPage() {
     const remainingSeconds = seconds % 60
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
   }
+
+  // 🔍 Check if test has essay questions
+  const hasEssayQuestions = result?.questions?.some(question => 
+    question.type?.toUpperCase() === 'WRITING'
+  ) || false
 
   const getAnswerStatus = (question: Question, userAnswer: string) => {
     // Lấy đáp án đúng
@@ -171,23 +188,46 @@ export default function TestResultPage() {
 
         {/* Summary Card */}
         <div className="bg-white rounded-4xl shadow-md border border-gray-200 p-6 mb-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="text-center">
-              <div className="flex items-center justify-center mb-2">
-                <MdScore className="text-blue-600" size={24} />
-              </div>
-              <p className="text-sm text-gray-500">Điểm số</p>
-              <p className="text-2xl font-bold text-gray-800">{result.score.toFixed(1)}/10</p>
+          {hasEssayQuestions && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-blue-700 text-sm font-medium">
+                📝 Bài kiểm tra có câu tự luận - Điểm số sẽ được công bố sau khi giáo viên chấm bài
+              </p>
             </div>
+          )}
+          
+          <div className={`grid gap-6 ${hasEssayQuestions ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-2 md:grid-cols-4'}`}>
+            {!hasEssayQuestions && (
+              <div className="text-center">
+                <div className="flex items-center justify-center mb-2">
+                  <MdScore className="text-blue-600" size={24} />
+                </div>
+                <p className="text-sm text-gray-500">Điểm số</p>
+                <p className="text-2xl font-bold text-gray-800">{result.score.toFixed(1)}/10</p>
+              </div>
+            )}
             
-            <div className="text-center">
-              <div className="flex items-center justify-center mb-2">
-                <MdCheckCircle className="text-green-600" size={24} />
+            {!hasEssayQuestions && (
+              <div className="text-center">
+                <div className="flex items-center justify-center mb-2">
+                  <MdCheckCircle className="text-green-600" size={24} />
+                </div>
+                <p className="text-sm text-gray-500">Câu đúng</p>
+                <p className="text-2xl font-bold text-gray-800">{result.correctAnswers}/{result.questions.length}</p>
+                <p className="text-xs text-gray-400">({result.questions.length}/{result.totalQuestions} câu đã làm)</p>
               </div>
-              <p className="text-sm text-gray-500">Câu đúng</p>
-              <p className="text-2xl font-bold text-gray-800">{result.correctAnswers}/{result.questions.length}</p>
-              <p className="text-xs text-gray-400">({result.questions.length}/{result.totalQuestions} câu đã làm)</p>
-            </div>
+            )}
+            
+            {hasEssayQuestions && (
+              <div className="text-center">
+                <div className="flex items-center justify-center mb-2">
+                  <MdCheckCircle className="text-gray-400" size={24} />
+                </div>
+                <p className="text-sm text-gray-500">Số câu đã làm</p>
+                <p className="text-2xl font-bold text-gray-800">{result.questions.length}/{result.totalQuestions}</p>
+                <p className="text-xs text-gray-400">Chờ giáo viên chấm bài</p>
+              </div>
+            )}
             
             <div className="text-center">
               <div className="flex items-center justify-center mb-2">
@@ -243,64 +283,110 @@ export default function TestResultPage() {
             result.questions.map((question, index) => {
               const userAnswer = result.answers.find(a => a.questionId === question._id)
               const answerStatus = getAnswerStatus(question, userAnswer?.selectedAnswer || '')
+              const isEssayQuestion = question.type?.toUpperCase() === 'WRITING'
               
               return (
                 <div key={question._id} className="bg-white rounded-4xl shadow-md border border-gray-200 p-6">
                   <div className="flex items-start gap-4">
                     <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-medium ${
+                      isEssayQuestion ? 'bg-purple-600' : 
+                      hasEssayQuestions ? 'bg-gray-400' : 
                       answerStatus.isCorrect ? 'bg-green-600' : 'bg-red-600'
                     }`}>
                       {index + 1}
                     </div>
                     
                     <div className="flex-1">
-                      <h3 className="font-medium text-gray-800 mb-4">
-                        {question.questionText || question.question}
-                      </h3>
-                      
-                      <div className="space-y-2">
-                        {question.answer.map((answer, ansIndex) => {
-                          const isUserAnswer = userAnswer?.selectedAnswer === answer
-                          const isCorrectAnswer = answer === answerStatus.correctAnswer
-                          
-                          return (
-                            <div
-                              key={ansIndex}
-                              className={`p-3 rounded-lg border-2 transition-colors ${
-                                isCorrectAnswer
-                                  ? 'bg-green-50 border-green-200 text-green-800'
-                                  : isUserAnswer && !isCorrectAnswer
-                                  ? 'bg-red-50 border-red-200 text-red-800'
-                                  : 'bg-gray-50 border-gray-200 text-gray-700'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3">
-                                <span className="font-medium">
-                                  {String.fromCharCode(65 + ansIndex)}.
-                                </span>
-                                <span className="flex-1">{answer}</span>
-                                
-                                {isCorrectAnswer && (
-                                  <MdCheckCircle className="text-green-600" size={20} />
-                                )}
-                                {isUserAnswer && !isCorrectAnswer && (
-                                  <MdCancel className="text-red-600" size={20} />
-                                )}
-                                {isUserAnswer && (
-                                  <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                                    Bạn chọn
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          )
-                        })}
+                      <div className="flex items-center gap-3 mb-4">
+                        <h3 className="font-medium text-gray-800 flex-1">
+                          {question.questionText || question.question}
+                        </h3>
+                        {isEssayQuestion && (
+                          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded font-medium">
+                            Câu tự luận
+                          </span>
+                        )}
                       </div>
                       
-                      {!userAnswer?.selectedAnswer && (
-                        <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                          <p className="text-yellow-800 text-sm">Bạn chưa trả lời câu này</p>
+                      {isEssayQuestion ? (
+                        /* Hiển thị cho câu tự luận */
+                        <div className="space-y-3">
+                          <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                            <p className="text-purple-700 text-sm font-medium mb-2">📝 Câu trả lời tự luận của bạn:</p>
+                            <div className="bg-white p-3 rounded border min-h-[80px]">
+                              <p className="text-gray-700">
+                                {userAnswer?.selectedAnswer || 'Chưa có câu trả lời'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
+                            ⏳ Câu tự luận đang chờ giáo viên chấm điểm
+                          </div>
                         </div>
+                      ) : (
+                        /* Hiển thị cho câu trắc nghiệm - chỉ hiển thị đáp án nếu không có câu tự luận */
+                        <div className="space-y-2">
+                        {hasEssayQuestions ? (
+                          /* Khi có câu tự luận - chỉ hiển thị đáp án đã chọn */
+                          <div className="space-y-2">
+                            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                              <p className="text-blue-700 text-sm font-medium mb-2">📝 Đáp án bạn đã chọn:</p>
+                              <div className="bg-white p-3 rounded border">
+                                <p className="text-gray-700">
+                                  {userAnswer?.selectedAnswer || 'Chưa có câu trả lời'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
+                              ℹ️ Đáp án đúng sẽ được công bố sau khi tất cả bài tự luận được chấm
+                            </div>
+                          </div>
+                        ) : (
+                          /* Khi không có câu tự luận - hiển thị đầy đủ đáp án */
+                          question.answer.map((answer, ansIndex) => {
+                            const isUserAnswer = userAnswer?.selectedAnswer === answer
+                            const isCorrectAnswer = answer === answerStatus.correctAnswer
+                            
+                            return (
+                              <div
+                                key={ansIndex}
+                                className={`p-3 rounded-lg border-2 transition-colors ${
+                                  isCorrectAnswer
+                                    ? 'bg-green-50 border-green-200 text-green-800'
+                                    : isUserAnswer && !isCorrectAnswer
+                                    ? 'bg-red-50 border-red-200 text-red-800'
+                                    : 'bg-gray-50 border-gray-200 text-gray-700'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className="font-medium">
+                                    {String.fromCharCode(65 + ansIndex)}.
+                                  </span>
+                                  <span className="flex-1">{answer}</span>
+                                  
+                                  {isCorrectAnswer && (
+                                    <MdCheckCircle className="text-green-600" size={20} />
+                                  )}
+                                  {isUserAnswer && !isCorrectAnswer && (
+                                    <MdCancel className="text-red-600" size={20} />
+                                  )}
+                                  {isUserAnswer && (
+                                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                                      Bạn chọn
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })
+                        )}
+                        
+                        {!hasEssayQuestions && !userAnswer?.selectedAnswer && (
+                          <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <p className="text-yellow-800 text-sm">Bạn chưa trả lời câu này</p>
+                          </div>
+                        )}
+                      </div>
                       )}
                     </div>
                   </div>

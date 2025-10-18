@@ -506,7 +506,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       if (result.success) {
-        alert('⏰ Hết thời gian! Bài làm đã được nộp tự động.')
+        // Chuyển thẳng đến trang kết quả khi hết thời gian
         router.push(`/test-result/${result.resultId || 'auto'}`)
       } else {
         throw new Error(result.message || 'Lỗi tự động nộp bài')
@@ -539,9 +539,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
       const result = await response.json()
       
+      console.log('📤 Submit response:', result)
+      console.log('📄 attemptId:', result.result?.attemptId)
+      
       if (result.success) {
-        alert(`✅ Nộp bài thành công!\\nĐiểm: ${result.result.score}/10\\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`)
-        router.push(`/test-result/${result.result.attemptId}`)
+        // Chuyển thẳng đến trang kết quả, không hiển thị alert
+        const redirectUrl = `/test-result/${result.result.attemptId}`
+        console.log('🔗 Redirecting to:', redirectUrl)
+        router.push(redirectUrl)
       } else {
         throw new Error(result.message || 'Lỗi khi nộp bài')
       }
