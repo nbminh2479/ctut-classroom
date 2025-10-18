@@ -12,7 +12,7 @@ export async function POST(
 ) {
   try {
     const requestBody = await request.json()
-    const { studentId, studentName, testPassword } = requestBody
+    const { studentId, studentName, testPassword, forceNewSession = false } = requestBody
     const { testId } = await params
 
     // Validate studentId là ObjectId hợp lệ
@@ -28,6 +28,7 @@ export async function POST(
       studentId,
       studentName,
       testPassword: testPassword ? '[PROVIDED]' : '[EMPTY]',
+      forceNewSession,
       timestamp: new Date().toISOString()
     })
 
@@ -105,12 +106,21 @@ export async function POST(
       console.log('🧹 Cleaned up orphaned sessions:', cleanupResult.deletedCount)
     }
 
+    // *** CHECK: Force new session for testing/retake ***
+    if (forceNewSession) {
+      console.log('🔄 Force new session requested - cleaning up existing sessions')
+      await db.collection('test_restore').deleteMany({
+        studentId: new ObjectId(studentId),
+        testId: testId
+      })
+    }
+
     // *** ALWAYS check for active sessions first (could be resume or retake in progress) ***
-    const activeSession = await db.collection('test_restore').findOne({
+    const activeSession = !forceNewSession ? await db.collection('test_restore').findOne({
       studentId: new ObjectId(studentId), // Dùng ObjectId thay vì string
       testId: testId, // *** FIX: Use consistent string format as stored in sessionData ***
       status: { $in: ['ACTIVE', 'PAUSED'] }
-    })
+    }) : null
 
     // Kiểm tra xem đã từng nộp bài chưa (để biết đây là lần đầu hay retake)
     const hasSubmittedBefore = await db.collection('testAttempt').findOne({
@@ -294,18 +304,22 @@ export async function POST(
       }, { status: 400 })
     }
     
-    // Generate seeds for randomization (include attempt count for different questions each time)
+    // Generate truly random seeds for each test attempt
     const attemptNumber = currentAttemptCount + 1
-    const randomComponent = Math.random().toString(36).substring(2, 15) // Extra randomness
-    const timeComponent = Date.now() + Math.floor(Math.random() * 1000) // More time variance
-    const questionSeed = `${studentId}_${testId}_attempt_${attemptNumber}_${timeComponent}_${randomComponent}`
-    const shuffleSeed = `${studentId}_${testId}_shuffle_attempt_${attemptNumber}_${timeComponent + 1}_${randomComponent.split('').reverse().join('')}`
+    const entropy1 = Math.random().toString(36).substring(2, 15)
+    const entropy2 = Math.random().toString(36).substring(2, 15)
+    const timestamp = Date.now()
+    const randomOffset = Math.floor(Math.random() * 10000)
     
-    console.log('🎲 Enhanced randomization seeds:', {
+    // Create unique seeds with maximum entropy
+    const questionSeed = `${timestamp}_${randomOffset}_${entropy1}_${attemptNumber}`
+    const shuffleSeed = `${timestamp + randomOffset}_${entropy2}_${Math.random()}_${attemptNumber}`
+    
+    console.log('🎲 True randomization enabled:', {
       attemptNumber,
-      questionSeed: questionSeed.substring(0, 60) + '...',
-      shuffleSeed: shuffleSeed.substring(0, 60) + '...',
-      note: 'Enhanced seeds with extra entropy for better randomization'
+      entropy: 'Max entropy applied',
+      timestamp,
+      note: 'Each attempt will have completely different question order'
     })
     
     // Lấy ngẫu nhiên câu hỏi từ pool
@@ -318,9 +332,10 @@ export async function POST(
       question: q.question?.substring(0, 30) + '...'
     })))
     
-    const shuffledIndices = shuffleArray(originalIndices, questionSeed)
+    // Use true randomness instead of seed-based randomization
+    const shuffledIndices = shuffleArrayRandom(originalIndices)
     
-    console.log('🎯 After shuffle - Shuffled indices:', shuffledIndices)
+    console.log('🎯 After TRUE RANDOM shuffle - Shuffled indices:', shuffledIndices)
     
     // Chọn số lượng câu hỏi theo cấu hình
     const selectedIndices = shuffledIndices.slice(0, totalQuestionsInTest)
@@ -352,9 +367,9 @@ export async function POST(
       console.log('⚠️ Some questions are invalid, using available valid questions')
     }
     
-    // Trộn thứ tự câu hỏi cho học sinh
+    // Trộn thứ tự câu hỏi cho học sinh (với true randomness)
     const shuffledQuestions = testConfig.randomizeQuestions 
-      ? shuffleArray(selectedQuestions, shuffleSeed)
+      ? shuffleArrayRandom(selectedQuestions)
       : selectedQuestions
     
     console.log('🔄 After shuffling:', {
@@ -499,6 +514,26 @@ export async function POST(
 }
 
 // Utility functions
+function shuffleArrayRandom<T>(array: T[]): T[] {
+  const shuffled = [...array]
+  
+  // TRUE Random shuffle using Math.random() - different every time
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    if (j >= 0 && j < shuffled.length && i >= 0 && i < shuffled.length) {
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+  }
+  
+  console.log('🎲 TRUE RANDOM shuffle applied:', {
+    originalLength: array.length,
+    shuffledLength: shuffled.length,
+    entropy: 'Max randomness - different every attempt'
+  })
+  
+  return shuffled
+}
+
 function shuffleArray<T>(array: T[], seed: string): T[] {
   const shuffled = [...array]
   

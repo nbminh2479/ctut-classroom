@@ -127,10 +127,23 @@ const calculateTestScore = (
 }
 
 export async function POST(request: NextRequest) {
+  const startTime = Date.now()
+  
   try {
     const { testId, studentId, answers, violations, completedAt, submissionType = 'MANUAL' } = await request.json()
+    
+    console.log('⏱️ Submit API - Request received:', {
+      testId,
+      studentId,
+      answersCount: Object.keys(answers || {}).length,
+      timestamp: new Date().toISOString(),
+      submissionType
+    })
 
     await client.connect()
+    const connectTime = Date.now()
+    console.log(`⏱️ DB Connection time: ${connectTime - startTime}ms`)
+    
     const db = client.db('CTUT-TEST')
     
     // 📊 Lấy session data để tính điểm partial
@@ -140,10 +153,12 @@ export async function POST(request: NextRequest) {
     let total = 0
     let partialScoring = false
 
+    const sessionTime = Date.now()
     const session = await db.collection('test_restore').findOne({
       studentId,
       testId
     })
+    console.log(`⏱️ Session query time: ${Date.now() - sessionTime}ms`)
 
     if (session && session.shuffledQuestions) {
       console.log('🔍 Debug session data:', {
@@ -159,7 +174,10 @@ export async function POST(request: NextRequest) {
       })
       
       // Tính điểm với logic chấm điểm mới
+      const gradingTime = Date.now()
       const scoring = calculateTestScore(answers || {}, session.shuffledQuestions)
+      console.log(`⏱️ Grading calculation time: ${Date.now() - gradingTime}ms`)
+      
       score = scoring.score
       correct = scoring.correct
       answered = scoring.answered
@@ -172,6 +190,7 @@ export async function POST(request: NextRequest) {
       console.log(`   - Final Score: ${score}/10`)
       
       // Lưu kết quả vào testAttempt collection với answers đã được chấm điểm
+      const insertTime = Date.now()
       const attemptResult = await db.collection('testAttempt').insertOne({
         testId: testId,
         studentId: new ObjectId(studentId),
@@ -189,11 +208,13 @@ export async function POST(request: NextRequest) {
         autoGradedAt: new Date(), // Đánh dấu đã chấm tự động
         createdAt: new Date()
       })
+      console.log(`⏱️ TestAttempt insert time: ${Date.now() - insertTime}ms`)
       
       console.log(`✅ Test attempt saved with ID: ${attemptResult.insertedId}`)
     }
     
     // Lưu kết quả làm bài với điểm đã tính
+    const resultInsertTime = Date.now()
     const result = await db.collection('test-results').insertOne({
       testId,
       studentId,
@@ -212,26 +233,29 @@ export async function POST(request: NextRequest) {
       
       status: 'SUBMITTED'
     })
+    console.log(`⏱️ TestResult insert time: ${Date.now() - resultInsertTime}ms`)
 
     console.log(`✅ Test submitted with ${partialScoring ? 'partial' : 'no'} scoring:`)
     console.log(`   - Score: ${score}/10`)
     console.log(`   - Type: ${submissionType}`)
     console.log(`   - Partial: ${partialScoring ? 'Yes' : 'No'}`)
 
-    // Cleanup session sau khi submit thành công
-    const cleanupResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/test-session/cleanup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        studentId,
-        testId,
-        reason: submissionType === 'MANUAL' ? 'MANUAL_SUBMIT' : 'AUTO_SUBMIT',
-        timestamp: new Date().toISOString()
-      })
-    })
+    // Cleanup session sau khi submit thành công (skip for performance)
+    // const cleanupResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/test-session/cleanup`, {
+    //   method: 'POST',
+    //   headers: { 'Content-Type': 'application/json' },
+    //   body: JSON.stringify({
+    //     studentId,
+    //     testId,
+    //     reason: submissionType === 'MANUAL' ? 'MANUAL_SUBMIT' : 'AUTO_SUBMIT',
+    //     timestamp: new Date().toISOString()
+    //   })
+    // })
 
-    const cleanupResult = await cleanupResponse.json()
-    console.log(`🗑️ Session cleanup after submit:`, cleanupResult)
+    // const cleanupResult = await cleanupResponse.json()
+    // console.log(`🗑️ Session cleanup after submit:`, cleanupResult)
+    
+    console.log(`⏱️ Total submit time: ${Date.now() - startTime}ms`)
 
     return NextResponse.json({ 
       success: true, 
@@ -243,6 +267,10 @@ export async function POST(request: NextRequest) {
         total,
         partialScoring,
         submissionType
+      },
+      performance: {
+        totalTime: Date.now() - startTime,
+        message: 'Submit optimized for speed'
       }
     })
 
