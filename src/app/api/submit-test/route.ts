@@ -1,55 +1,129 @@
 // src/app/api/submit-test/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
-import { scoringUtils } from '@/app/utils/testUtils'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
-// 🎯 Tính điểm partial - chấm số câu đã làm
-const calculatePartialScore = (
+// 🎯 Thuật toán chấm điểm tự động theo yêu cầu mới
+function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAnswer: any): boolean {
+  switch (questionType) {
+    case '1A': {
+      // Câu hỏi 1 đáp án đúng
+      const selected = typeof selectedAnswer === 'string' ? selectedAnswer.trim() : String(selectedAnswer).trim()
+      const correct = typeof correctAnswer === 'string' ? correctAnswer.trim() : String(correctAnswer).trim()
+      
+      console.log(`🔍 1A Question - Selected: "${selected}", Correct: "${correct}"`)
+      return selected === correct
+    }
+    
+    case '2A': {
+      // Câu hỏi nhiều đáp án đúng - CHO PHÉP ĐIỂM TỪNG PHẦN
+      if (!Array.isArray(selectedAnswer) || !Array.isArray(correctAnswer)) {
+        console.log(`❌ 2A Question - Invalid format. Selected: ${typeof selectedAnswer}, Correct: ${typeof correctAnswer}`)
+        return false
+      }
+      
+      // Chuẩn hóa các giá trị trong mảng (normalize whitespace)
+      const normalizeText = (text: string) => String(text).replace(/\s+/g, ' ').trim()
+      const selectedSet = new Set(selectedAnswer.map(item => normalizeText(item)))
+      const correctSet = new Set(correctAnswer.map(item => normalizeText(item)))
+      
+      console.log(`🔍 2A Question - Selected Set:`, [...selectedSet], `Correct Set:`, [...correctSet])
+      
+      // Tính số đáp án đúng và sai
+      let correctCount = 0
+      let wrongCount = 0
+      
+      // Đếm số đáp án chọn đúng
+      selectedSet.forEach(selected => {
+        if (correctSet.has(selected)) {
+          correctCount++
+        } else {
+          wrongCount++
+        }
+      })
+      
+      console.log(`🔍 2A Question - Correct: ${correctCount}, Wrong: ${wrongCount}, Total correct answers: ${correctSet.size}`)
+      
+      // Logic: có ít nhất 1 đáp án đúng thì được điểm
+      return correctCount > 0
+    }
+    
+    case 'FORM': {
+      // Câu hỏi điền khuyết - cần chấm thủ công
+      console.log(`🔍 FORM Question - Needs manual grading`)
+      return false
+    }
+    
+    case 'WRITING': {
+      // Câu hỏi tự luận - cần chấm thủ công
+      console.log(`🔍 WRITING Question - Needs manual grading`)
+      return false
+    }
+    
+    default: {
+      console.log(`❌ Unknown question type: ${questionType}`)
+      return false
+    }
+  }
+}
+
+// 🎯 Tính điểm dựa trên logic mới
+const calculateTestScore = (
   answers: Record<string, any>, 
   shuffledQuestions: any[]
-): { score: number, correct: number, answered: number, total: number } => {
+): { score: number, correct: number, answered: number, total: number, answersArray: any[] } => {
   let correct = 0
   let answered = 0
   const total = shuffledQuestions.length
-
-  // Convert answers object to array format
   const answersArray: any[] = []
-  
+
+  console.log(`🎯 Starting grade calculation for ${total} questions`)
+
   Object.entries(answers).forEach(([questionIndex, selectedAnswer]) => {
-    if (selectedAnswer) { // Chỉ tính những câu đã trả lời
+    if (selectedAnswer !== null && selectedAnswer !== undefined && selectedAnswer !== '') {
       answered++
       const questionData = shuffledQuestions[parseInt(questionIndex)]
       
       if (questionData) {
+        const questionType = questionData.type || '1A'
+        console.log(`\n🔍 Grading question ${questionIndex} (Type: ${questionType})`)
+        
+        // Chấm điểm tự động cho các loại câu hỏi
+        let isCorrect = false
+        let needsManualGrading = false
+        
+        if (questionType === '1A' || questionType === '2A') {
+          isCorrect = calculateAutoGrade(questionType, selectedAnswer, questionData.correctAnswer)
+          if (isCorrect) correct++
+        } else {
+          // FORM và WRITING cần chấm thủ công
+          needsManualGrading = true
+        }
+
         answersArray.push({
-          questionId: questionData.originalId,
+          questionId: questionData.originalId || questionData.id || String(questionIndex),
           selectedAnswer: selectedAnswer,
-          questionIndex: parseInt(questionIndex)
+          questionType: questionType,
+          isCorrect: isCorrect,
+          needsManualGrading: needsManualGrading,
+          question: questionData.question
         })
+
+        console.log(`✅ Question ${questionIndex} - ${isCorrect ? 'CORRECT' : needsManualGrading ? 'NEEDS MANUAL GRADING' : 'INCORRECT'}`)
       }
     }
   })
 
-  // Sử dụng existing scoring logic
-  if (answersArray.length > 0) {
-    // Convert shuffledQuestions to format expected by scoringUtils
-    const questionsForScoring = shuffledQuestions.map(q => ({
-      _id: q.originalId,
-      questionType: q.questionType,
-      correctAnswer: Array.isArray(q.correctAnswerText) ? q.correctAnswerText[0] : q.correctAnswerText,
-      correctAnswer2: Array.isArray(q.correctAnswerText) && q.correctAnswerText.length > 1 ? q.correctAnswerText[1] : null
-    }))
-    
-    const result = scoringUtils.calculateScore(answersArray, questionsForScoring)
-    correct = result.correct
-  }
-
-  // Tính điểm dựa trên tổng số câu (không chỉ câu đã làm)
-  const score = Math.round((correct / total) * 10 * 10) / 10
+  // Tính điểm cuối cùng (thang điểm 10)
+  const score = Math.round((correct / total) * 10 * 100) / 100
   
-  return { score, correct, answered, total }
+  console.log(`\n📊 Grading Summary:`)
+  console.log(`- Answered: ${answered}/${total}`)
+  console.log(`- Correct: ${correct}/${total}`)
+  console.log(`- Final Score: ${score}/10`)
+  
+  return { score, correct, answered, total, answersArray }
 }
 
 export async function POST(request: NextRequest) {
@@ -72,18 +146,51 @@ export async function POST(request: NextRequest) {
     })
 
     if (session && session.shuffledQuestions) {
-      // Tính điểm cho số câu đã làm (partial scoring)
-      const scoring = calculatePartialScore(answers || {}, session.shuffledQuestions)
+      console.log('🔍 Debug session data:', {
+        hasShuffledQuestions: !!session.shuffledQuestions,
+        questionsCount: session.shuffledQuestions?.length,
+        firstQuestionPreview: session.shuffledQuestions?.[0] ? {
+          id: session.shuffledQuestions[0]._id,
+          question: session.shuffledQuestions[0].question?.substring(0, 50),
+          type: session.shuffledQuestions[0].type,
+          hasCorrectAnswer: !!session.shuffledQuestions[0].correctAnswer,
+          correctAnswer: session.shuffledQuestions[0].correctAnswer
+        } : null
+      })
+      
+      // Tính điểm với logic chấm điểm mới
+      const scoring = calculateTestScore(answers || {}, session.shuffledQuestions)
       score = scoring.score
       correct = scoring.correct
       answered = scoring.answered
       total = scoring.total
       partialScoring = true
 
-      console.log(`📊 Partial Scoring for ${studentId}/${testId}:`)
+      console.log(`📊 Auto Grading for ${studentId}/${testId}:`)
       console.log(`   - Answered: ${answered}/${total} questions`)
-      console.log(`   - Correct: ${correct}/${answered} answered questions`)
-      console.log(`   - Final Score: ${score}/10 (based on ${correct}/${total} total questions)`)
+      console.log(`   - Correct: ${correct}/${total} questions`)
+      console.log(`   - Final Score: ${score}/10`)
+      
+      // Lưu kết quả vào testAttempt collection với answers đã được chấm điểm
+      const attemptResult = await db.collection('testAttempt').insertOne({
+        testId: testId,
+        studentId: new ObjectId(studentId),
+        studentName: session.studentName || 'Unknown Student',
+        answers: scoring.answersArray, // Answers đã có thông tin chấm điểm
+        score: score,
+        correctAnswers: correct,
+        totalQuestions: total,
+        answeredQuestions: answered,
+        startTime: session.startTime || new Date(),
+        endTime: new Date(),
+        status: 'completed',
+        submissionType: submissionType,
+        violations: violations || [],
+        autoGradedAt: new Date(), // Đánh dấu đã chấm tự động
+        createdAt: new Date()
+      })
+      
+      console.log(`✅ Test attempt saved with ID: ${attemptResult.insertedId}`)
     }
     
     // Lưu kết quả làm bài với điểm đã tính

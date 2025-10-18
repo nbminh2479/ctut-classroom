@@ -20,7 +20,7 @@ export async function GET(
   try {
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
-    const classroomId = params.id
+    const classroomId = (await params).id
 
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
@@ -37,31 +37,34 @@ export async function GET(
       }, { status: 404 })
     }
 
-    // Build query - lấy tests thuộc classroom này HOẶC tests của teacher này (fallback)
-    const queries = []
+    // Build optimized query - ưu tiên performance
+    let query: any
     
-    // Query 1: Tests có classroomId match
-    queries.push({
-      $or: [
-        { classroomId: new ObjectId(classroomId) }, // ObjectId format
-        { classroomId: classroomId }  // String format (backward compatibility)
-      ]
-    })
-    
-    // Query 2: Nếu có teacherId, lấy tất cả tests của teacher này (fallback cho tests cũ không có classroomId)
     if (teacherId) {
-      queries.push({
-        createdBy: new ObjectId(teacherId),
+      // Query đơn giản hơn: lấy tests của classroom này HOẶC tests của teacher chưa assign classroom
+      query = {
         $or: [
-          { classroomId: { $exists: false } }, // Tests cũ không có classroomId
-          { classroomId: null }
-        ]
-      })
-    }
-    
-    const query: any = {
-      $or: queries,
-      isDeleted: { $ne: true }
+          { classroomId: classroomId }, // String format
+          { classroomId: new ObjectId(classroomId) }, // ObjectId format
+          { 
+            createdBy: teacherId, // String format (most common)
+            $or: [
+              { classroomId: { $exists: false } },
+              { classroomId: null }
+            ]
+          }
+        ],
+        isDeleted: { $ne: true }
+      }
+    } else {
+      // Fallback query đơn giản
+      query = {
+        $or: [
+          { classroomId: classroomId },
+          { classroomId: new ObjectId(classroomId) }
+        ],
+        isDeleted: { $ne: true }
+      }
     }
 
     console.log('🔍 Fetching tests for classroom:', {
@@ -70,22 +73,7 @@ export async function GET(
       query
     })
 
-    // Debug: First check all tests to see data structure
-    const allTests = await db.collection('test')
-      .find({})
-      .limit(5)
-      .toArray()
-    
-    console.log('🧪 Sample tests in database:', allTests.map(t => ({
-      id: t._id,
-      title: t.title,
-      classroomId: t.classroomId,
-      classroomIdType: typeof t.classroomId,
-      createdBy: t.createdBy,
-      createdByType: typeof t.createdBy
-    })))
-
-    // Get tests for this classroom
+    // Get tests for this classroom (removed expensive debug query)
     const tests = await db.collection('test').find(query)
       .sort({ createdAt: -1 })
       .toArray()
@@ -109,7 +97,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const classroomId = params.id
+    const classroomId = (await params).id
     const body = await request.json()
     
     const mongoClient = await getMongoClient()

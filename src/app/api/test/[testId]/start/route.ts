@@ -380,8 +380,9 @@ export async function POST(
           question: question.question || 'Câu hỏi không xác định',
           type: question.type || '1A',
           answers: Array.isArray(question.answer) ? question.answer : [], // Sửa thành 'answers'
+          correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Cần để chấm điểm ***
           image: processedImage,
-          // Không trả về correctAnswer cho học sinh
+          // Không trả về correctAnswer cho học sinh trong response
           index: index,
           // Metadata để tracking
           originalId: question._id,
@@ -459,13 +460,19 @@ export async function POST(
     console.log(`✅ Created new session with ${processedQuestions.length} questions`)
     console.log(`📝 Session saved to test_restore with ID: ${insertResult.insertedId}`)
 
+    // Tạo version clean cho client (không có correctAnswer)
+    const clientQuestions = processedQuestions.map(q => {
+      const { correctAnswer, ...cleanQuestion } = q
+      return cleanQuestion
+    })
+
     return NextResponse.json({
       success: true,
       action: 'NEW',
       session: {
         ...sessionData,
         _id: insertResult.insertedId,
-        shuffledQuestions: processedQuestions
+        shuffledQuestions: clientQuestions // Version clean cho client
       },
       message: `Bài kiểm tra "${testConfig?.title || 'Không xác định'}" với ${processedQuestions.length} câu đã sẵn sàng`
     })
@@ -477,7 +484,7 @@ export async function POST(
     console.error('Error details:', {
       message: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : null,
-      testId: await params.then(p => p.testId),
+      testId: (await params).testId,
       timestamp: new Date().toISOString()
     })
     

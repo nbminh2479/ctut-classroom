@@ -132,6 +132,10 @@ export default function OnlineClassroomContent() {
   const [loadingMaterials, setLoadingMaterials] = useState(false)
   const [loadingClassrooms, setLoadingClassrooms] = useState(true)
   const [loadingLessons, setLoadingLessons] = useState(false)
+  
+  // Cache tracking to avoid unnecessary API calls
+  const [loadedTabs, setLoadedTabs] = useState<Set<string>>(new Set())
+  
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showCreateClassroomModal, setShowCreateClassroomModal] = useState(false)
@@ -354,14 +358,52 @@ export default function OnlineClassroomContent() {
   }, [searchParams, classrooms, selectedClassroom])
 
   useEffect(() => {
-    if (selectedClassroom) {
-      fetchLessons()
-      fetchStudents()
-      fetchAnnouncements()
-      fetchMeetings()
-      fetchTests()
+    if (selectedClassroom && activeTab) {
+      const cacheKey = `${selectedClassroom._id}-${activeTab}`
+      
+      // Only load if not already cached
+      if (!loadedTabs.has(cacheKey)) {
+        switch (activeTab) {
+          case 'lessons':
+            fetchLessons()
+            break
+          case 'tests':
+            fetchTests()
+            break
+          case 'students':
+            fetchStudents()
+            break
+          case 'announcements':
+            fetchAnnouncements()
+            break
+          case 'meetings':
+            fetchMeetings()
+            break
+          // 'settings' doesn't need API call
+        }
+        // Mark this tab as loaded
+        setLoadedTabs(prev => new Set(prev).add(cacheKey))
+      }
     }
-  }, [selectedClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchTests])
+  }, [selectedClassroom, activeTab, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchTests, loadedTabs])
+
+  // Load tests by default when classroom is selected (most important)
+  useEffect(() => {
+    if (selectedClassroom && !activeTab) {
+      const cacheKey = `${selectedClassroom._id}-tests`
+      if (!loadedTabs.has(cacheKey)) {
+        fetchTests() // Default tab
+        setLoadedTabs(prev => new Set(prev).add(cacheKey))
+      }
+    }
+  }, [selectedClassroom, activeTab, fetchTests, loadedTabs])
+  
+  // Clear cache when classroom changes
+  useEffect(() => {
+    if (selectedClassroom) {
+      setLoadedTabs(new Set()) // Reset cache for new classroom
+    }
+  }, [selectedClassroom])
 
   useEffect(() => {
     if (selectedLesson) {
@@ -1511,11 +1553,59 @@ export default function OnlineClassroomContent() {
                                 <span className="text-sm font-medium text-gray-900">{test.title}</span>
                               </div>
                               <div className={`px-2 py-1 rounded-full text-xs ${
-                                test.isActive 
-                                  ? 'bg-green-100 text-green-700' 
-                                  : 'bg-gray-100 text-gray-700'
+                                (() => {
+                                  // For teachers: show active/inactive status
+                                  if (user?.role === 'teacher') {
+                                    return test.isActive 
+                                      ? 'bg-green-100 text-green-700' 
+                                      : 'bg-gray-100 text-gray-700'
+                                  }
+                                  
+                                  // For students: check if test has ended based on endDate
+                                  if (user?.role === 'student') {
+                                    const now = new Date()
+                                    const hasEndDate = test.endDate
+                                    const isExpired = hasEndDate && now > new Date(test.endDate)
+                                    
+                                    if (isExpired) {
+                                      return 'bg-red-100 text-red-700'
+                                    } else if (test.isActive) {
+                                      return 'bg-green-100 text-green-700'
+                                    } else {
+                                      return 'bg-gray-100 text-gray-700'
+                                    }
+                                  }
+                                  
+                                  // Default fallback
+                                  return test.isActive 
+                                    ? 'bg-green-100 text-green-700' 
+                                    : 'bg-gray-100 text-gray-700'
+                                })()
                               }`}>
-                                {test.isActive ? 'Đang mở' : 'Đã đóng'}
+                                {(() => {
+                                  // For teachers: show active/inactive status
+                                  if (user?.role === 'teacher') {
+                                    return test.isActive ? 'Đang mở' : 'Đã đóng'
+                                  }
+                                  
+                                  // For students: check if test has ended based on endDate
+                                  if (user?.role === 'student') {
+                                    const now = new Date()
+                                    const hasEndDate = test.endDate
+                                    const isExpired = hasEndDate && now > new Date(test.endDate)
+                                    
+                                    if (isExpired) {
+                                      return 'Đã đóng'
+                                    } else if (test.isActive) {
+                                      return 'Đang mở'
+                                    } else {
+                                      return 'Chưa mở'
+                                    }
+                                  }
+                                  
+                                  // Default fallback
+                                  return test.isActive ? 'Đang mở' : 'Đã đóng'
+                                })()}
                               </div>
                             </div>
                             
@@ -1534,13 +1624,26 @@ export default function OnlineClassroomContent() {
 
                             <div className="flex gap-2">
                               {user?.role === 'student' ? (
-                                <button
-                                  onClick={() => handleTakeTest(test._id)}
-                                  className="flex-1 bg-blue-600 text-white px-3 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
-                                  disabled={!test.isActive}
-                                >
-                                  {test.isActive ? 'Làm bài' : 'Đã đóng'}
-                                </button>
+                                (() => {
+                                  const now = new Date()
+                                  const hasEndDate = test.endDate
+                                  const isExpired = hasEndDate && now > new Date(test.endDate)
+                                  const canTakeTest = test.isActive && !isExpired
+                                  
+                                  return (
+                                    <button
+                                      onClick={() => handleTakeTest(test._id)}
+                                      className={`flex-1 px-3 py-2 rounded text-sm transition-colors ${
+                                        canTakeTest
+                                          ? 'bg-blue-600 text-white hover:bg-blue-700'
+                                          : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                      }`}
+                                      disabled={!canTakeTest}
+                                    >
+                                      {isExpired ? 'Đã đóng' : (test.isActive ? 'Làm bài' : 'Chưa mở')}
+                                    </button>
+                                  )
+                                })()
                               ) : (
                                 <>
                                   <button

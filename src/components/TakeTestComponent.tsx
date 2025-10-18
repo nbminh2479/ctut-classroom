@@ -401,8 +401,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   type="radio"
                   name={`question-${currentQuestionIndex}`}
                   value={answerIndex}
-                  checked={currentAnswer === answerIndex.toString()}
-                  onChange={() => handleAnswerSelect(answerIndex.toString(), currentQuestion.type || '1A')}
+                  checked={currentAnswer === currentQuestion.answers[answerIndex]}
+                  onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
                   className="mt-1"
                 />
                 <span className="flex-1 text-gray-800">
@@ -427,7 +427,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <label
                 key={answerIndex}
                 className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                  Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())
+                  Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
                     ? 'bg-green-50 border-green-300'
                     : 'border-gray-200'
                 }`}
@@ -435,8 +435,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <input
                   type="checkbox"
                   value={answerIndex}
-                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())}
-                  onChange={() => handleAnswerSelect(answerIndex.toString(), currentQuestion.type || '2A')}
+                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])}
+                  onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
                   className="mt-1"
                 />
                 <span className="flex-1 text-gray-800">

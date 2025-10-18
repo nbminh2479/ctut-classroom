@@ -19,7 +19,7 @@ export async function PUT(
 ) {
   try {
     const { isActive } = await request.json()
-    const testId = params.testId
+    const testId = (await params).testId
 
     if (!testId || !ObjectId.isValid(testId)) {
       return NextResponse.json({

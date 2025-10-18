@@ -38,7 +38,7 @@ export async function GET(
     return NextResponse.json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
-      testId: await params.then(p => p.testId),
+      testId: (await params).testId,
       timestamp: new Date().toISOString()
     }, { status: 500 })
   } finally {
