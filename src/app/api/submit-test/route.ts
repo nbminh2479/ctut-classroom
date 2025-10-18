@@ -4,7 +4,51 @@ import { MongoClient, ObjectId } from 'mongodb'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
-// 🎯 Thuật toán chấm điểm tự động theo yêu cầu mới
+// � Helper function để map shuffled answer về original answer
+function mapShuffledAnswerToOriginal(selectedAnswer: any, questionData: any): any {
+  console.log('🔄 Starting answer mapping:', {
+    selectedAnswer,
+    hasMapping: !!questionData.answerMapping,
+    hasOriginalAnswers: !!questionData.originalAnswers,
+    shuffledAnswers: questionData.answers,
+    answerMapping: questionData.answerMapping
+  })
+  
+  if (!questionData.answerMapping || !questionData.originalAnswers) {
+    // Nếu không có mapping (câu hỏi không shuffle), trả về as-is
+    console.log('⚠️ No mapping data, returning as-is')
+    return selectedAnswer
+  }
+  
+  if (Array.isArray(selectedAnswer)) {
+    // For 2A questions (multiple answers)
+    return selectedAnswer.map(answer => {
+      const shuffledIndex = questionData.answers.indexOf(answer)
+      console.log(`🔄 Mapping 2A answer "${answer}": shuffledIndex=${shuffledIndex}`)
+      if (shuffledIndex !== -1 && questionData.originalAnswers[questionData.answerMapping[shuffledIndex]]) {
+        const mapped = questionData.originalAnswers[questionData.answerMapping[shuffledIndex]]
+        console.log(`✅ Mapped "${answer}" → "${mapped}"`)
+        return mapped
+      }
+      console.log(`⚠️ No mapping found for "${answer}", keeping as-is`)
+      return answer
+    })
+  } else {
+    // For 1A questions (single answer)
+    const shuffledIndex = questionData.answers.indexOf(selectedAnswer)
+    console.log(`🔄 Mapping 1A answer "${selectedAnswer}": shuffledIndex=${shuffledIndex}`)
+    
+    if (shuffledIndex !== -1 && questionData.originalAnswers[questionData.answerMapping[shuffledIndex]]) {
+      const mapped = questionData.originalAnswers[questionData.answerMapping[shuffledIndex]]
+      console.log(`✅ Mapped "${selectedAnswer}" → "${mapped}"`)
+      return mapped
+    }
+    console.log(`⚠️ No mapping found for "${selectedAnswer}", keeping as-is`)
+    return selectedAnswer
+  }
+}
+
+// �🎯 Thuật toán chấm điểm tự động theo yêu cầu mới
 function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAnswer: any): boolean {
   switch (questionType) {
     case '1A': {
@@ -144,12 +188,23 @@ const calculateTestScore = (
         const questionType = questionData.type || '1A'
         console.log(`\n🔍 Grading question ${questionIndex} (Type: ${questionType})`)
         
+        // 🎲 Map shuffled answer về original answer để so sánh
+        const originalSelectedAnswer = mapShuffledAnswerToOriginal(selectedAnswer, questionData)
+        
+        console.log(`🔄 Answer mapping:`, {
+          shuffled: selectedAnswer,
+          mapped: originalSelectedAnswer,
+          correctAnswer: questionData.correctAnswer,
+          hasMapping: !!questionData.answerMapping
+        })
+        
         // Chấm điểm tự động cho các loại câu hỏi
         let isCorrect = false
         let needsManualGrading = false
         
         if (questionType === '1A' || questionType === '2A') {
-          isCorrect = calculateAutoGrade(questionType, selectedAnswer, questionData.correctAnswer)
+          // Sử dụng mapped answer để so sánh với correctAnswer
+          isCorrect = calculateAutoGrade(questionType, originalSelectedAnswer, questionData.correctAnswer)
           if (isCorrect) correct++
         } else {
           // FORM và WRITING cần chấm thủ công
@@ -158,7 +213,8 @@ const calculateTestScore = (
 
         answersArray.push({
           questionId: questionData.originalId || questionData.id || String(questionIndex),
-          selectedAnswer: selectedAnswer,
+          selectedAnswer: selectedAnswer, // Giữ shuffled answer trong record
+          originalAnswer: originalSelectedAnswer, // Thêm mapped answer
           questionType: questionType,
           isCorrect: isCorrect,
           needsManualGrading: needsManualGrading,

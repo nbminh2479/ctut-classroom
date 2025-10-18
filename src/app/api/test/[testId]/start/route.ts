@@ -383,7 +383,7 @@ export async function POST(
       }))
     })
     
-    // Xử lý từng câu hỏi để chuẩn bị cho học sinh
+    // 🔄 Xử lý từng câu hỏi với TRUE RANDOM answer shuffling
     const processedQuestions = shuffledQuestions
       .filter(question => question != null) // Đảm bảo question không null/undefined
       .map((question: any, index: number) => {
@@ -392,14 +392,33 @@ export async function POST(
           ? (question.image.startsWith('data:') ? question.image : question.image)
           : null
 
+        // 🎲 SHUFFLE ANSWERS: Tạo thứ tự đáp án random cho mỗi câu
+        const originalAnswers = Array.isArray(question.answer) ? question.answer : []
+        const shuffledAnswers = testConfig.randomizeQuestions 
+          ? shuffleArrayRandom([...originalAnswers]) // True random cho mỗi attempt
+          : originalAnswers
+        
+        //  Track answer mapping để chấm điểm đúng
+        const answerMapping = shuffledAnswers.map((shuffledAnswer: string) => 
+          originalAnswers.indexOf(shuffledAnswer)
+        )
+        
+        console.log(`🔄 Question ${index + 1} answer shuffle:`, {
+          original: originalAnswers,
+          shuffled: shuffledAnswers,
+          mapping: answerMapping,
+          correctAnswer: question.correctAnswer
+        })
+
         return {
           _id: question._id || `temp_${index}`,
           question: question.question || 'Câu hỏi không xác định',
           type: question.type || '1A',
-          answers: Array.isArray(question.answer) ? question.answer : [], // Sửa thành 'answers'
-          correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Cần để chấm điểm ***
+          answers: shuffledAnswers, // 🎲 Shuffled answers
+          correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Giữ nguyên correct answer ***
+          originalAnswers: originalAnswers, // Backup for grading
+          answerMapping: answerMapping, // Map shuffled → original index
           image: processedImage,
-          // Không trả về correctAnswer cho học sinh trong response
           index: index,
           // Metadata để tracking
           originalId: question._id,
