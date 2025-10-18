@@ -34,6 +34,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const [uploadedFiles, setUploadedFiles] = useState<{[key: number]: File[]}>({}) // Store uploaded files
   const [writingTexts, setWritingTexts] = useState<{[key: number]: string}>({}) // Store essay texts
   
+  // 🎨 New UI states
+  const [viewMode, setViewMode] = useState<'single' | 'multiple'>('single') // View mode toggle
+  const [questionsPerPage] = useState(5) // Number of questions in multiple view
+  const [currentPageIndex, setCurrentPageIndex] = useState(0) // For multiple view pagination
+  
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
@@ -270,8 +275,214 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const goToQuestion = (index: number) => {
     if (index >= 0 && index < totalQuestions) {
       setCurrentQuestionIndex(index)
+      // Update page index for multiple view
+      if (viewMode === 'multiple') {
+        setCurrentPageIndex(Math.floor(index / questionsPerPage))
+      }
     }
   }
+
+  // 🎨 Helper function for multiple questions view
+  const getCurrentPageQuestions = () => {
+    const startIndex = currentPageIndex * questionsPerPage
+    const endIndex = Math.min(startIndex + questionsPerPage, totalQuestions)
+    return questions.slice(startIndex, endIndex).map((question, relativeIndex) => ({
+      ...question,
+      absoluteIndex: startIndex + relativeIndex
+    }))
+  }
+
+  // 🎨 Navigate pages in multiple view
+  const goToPage = (pageIndex: number) => {
+    const maxPage = Math.ceil(totalQuestions / questionsPerPage) - 1
+    if (pageIndex >= 0 && pageIndex <= maxPage) {
+      setCurrentPageIndex(pageIndex)
+    }
+  }
+
+  // 🎨 Render question content for specific index
+  const renderQuestionContentForIndex = (questionIndex: number) => {
+    const question = questions[questionIndex];
+    if (!question) return null;
+
+    const questionType = (question.type || '1A').toUpperCase()
+    const rawAnswer = selectedAnswers[questionIndex]
+    const currentAnswer = parseAnswerForDisplay(rawAnswer)
+
+    switch (questionType) {
+      case '1A': // Single choice
+        return (
+          <div className="space-y-3">
+            {(sessionData.answerOrders?.[questionIndex] || 
+              question.answers?.map((_: any, idx: number) => idx) || []
+            ).map((answerIndex: number) => (
+              <label
+                key={answerIndex}
+                className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  currentAnswer === question.answers[answerIndex]
+                    ? 'bg-blue-50 border-blue-300'
+                    : 'border-gray-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`question-${questionIndex}`}
+                  value={answerIndex}
+                  checked={currentAnswer === question.answers[answerIndex]}
+                  onChange={() => {
+                    const oldIndex = currentQuestionIndex;
+                    setCurrentQuestionIndex(questionIndex);
+                    handleAnswerSelect(question.answers[answerIndex], question.type || '1A');
+                    setCurrentQuestionIndex(oldIndex);
+                  }}
+                  className="mt-1"
+                />
+                <span className="flex-1 text-gray-800 select-none">
+                  {String.fromCharCode(65 + answerIndex)}. {question.answers[answerIndex]}
+                </span>
+              </label>
+            ))}
+          </div>
+        )
+
+      case '2A': // Multiple choice
+        return (
+          <div className="space-y-3">
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <span className="text-blue-700 text-sm font-medium">
+                📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
+              </span>
+            </div>
+            {(sessionData.answerOrders?.[questionIndex] || 
+              question.answers?.map((_: any, idx: number) => idx) || []
+            ).map((answerIndex: number) => (
+              <label
+                key={answerIndex}
+                className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                    ? 'bg-green-50 border-green-300'
+                    : 'border-gray-200'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  value={answerIndex}
+                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])}
+                  onChange={() => {
+                    const oldIndex = currentQuestionIndex;
+                    setCurrentQuestionIndex(questionIndex);
+                    handleAnswerSelect(question.answers[answerIndex], question.type || '2A');
+                    setCurrentQuestionIndex(oldIndex);
+                  }}
+                  className="mt-1"
+                />
+                <span className="flex-1 text-gray-800 select-none">
+                  {String.fromCharCode(65 + answerIndex)}. {question.answers[answerIndex]}
+                </span>
+              </label>
+            ))}
+          </div>
+        )
+
+      case 'FORM': // Fill-in form
+        return (
+          <div className="space-y-4">
+            <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <span className="text-green-700 text-sm font-medium">
+                📝 Câu hỏi điền form - Vui lòng điền thông tin
+              </span>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Câu trả lời của bạn:
+              </label>
+              <input
+                type="text"
+                placeholder="Nhập câu trả lời..."
+                value={currentAnswer || ''}
+                onChange={(e) => {
+                  const oldIndex = currentQuestionIndex;
+                  setCurrentQuestionIndex(questionIndex);
+                  handleAnswerSelect(e.target.value, question.type || 'FORM');
+                  setCurrentQuestionIndex(oldIndex);
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+              />
+            </div>
+          </div>
+        )
+
+      case 'WRITING': // Essay with file upload
+        return (
+          <div className="space-y-6">
+            <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+              <span className="text-purple-700 text-sm font-medium">
+                ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
+              </span>
+            </div>
+            
+            {/* Math-enabled text editor */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">Nội dung bài làm:</label>
+              <MathEditor
+                value={writingTexts[questionIndex] || currentAnswer?.text || ''}
+                onChange={(value) => {
+                  const oldIndex = currentQuestionIndex;
+                  setCurrentQuestionIndex(questionIndex);
+                  handleWritingTextChange(value);
+                  setCurrentQuestionIndex(oldIndex);
+                }}
+                placeholder="Nhập nội dung bài làm... Sử dụng $công thức$ cho toán học"
+              />
+            </div>
+
+            {/* File upload */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">Nộp file (tùy chọn):</label>
+              <input
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx"
+                onChange={(e) => {
+                  if (e.target.files) {
+                    const oldIndex = currentQuestionIndex;
+                    setCurrentQuestionIndex(questionIndex);
+                    handleFileUpload(e.target.files);
+                    setCurrentQuestionIndex(oldIndex);
+                  }
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              />
+              <div className="text-xs text-gray-500">
+                Hỗ trợ: JPG, PNG, GIF, PDF, DOC, DOCX. Tối đa 5MB tổng cộng.
+              </div>
+
+              {/* Show uploaded files */}
+              {uploadedFiles[questionIndex]?.length > 0 && (
+                <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                  <div className="text-sm font-medium text-gray-700 mb-2">File đã tải lên:</div>
+                  <div className="space-y-2">
+                    {uploadedFiles[questionIndex].map((file, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 bg-white border border-gray-200 rounded">
+                        <div className="flex items-center gap-2 text-sm text-gray-700">
+                          <span>📎</span>
+                          <span className="font-medium">{file.name}</span>
+                          <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                        </div>
+                        <span className="text-xs text-green-600 font-medium">✓ Đã lưu</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+
+      default:
+        return null;
+    }
+  };
 
   // ⏰ Auto submit when time expires
   const handleAutoSubmit = useCallback(async () => {
@@ -592,8 +803,35 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         <div className="flex items-center gap-4">
           <h1 className="text-xl font-bold text-gray-800">{sessionData.testTitle}</h1>
           <span className="px-2 py-1 text-sm border rounded">
-            Câu {currentQuestionIndex + 1}/{totalQuestions}
+            {viewMode === 'single' 
+              ? `Câu ${currentQuestionIndex + 1}/${totalQuestions}`
+              : `Trang ${currentPageIndex + 1}/${Math.ceil(totalQuestions / questionsPerPage)}`
+            }
           </span>
+          
+          {/* 🎨 View Mode Toggle */}
+          <div className="flex items-center gap-1 bg-white rounded-lg p-1 shadow-sm border">
+            <button
+              onClick={() => setViewMode('single')}
+              className={`px-3 py-1 rounded text-sm font-medium transition-all duration-200 ${
+                viewMode === 'single' 
+                  ? 'bg-blue-500 text-white shadow-sm' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              📄 1 câu
+            </button>
+            <button
+              onClick={() => setViewMode('multiple')}
+              className={`px-3 py-1 rounded text-sm font-medium transition-all duration-200 ${
+                viewMode === 'multiple' 
+                  ? 'bg-blue-500 text-white shadow-sm' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              📋 5 câu
+            </button>
+          </div>
         </div>
         
         <div className="flex items-center gap-4">
@@ -676,90 +914,224 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
         {/* Main question area */}
         <div className="lg:col-span-3">
-          <div className="bg-white border rounded-lg">
-            <div className="p-4 border-b">
-              <h3 className="text-lg font-medium">
-                Câu {currentQuestionIndex + 1}: {currentQuestion.question}
-              </h3>
-            </div>
-            <div className="p-4">
-              {renderQuestionContent()}
+          {viewMode === 'single' ? (
+            /* Single Question View */
+            <div className="bg-white border rounded-lg">
+              <div className="p-4 border-b">
+                <h3 className="text-lg font-medium">
+                  Câu {currentQuestionIndex + 1}: {currentQuestion.question}
+                </h3>
+              </div>
+              <div className="p-4">
+                {renderQuestionContent()}
 
-              {/* Navigation buttons */}
-              <div className="flex justify-between items-center mt-6 pt-4 border-t">
-                <button
-                  onClick={() => goToQuestion(currentQuestionIndex - 1)}
-                  disabled={currentQuestionIndex === 0}
-                  className={`px-4 py-2 rounded flex items-center gap-2 ${
-                    currentQuestionIndex === 0
-                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
-                >
-                  ← Câu trước
-                </button>
-
-                <div className="flex items-center gap-4">
-                  <span className="text-sm text-gray-600">
-                    {currentQuestionIndex + 1} / {totalQuestions}
-                  </span>
-                  
+                {/* Navigation buttons */}
+                <div className="flex justify-between items-center mt-6 pt-4 border-t">
                   <button
-                    onClick={() => setShowSubmitConfirm(true)}
-                    className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                    onClick={() => goToQuestion(currentQuestionIndex - 1)}
+                    disabled={currentQuestionIndex === 0}
+                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                      currentQuestionIndex === 0
+                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
                   >
-                    📤 Nộp bài
+                    ← Câu trước
+                  </button>
+
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-600">
+                      {currentQuestionIndex + 1} / {totalQuestions}
+                    </span>
+                    
+                    <button
+                      onClick={() => setShowSubmitConfirm(true)}
+                      className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 shadow-md transition-all duration-200"
+                    >
+                      📤 Nộp bài
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => goToQuestion(currentQuestionIndex + 1)}
+                    disabled={currentQuestionIndex === totalQuestions - 1}
+                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                      currentQuestionIndex === totalQuestions - 1
+                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    Câu sau →
                   </button>
                 </div>
-
-                <button
-                  onClick={() => goToQuestion(currentQuestionIndex + 1)}
-                  disabled={currentQuestionIndex === totalQuestions - 1}
-                  className={`px-4 py-2 rounded flex items-center gap-2 ${
-                    currentQuestionIndex === totalQuestions - 1
-                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
-                >
-                  Câu sau →
-                </button>
               </div>
             </div>
-          </div>
+          ) : (
+            /* Multiple Questions View */
+            <div className="space-y-6">
+              {getCurrentPageQuestions().map((question) => (
+                <div key={question.absoluteIndex} className="bg-white border rounded-lg shadow-sm">
+                  <div className="p-4 border-b bg-gray-50">
+                    <h3 className="text-lg font-medium">
+                      Câu {question.absoluteIndex + 1}: {question.question}
+                    </h3>
+                  </div>
+                  <div className="p-4">
+                    {renderQuestionContentForIndex(question.absoluteIndex)}
+                  </div>
+                </div>
+              ))}
+              
+              {/* Page navigation and submit */}
+              <div className="bg-white border rounded-lg p-4">
+                <div className="flex justify-between items-center">
+                  <button
+                    onClick={() => goToPage(currentPageIndex - 1)}
+                    disabled={currentPageIndex === 0}
+                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                      currentPageIndex === 0
+                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    ← Trang trước
+                  </button>
+                  
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-600">
+                      Trang {currentPageIndex + 1}/{Math.ceil(totalQuestions / questionsPerPage)}
+                    </span>
+                    
+                    <button
+                      onClick={() => setShowSubmitConfirm(true)}
+                      className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 shadow-md transition-all duration-200"
+                    >
+                      📤 Nộp bài
+                    </button>
+                  </div>
+                  
+                  <button
+                    onClick={() => goToPage(currentPageIndex + 1)}
+                    disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
+                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                      currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
+                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    Trang sau →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Submit confirmation modal */}
+      {/* Submit confirmation modal with Glassmorphism */}
       {showSubmitConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg w-full max-w-md mx-4">
-            <div className="p-4 border-b">
-              <h3 className="text-lg font-medium">Xác nhận nộp bài</h3>
-            </div>
-            <div className="p-4">
-              <p className="text-gray-600 mb-4">
-                Bạn đã làm <strong>{answeredCount}/{totalQuestions}</strong> câu hỏi.
-                <br />
-                Bạn có chắc chắn muốn nộp bài?
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowSubmitConfirm(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  onClick={handleManualSubmit}
-                  disabled={isSubmitting}
-                  className={`flex-1 px-4 py-2 rounded ${
-                    isSubmitting
-                      ? 'bg-gray-400 text-white cursor-not-allowed'
-                      : 'bg-green-600 text-white hover:bg-green-700'
-                  }`}
-                >
-                  {isSubmitting ? 'Đang nộp...' : 'Nộp bài'}
-                </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Glassmorphism background overlay */}
+          <div 
+            className="absolute inset-0 bg-gradient-to-br from-blue-400/30 via-purple-500/20 to-pink-500/30 backdrop-blur-md"
+            onClick={() => setShowSubmitConfirm(false)}
+          />
+          
+          {/* Modal content with glassmorphism */}
+          <div className="relative bg-white/20 backdrop-blur-xl border border-white/30 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+            {/* Gradient background overlay */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-transparent" />
+            
+            {/* Content */}
+            <div className="relative z-10">
+              {/* Header with gradient */}
+              <div className="p-6 border-b border-white/20 bg-gradient-to-r from-blue-500/10 to-purple-500/10">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-green-500/20 rounded-full">
+                    <span className="text-2xl">📤</span>
+                  </div>
+                  <h3 className="text-xl font-bold text-gray-800">
+                    Xác nhận nộp bài
+                  </h3>
+                </div>
+              </div>
+              
+              {/* Body */}
+              <div className="p-6">
+                {/* Stats card */}
+                <div className="mb-6 p-4 bg-white/30 backdrop-blur-sm rounded-xl border border-white/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">📊</span>
+                      <div>
+                        <div className="text-sm text-gray-600">Tiến độ làm bài</div>
+                        <div className="text-lg font-bold text-gray-800">
+                          {answeredCount}/{totalQuestions} câu
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-green-600">
+                        {Math.round((answeredCount / totalQuestions) * 100)}%
+                      </div>
+                      <div className="text-xs text-gray-500">hoàn thành</div>
+                    </div>
+                  </div>
+                  
+                  {/* Progress bar */}
+                  <div className="mt-3 w-full bg-white/20 rounded-full h-2 overflow-hidden">
+                    <div 
+                      className="h-full bg-gradient-to-r from-green-400 to-green-600 transition-all duration-300"
+                      style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}
+                    />
+                  </div>
+                </div>
+                
+                <div className="text-center mb-6">
+                  <p className="text-gray-700 text-lg">
+                    {answeredCount === totalQuestions ? (
+                      <>
+                        <span className="text-green-600 font-semibold">🎉 Hoàn thành!</span>
+                        <br />
+                        Bạn đã trả lời tất cả câu hỏi.
+                      </>
+                    ) : (
+                      <>
+                        Còn <span className="font-bold text-orange-600">{totalQuestions - answeredCount}</span> câu chưa làm.
+                        <br />
+                        Bạn có chắc muốn nộp bài?
+                      </>
+                    )}
+                  </p>
+                </div>
+                
+                {/* Action buttons */}
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setShowSubmitConfirm(false)}
+                    className="flex-1 px-6 py-3 bg-white/30 backdrop-blur-sm border border-white/40 text-gray-700 rounded-xl hover:bg-white/40 transition-all duration-200 font-medium"
+                  >
+                    ❌ Hủy
+                  </button>
+                  <button
+                    onClick={handleManualSubmit}
+                    disabled={isSubmitting}
+                    className={`flex-1 px-6 py-3 rounded-xl font-medium transition-all duration-200 ${
+                      isSubmitting
+                        ? 'bg-gray-400/50 text-gray-600 cursor-not-allowed backdrop-blur-sm'
+                        : 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg hover:shadow-xl hover:from-green-600 hover:to-green-700 transform hover:scale-105'
+                    }`}
+                  >
+                    {isSubmitting ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        Đang nộp...
+                      </span>
+                    ) : (
+                      '✅ Nộp bài'
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
