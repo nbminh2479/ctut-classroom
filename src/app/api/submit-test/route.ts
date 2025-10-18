@@ -68,6 +68,54 @@ function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAn
   }
 }
 
+// 🔄 Helper function để lấy correct answers từ database nếu cần
+async function enrichQuestionsWithCorrectAnswers(db: any, testId: string, shuffledQuestions: any[]) {
+  try {
+    // Kiểm tra xem các questions đã có correctAnswer chưa
+    const missingCorrectAnswers = shuffledQuestions.some(q => 
+      !q.correctAnswer || q.correctAnswer === undefined
+    )
+    
+    if (!missingCorrectAnswers) {
+      console.log('✅ All questions already have correct answers')
+      return shuffledQuestions
+    }
+    
+    console.log('🔍 Some questions missing correct answers, fetching from original test...')
+    
+    // Lấy original test để có correct answers
+    const originalTest = await db.collection('test').findOne({ 
+      _id: new ObjectId(testId) 
+    })
+    
+    if (!originalTest?.questions) {
+      console.log('⚠️ Original test not found, using existing data')
+      return shuffledQuestions
+    }
+    
+    // Enrich questions với correct answers từ original test
+    const enrichedQuestions = shuffledQuestions.map(shuffledQ => {
+      const originalQ = originalTest.questions.find((origQ: any) => 
+        origQ._id?.toString() === shuffledQ._id?.toString() ||
+        origQ.id === shuffledQ._id
+      )
+      
+      return {
+        ...shuffledQ,
+        correctAnswer: shuffledQ.correctAnswer || originalQ?.correctAnswer || originalQ?.answer?.[0],
+        // Backup: nếu không có correctAnswer, dùng đáp án đầu tiên
+      }
+    })
+    
+    console.log('✅ Enriched questions with correct answers from database')
+    return enrichedQuestions
+    
+  } catch (error) {
+    console.error('❌ Error enriching questions:', error)
+    return shuffledQuestions // Fallback to original data
+  }
+}
+
 // 🎯 Tính điểm dựa trên logic mới
 const calculateTestScore = (
   answers: Record<string, any>, 
@@ -79,8 +127,15 @@ const calculateTestScore = (
   const answersArray: any[] = []
 
   console.log(`🎯 Starting grade calculation for ${total} questions`)
+  console.log(`📝 Input answers:`, answers)
+  console.log(`📋 Questions available:`, shuffledQuestions.length)
 
   Object.entries(answers).forEach(([questionIndex, selectedAnswer]) => {
+    console.log(`\n🔍 Processing question ${questionIndex}:`, {
+      selectedAnswer,
+      hasAnswer: selectedAnswer !== null && selectedAnswer !== undefined && selectedAnswer !== ''
+    })
+    
     if (selectedAnswer !== null && selectedAnswer !== undefined && selectedAnswer !== '') {
       answered++
       const questionData = shuffledQuestions[parseInt(questionIndex)]
@@ -153,29 +208,37 @@ export async function POST(request: NextRequest) {
     let total = 0
     let partialScoring = false
 
-    const sessionTime = Date.now()
-    const session = await db.collection('test_restore').findOne({
+    // 🔄 Lấy dữ liệu bài làm từ database thay vì session
+    const restoreTime = Date.now()
+    const restoreData = await db.collection('test_restore').findOne({
       studentId,
       testId
     })
-    console.log(`⏱️ Session query time: ${Date.now() - sessionTime}ms`)
+    console.log(`⏱️ Test restore query time: ${Date.now() - restoreTime}ms`)
 
-    if (session && session.shuffledQuestions) {
-      console.log('🔍 Debug session data:', {
-        hasShuffledQuestions: !!session.shuffledQuestions,
-        questionsCount: session.shuffledQuestions?.length,
-        firstQuestionPreview: session.shuffledQuestions?.[0] ? {
-          id: session.shuffledQuestions[0]._id,
-          question: session.shuffledQuestions[0].question?.substring(0, 50),
-          type: session.shuffledQuestions[0].type,
-          hasCorrectAnswer: !!session.shuffledQuestions[0].correctAnswer,
-          correctAnswer: session.shuffledQuestions[0].correctAnswer
+    if (restoreData && restoreData.shuffledQuestions) {
+      console.log('🔍 Debug restore data from database:', {
+        hasShuffledQuestions: !!restoreData.shuffledQuestions,
+        questionsCount: restoreData.shuffledQuestions?.length,
+        firstQuestionPreview: restoreData.shuffledQuestions?.[0] ? {
+          id: restoreData.shuffledQuestions[0]._id,
+          question: restoreData.shuffledQuestions[0].question?.substring(0, 50),
+          type: restoreData.shuffledQuestions[0].type,
+          hasCorrectAnswer: !!restoreData.shuffledQuestions[0].correctAnswer,
+          correctAnswer: restoreData.shuffledQuestions[0].correctAnswer
         } : null
       })
       
-      // Tính điểm với logic chấm điểm mới
+      // 🔍 Kiểm tra và lấy correct answers từ database nếu cần
+      const questionsForGrading = await enrichQuestionsWithCorrectAnswers(
+        db, 
+        testId, 
+        restoreData.shuffledQuestions
+      )
+      
+      // Tính điểm với logic chấm điểm mới từ database restore
       const gradingTime = Date.now()
-      const scoring = calculateTestScore(answers || {}, session.shuffledQuestions)
+      const scoring = calculateTestScore(answers || {}, questionsForGrading)
       console.log(`⏱️ Grading calculation time: ${Date.now() - gradingTime}ms`)
       
       score = scoring.score
@@ -194,13 +257,13 @@ export async function POST(request: NextRequest) {
       const attemptResult = await db.collection('testAttempt').insertOne({
         testId: testId,
         studentId: new ObjectId(studentId),
-        studentName: session.studentName || 'Unknown Student',
+        studentName: restoreData.studentName || 'Unknown Student',
         answers: scoring.answersArray, // Answers đã có thông tin chấm điểm
         score: score,
         correctAnswers: correct,
         totalQuestions: total,
         answeredQuestions: answered,
-        startTime: session.startTime || new Date(),
+        startTime: restoreData.startTime || new Date(),
         endTime: new Date(),
         status: 'completed',
         submissionType: submissionType,

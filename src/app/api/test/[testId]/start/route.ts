@@ -188,12 +188,14 @@ export async function POST(
         keys: Object.keys(processedAnswers)
       })
 
+      // 🔄 KHÔI PHỤC: Trả về dữ liệu từ database (test_restore collection)
+      // Client sẽ nhận toàn bộ session data đã lưu, bao gồm shuffledQuestions với correctAnswers
       return NextResponse.json({
         success: true,
         action: 'RESTORE',
         session: {
           ...activeSession,
-          shuffledQuestions: activeSession.shuffledQuestions || [],
+          shuffledQuestions: activeSession.shuffledQuestions || [], // Có correctAnswers đầy đủ
           selectedAnswers: processedAnswers,
           answerOrders: activeSession.answerOrders || [],
           questionImages: activeSession.questionImages || [],
