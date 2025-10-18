@@ -15,12 +15,12 @@ async function getMongoClient() {
 // GET - Lấy danh sách tests của classroom
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
-    const classroomId = (await params).id
+    const { id: classroomId } = await params
 
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
@@ -37,34 +37,13 @@ export async function GET(
       }, { status: 404 })
     }
 
-    // Build optimized query - ưu tiên performance
-    let query: any
-    
-    if (teacherId) {
-      // Query đơn giản hơn: lấy tests của classroom này HOẶC tests của teacher chưa assign classroom
-      query = {
-        $or: [
-          { classroomId: classroomId }, // String format
-          { classroomId: new ObjectId(classroomId) }, // ObjectId format
-          { 
-            createdBy: teacherId, // String format (most common)
-            $or: [
-              { classroomId: { $exists: false } },
-              { classroomId: null }
-            ]
-          }
-        ],
-        isDeleted: { $ne: true }
-      }
-    } else {
-      // Fallback query đơn giản
-      query = {
-        $or: [
-          { classroomId: classroomId },
-          { classroomId: new ObjectId(classroomId) }
-        ],
-        isDeleted: { $ne: true }
-      }
+    // Chỉ lấy tests thuộc classroom này - không lấy tests chưa assign
+    let query: any = {
+      $or: [
+        { classroomId: classroomId }, // String format
+        { classroomId: new ObjectId(classroomId) } // ObjectId format
+      ],
+      isDeleted: { $ne: true }
     }
 
     console.log('🔍 Fetching tests for classroom:', {
@@ -94,10 +73,10 @@ export async function GET(
 // POST - Tạo test mới cho classroom
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const classroomId = (await params).id
+    const { id: classroomId } = await params
     const body = await request.json()
     
     const mongoClient = await getMongoClient()
