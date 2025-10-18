@@ -23,7 +23,8 @@ import {
   Copy,
   Calendar,
   AlertTriangle,
-  Search
+  Search,
+  FileText
 } from 'lucide-react'
 
 interface Classroom {
@@ -125,7 +126,9 @@ export default function OnlineClassroomContent() {
   const [students, setStudents] = useState<Student[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
-  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
+  const [tests, setTests] = useState<any[]>([])
+  const [loadingTests, setLoadingTests] = useState(false)
+  const [activeTab, setActiveTab] = useState<'lessons' | 'tests' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
   const [loadingMaterials, setLoadingMaterials] = useState(false)
   const [loadingClassrooms, setLoadingClassrooms] = useState(true)
   const [loadingLessons, setLoadingLessons] = useState(false)
@@ -302,6 +305,29 @@ export default function OnlineClassroomContent() {
     }
   }, [selectedClassroom?._id])
 
+  const fetchTests = useCallback(async () => {
+    if (!selectedClassroom || !user) return
+
+    try {
+      setLoadingTests(true)
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/tests?teacherId=${user.id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setTests(data)
+        console.log('✅ Fetched tests for classroom:', {
+          classroomId: selectedClassroom._id,
+          testsCount: data.length
+        })
+      } else {
+        console.error('Failed to fetch tests:', response.status)
+      }
+    } catch (error) {
+      console.error('Error fetching tests:', error)
+    } finally {
+      setLoadingTests(false)
+    }
+  }, [selectedClassroom, user])
+
   useEffect(() => {
     fetchClassrooms()
   }, [fetchClassrooms])
@@ -309,6 +335,8 @@ export default function OnlineClassroomContent() {
   // Auto-select classroom from URL params
   useEffect(() => {
     const classroomId = searchParams.get('classroomId')
+    const tab = searchParams.get('tab')
+    
     if (classroomId && classrooms.length > 0 && !selectedClassroom) {
       const classroom = classrooms.find(c => c._id === classroomId)
       if (classroom) {
@@ -318,6 +346,11 @@ export default function OnlineClassroomContent() {
         setMaterials([])
       }
     }
+    
+    // Set active tab if specified in URL
+    if (tab && ['lessons', 'tests', 'students', 'announcements', 'meetings', 'settings'].includes(tab)) {
+      setActiveTab(tab as 'lessons' | 'tests' | 'students' | 'announcements' | 'meetings' | 'settings')
+    }
   }, [searchParams, classrooms, selectedClassroom])
 
   useEffect(() => {
@@ -326,8 +359,9 @@ export default function OnlineClassroomContent() {
       fetchStudents()
       fetchAnnouncements()
       fetchMeetings()
+      fetchTests()
     }
-  }, [selectedClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings])
+  }, [selectedClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchTests])
 
   useEffect(() => {
     if (selectedLesson) {
@@ -686,6 +720,69 @@ export default function OnlineClassroomContent() {
     } catch (error) {
       console.error('Error deleting announcement:', error)
       alert('Có lỗi xảy ra khi xóa thông báo')
+    }
+  }
+
+  const handleCreateTest = () => {
+    // Navigate to create test with classroom context
+    router.push(`/new-test?classroomId=${selectedClassroom?._id}&classroomName=${encodeURIComponent(selectedClassroom?.name || '')}`)
+  }
+
+  const handleTakeTest = (testId: string) => {
+    router.push(`/take-test/${testId}`)
+  }
+
+  const handleViewTestResults = (testId: string) => {
+    router.push(`/test-result?testId=${testId}`)
+  }
+
+  const handleEditTest = (testId: string) => {
+    router.push(`/test-management?testId=${testId}&action=edit`)
+  }
+
+  const handleDeleteTest = async (testId: string, testTitle: string) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa bài kiểm tra "${testTitle}"?`)) return
+
+    try {
+      const response = await fetch(`/api/test/${testId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        setSuccessMessage('Xóa bài kiểm tra thành công!')
+        setShowSuccessModal(true)
+        fetchTests() // Refresh tests list
+      } else {
+        const errorData = await response.json()
+        alert(`Lỗi: ${errorData.error || 'Không thể xóa bài kiểm tra'}`)
+      }
+    } catch (error) {
+      console.error('Error deleting test:', error)
+      alert('Có lỗi xảy ra khi xóa bài kiểm tra')
+    }
+  }
+
+  const handleToggleTestStatus = async (testId: string, currentStatus: boolean) => {
+    try {
+      const response = await fetch(`/api/test/${testId}/toggle-status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ isActive: !currentStatus }),
+      })
+
+      if (response.ok) {
+        setSuccessMessage(`${currentStatus ? 'Đóng' : 'Mở'} bài kiểm tra thành công!`)
+        setShowSuccessModal(true)
+        fetchTests() // Refresh tests list
+      } else {
+        const errorData = await response.json()
+        alert(`Lỗi: ${errorData.error || 'Không thể cập nhật trạng thái bài kiểm tra'}`)
+      }
+    } catch (error) {
+      console.error('Error toggling test status:', error)
+      alert('Có lỗi xảy ra khi cập nhật trạng thái bài kiểm tra')
     }
   }
 
@@ -1168,6 +1265,19 @@ export default function OnlineClassroomContent() {
                     <span className="hidden sm:inline">({lessons.length})</span>
                   </button>
                   <button
+                    onClick={() => setActiveTab('tests')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'tests'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <FileText className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Kiểm tra </span>
+                    <span className="sm:hidden">K.tra</span>
+                    <span className="hidden sm:inline">({tests.length})</span>
+                  </button>
+                  <button
                     onClick={() => setActiveTab('students')}
                     className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                       activeTab === 'students'
@@ -1305,6 +1415,148 @@ export default function OnlineClassroomContent() {
                               <div>
                                 Bài {lesson.order || 1}
                               </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'tests' && (
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900">Danh sách bài kiểm tra</h3>
+                      {user?.role === 'teacher' && (
+                        <button 
+                          onClick={handleCreateTest}
+                          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
+                        >
+                          <FileText className="w-4 h-4" />
+                          Tạo bài kiểm tra
+                        </button>
+                      )}
+                    </div>
+
+                    {loadingTests ? (
+                      <div className="text-center py-8">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                        <p className="text-gray-600 mt-2">Đang tải bài kiểm tra...</p>
+                      </div>
+                    ) : tests.length === 0 ? (
+                      <div className="text-center py-12">
+                        <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có bài kiểm tra nào</h4>
+                        <p className="text-gray-600 mb-6">
+                          {user?.role === 'teacher' 
+                            ? 'Tạo bài kiểm tra đầu tiên để học sinh có thể làm bài'
+                            : 'Giáo viên chưa tạo bài kiểm tra nào cho lớp này'
+                          }
+                        </p>
+                        {user?.role === 'teacher' && (
+                          <button 
+                            onClick={handleCreateTest}
+                            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
+                          >
+                            Tạo bài kiểm tra đầu tiên
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {tests.map((test) => (
+                          <div
+                            key={test._id}
+                            className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all relative group"
+                          >
+                            {/* Action buttons - only show on hover and for teachers */}
+                            {user?.role === 'teacher' && (
+                              <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex gap-1">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleEditTest(test._id)
+                                  }}
+                                  className="bg-blue-600 text-white p-1.5 rounded-md hover:bg-blue-700 transition-colors"
+                                  title="Chỉnh sửa bài kiểm tra"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleToggleTestStatus(test._id, test.isActive)
+                                  }}
+                                  className={`${test.isActive ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-green-600 hover:bg-green-700'} text-white p-1.5 rounded-md transition-colors`}
+                                  title={test.isActive ? 'Đóng bài kiểm tra' : 'Mở bài kiểm tra'}
+                                >
+                                  {test.isActive ? '⏸️' : '▶️'}
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteTest(test._id, test.title)
+                                  }}
+                                  className="bg-red-600 text-white p-1.5 rounded-md hover:bg-red-700 transition-colors"
+                                  title="Xóa bài kiểm tra"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="flex items-start justify-between mb-3 pr-8">
+                              <div className="flex items-center gap-2">
+                                <FileText className="w-5 h-5 text-blue-600" />
+                                <span className="text-sm font-medium text-gray-900">{test.title}</span>
+                              </div>
+                              <div className={`px-2 py-1 rounded-full text-xs ${
+                                test.isActive 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : 'bg-gray-100 text-gray-700'
+                              }`}>
+                                {test.isActive ? 'Đang mở' : 'Đã đóng'}
+                              </div>
+                            </div>
+                            
+                            <p className="text-sm text-gray-600 mb-3 line-clamp-2">{test.description || 'Không có mô tả'}</p>
+                            
+                            <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                <span>{new Date(test.createdAt).toLocaleDateString('vi-VN')}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Users className="w-3 h-3" />
+                                <span>{test.totalQuestions || 0} câu</span>
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2">
+                              {user?.role === 'student' ? (
+                                <button
+                                  onClick={() => handleTakeTest(test._id)}
+                                  className="flex-1 bg-blue-600 text-white px-3 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
+                                  disabled={!test.isActive}
+                                >
+                                  {test.isActive ? 'Làm bài' : 'Đã đóng'}
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => handleViewTestResults(test._id)}
+                                    className="flex-1 bg-blue-600 text-white px-3 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
+                                  >
+                                    Xem kết quả
+                                  </button>
+                                  <button
+                                    onClick={() => router.push(`/test-management?testId=${test._id}`)}
+                                    className="flex-1 bg-gray-600 text-white px-3 py-2 rounded text-sm hover:bg-gray-700 transition-colors"
+                                  >
+                                    Quản lý
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </div>
                         ))}

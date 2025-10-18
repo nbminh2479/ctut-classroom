@@ -23,7 +23,8 @@ export async function POST(request: NextRequest) {
       isPublic, 
       createdBy,
       questions,
-      sourceQuestionSetId // *** NEW: Để liên kết với questionSet gốc ***
+      sourceQuestionSetId, // *** NEW: Để liên kết với questionSet gốc ***
+      classroomId // *** NEW: Để liên kết với classroom ***
     } = body
 
     // Debug log để kiểm tra allowReview
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
     console.log('- AllowReview:', allowReview)
     console.log('- Questions count:', questions?.length)
     console.log('- CreatedBy:', createdBy)
+    console.log('- ClassroomId:', classroomId, '(type:', typeof classroomId, ')')
 
     if (!title || !password || !duration || !createdBy) {
       console.log('Missing required fields:', {
@@ -142,6 +144,7 @@ export async function POST(request: NextRequest) {
       passingScore: passingScore || 0,
       isPublic: isPublic || false,
       createdBy,
+      classroomId: classroomId ? new ObjectId(classroomId) : null, // *** NEW: Liên kết với classroom ***
       sourceQuestionSetId: sourceQuestionSetId || null, // *** NEW: Liên kết với questionSet gốc ***
       // Lưu toàn bộ câu hỏi, đáp án, hình ảnh (chuyển thành chuỗi base64)
       questions: questions.map((q: any) => ({

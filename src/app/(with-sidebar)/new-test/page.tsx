@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import FileUploadModal from '@/app/components/FileUploadModal'
 import BackButton from '@/app/components/layout/backButton'
 import { useAuth } from '@/app/contexts/authContext'
@@ -12,6 +13,8 @@ import TestLinkModal from '@/app/components/test/testLinkModal'
 
 function Page() {
   const { user } = useAuth()
+  const searchParams = useSearchParams()
+  const router = useRouter()
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
   const [currentStep, setCurrentStep] = useState<'upload' | 'config'>('upload')
@@ -21,6 +24,28 @@ function Page() {
   const [configType, setConfigType] = useState<'simple' | 'advanced'>('simple')
   const [hasWritingQuestions, setHasWritingQuestions] = useState(false)
   const [showConfigSelection, setShowConfigSelection] = useState(true)
+  
+  // Classroom context
+  const [classroomContext, setClassroomContext] = useState<{
+    classroomId: string | null
+    classroomName: string | null
+  }>({
+    classroomId: null,
+    classroomName: null
+  })
+
+  // Get classroom info from URL params
+  useEffect(() => {
+    const classroomId = searchParams.get('classroomId')
+    const classroomName = searchParams.get('classroomName')
+    
+    if (classroomId) {
+      setClassroomContext({
+        classroomId,
+        classroomName: classroomName ? decodeURIComponent(classroomName) : null
+      })
+    }
+  }, [searchParams])
 
   const handleQuestionsUploaded = (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     setUploadedQuestions(questions)
@@ -97,6 +122,13 @@ function Page() {
         // Reset form
         setUploadedQuestions([])
         setCurrentStep('upload')
+        
+        // If created from classroom context, redirect back after showing success
+        if (classroomContext) {
+          setTimeout(() => {
+            router.push(`/online-classroom?classroomId=${classroomContext.classroomId}&tab=tests`)
+          }, 3000) // Give time to see success modal
+        }
       } else {
         console.error('Server error (simple config):', result)
         alert(`Lỗi tạo bài kiểm tra: ${result.message}`)
@@ -164,15 +196,23 @@ function Page() {
         <main className='flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-10 overflow-auto'>
           <div className='mb-6 flex justify-between items-center'>
             <BackButton />
-            {user && (
-              <div className="bg-white rounded-lg px-4 py-2 shadow-sm">
-                <span className="text-sm text-gray-600">Xin chào, </span>
-                <span className="font-medium text-blue-800">{user.fullName}</span>
-                <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                  {user.role === 'teacher' ? 'Giáo viên' : 'Học sinh'}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center gap-4">
+              {classroomContext.classroomId && (
+                <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-2">
+                  <span className="text-sm text-green-600">Tạo cho lớp: </span>
+                  <span className="font-medium text-green-800">{classroomContext.classroomName}</span>
+                </div>
+              )}
+              {user && (
+                <div className="bg-white rounded-lg px-4 py-2 shadow-sm">
+                  <span className="text-sm text-gray-600">Xin chào, </span>
+                  <span className="font-medium text-blue-800">{user.fullName}</span>
+                  <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                    {user.role === 'teacher' ? 'Giáo viên' : 'Học sinh'}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
           <div className='max-w-6xl mx-auto'>
             <div className='text-center mb-8'>
@@ -346,6 +386,7 @@ function Page() {
                         onConfigSave={handleSimpleConfigSave}
                         currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
                         hasWritingQuestions={hasWritingQuestions}
+                        classroomContext={classroomContext}
                       />
                     ) : (
                       <AdvancedTestConfig
@@ -355,6 +396,7 @@ function Page() {
                         unclassifiedQuestions={uploadedQuestions.filter(q => !q.difficulty)}
                         onConfigSave={handleAdvancedConfigSave}
                         hasWritingQuestions={hasWritingQuestions}
+                        classroomContext={classroomContext}
                       />
                     )}
                   </div>

@@ -37,6 +37,10 @@ interface Props {
   onConfigSave: (config: TestConfig, classifiedQuestions: Question[]) => void
   onConfigLoad?: (config: TestConfig) => void
   hasWritingQuestions?: boolean
+  classroomContext?: {
+    classroomId: string | null
+    classroomName: string | null
+  }
 }
 
 export default function AdvancedTestConfig({
@@ -46,7 +50,8 @@ export default function AdvancedTestConfig({
   unclassifiedQuestions = [],
   onConfigSave,
   onConfigLoad,
-  hasWritingQuestions
+  hasWritingQuestions,
+  classroomContext
 }: Props) {
   // Tính tổng số câu hỏi đã phân loại
   const totalClassifiedQuestions = understandQuestions.length + applyQuestions.length + analyzeQuestions.length
@@ -168,6 +173,7 @@ export default function AdvancedTestConfig({
     const fullConfig: TestConfig = {
       ...config,
       id: Date.now().toString(),
+      classroomId: classroomContext?.classroomId || undefined,
       createdAt: new Date(),
       updatedAt: new Date()
     } as TestConfig

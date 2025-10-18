@@ -33,9 +33,13 @@ interface Props {
   onConfigSave: (config: SimpleTestConfig, selectedQuestions: Question[]) => void
   currentUser?: { id: string; fullName: string }
   hasWritingQuestions?: boolean
+  classroomContext?: {
+    classroomId: string | null
+    classroomName: string | null
+  }
 }
 
-export default function SimpleTestConfig({ questions, onConfigSave, currentUser, hasWritingQuestions }: Props) {
+export default function SimpleTestConfig({ questions, onConfigSave, currentUser, hasWritingQuestions, classroomContext }: Props) {
   const [config, setConfig] = useState<Partial<SimpleTestConfig>>({
     title: '',
     description: '',
@@ -123,6 +127,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
       ...config,
       id: Date.now().toString(),
       createdBy: currentUser.id,
+      classroomId: classroomContext?.classroomId || undefined,
       createdAt: new Date(),
       updatedAt: new Date()
     } as SimpleTestConfig
