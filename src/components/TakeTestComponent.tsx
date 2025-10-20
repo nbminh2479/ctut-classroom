@@ -2,6 +2,61 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import MathEditor from './MathEditor'
 
+// 🖼️ Utility function to render HTML content with images
+const renderHTMLContent = (content: string) => {
+  if (!content) return null;
+  
+  // Parse img tags and convert to React elements
+  const imgRegex = /<img\s+([^>]*?)>/gi;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = imgRegex.exec(content)) !== null) {
+    // Add text before the image
+    if (match.index > lastIndex) {
+      const textBefore = content.substring(lastIndex, match.index);
+      if (textBefore.trim()) {
+        parts.push(<span key={`text-${lastIndex}`}>{textBefore}</span>);
+      }
+    }
+
+    // Parse img attributes
+    const imgTag = match[0];
+    const srcMatch = /src="([^"]*)"/.exec(imgTag);
+    const altMatch = /alt="([^"]*)"/.exec(imgTag);
+
+    if (srcMatch) {
+      parts.push(
+        <img
+          key={`img-${match.index}`}
+          src={srcMatch[1]}
+          alt={altMatch ? altMatch[1] : 'Image'}
+          className="max-w-full h-auto rounded-lg border shadow-sm my-2"
+          style={{ maxHeight: '200px' }}
+        />
+      );
+    }
+
+    lastIndex = match.index + match[0].length;
+  }
+
+  // Add remaining text
+  if (lastIndex < content.length) {
+    const remainingText = content.substring(lastIndex);
+    if (remainingText.trim()) {
+      parts.push(<span key={`text-${lastIndex}`}>{remainingText}</span>);
+    }
+  }
+
+  // If no images found, return the original text
+  if (parts.length === 0) {
+    return <span>{content}</span>;
+  }
+
+  return <div className="space-y-2">{parts}</div>;
+};
+
 interface TakeTestProps {
   testId: string
   sessionData: any
@@ -308,14 +363,30 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionType = (question.type || '1A').toUpperCase()
     const rawAnswer = selectedAnswers[questionIndex]
     const currentAnswer = parseAnswerForDisplay(rawAnswer)
+    
+    // 🖼️ Lấy ảnh câu hỏi từ session data cho multiple view
+    const questionImage = sessionData.questionImages?.[questionIndex]
 
     switch (questionType) {
       case '1A': // Single choice
         return (
-          <div className="space-y-3">
-            {(sessionData.answerOrders?.[questionIndex] || 
-              question.answers?.map((_: any, idx: number) => idx) || []
-            ).map((answerIndex: number) => (
+          <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '300px' }}
+                />
+              </div>
+            )}
+            
+            <div className="space-y-3">
+              {(sessionData.answerOrders?.[questionIndex] || 
+                question.answers?.map((_: any, idx: number) => idx) || []
+              ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
                 className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
@@ -337,25 +408,40 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   }}
                   className="mt-1"
                 />
-                <span className="flex-1 text-gray-800 select-none">
-                  {String.fromCharCode(65 + answerIndex)}. {question.answers[answerIndex]}
-                </span>
+                <div className="flex-1 text-gray-800 select-none">
+                  {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(question.answers[answerIndex])}
+                </div>
               </label>
             ))}
+            </div>
           </div>
         )
 
       case '2A': // Multiple choice
         return (
-          <div className="space-y-3">
+          <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '300px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-blue-700 text-sm font-medium">
                 📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
               </span>
             </div>
-            {(sessionData.answerOrders?.[questionIndex] || 
-              question.answers?.map((_: any, idx: number) => idx) || []
-            ).map((answerIndex: number) => (
+            
+            <div className="space-y-3">
+              {(sessionData.answerOrders?.[questionIndex] || 
+                question.answers?.map((_: any, idx: number) => idx) || []
+              ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
                 className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
@@ -376,17 +462,30 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   }}
                   className="mt-1"
                 />
-                <span className="flex-1 text-gray-800 select-none">
-                  {String.fromCharCode(65 + answerIndex)}. {question.answers[answerIndex]}
-                </span>
+                <div className="flex-1 text-gray-800 select-none">
+                  {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(question.answers[answerIndex])}
+                </div>
               </label>
             ))}
+            </div>
           </div>
         )
 
       case 'FORM': // Fill-in form
         return (
           <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '300px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
                 📝 Câu hỏi điền form - Vui lòng điền thông tin
@@ -415,6 +514,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       case 'WRITING': // Essay with file upload
         return (
           <div className="space-y-6">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '300px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
               <span className="text-purple-700 text-sm font-medium">
                 ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
@@ -587,6 +698,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionType = (currentQuestion.type || '1A').toUpperCase() // Normalize to uppercase
     const rawAnswer = selectedAnswers[currentQuestionIndex]
     const currentAnswer = parseAnswerForDisplay(rawAnswer)
+    
+    // 🖼️ Lấy ảnh câu hỏi từ session data
+    const questionImage = sessionData.questionImages?.[currentQuestionIndex]
 
     console.log('🎨 Render answer debug:', {
       questionIndex: currentQuestionIndex,
@@ -595,77 +709,120 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       currentAnswer,
       rawType: typeof rawAnswer,
       parsedType: typeof currentAnswer,
-      isArray: Array.isArray(currentAnswer)
+      isArray: Array.isArray(currentAnswer),
+      hasImage: !!questionImage
     })
 
     switch (questionType) {
       case '1A': // Single choice
         return (
-          <div className="space-y-3">
-            {(sessionData.answerOrders?.[currentQuestionIndex] || 
-              currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-            ).map((answerIndex: number) => (
-              <label
-                key={answerIndex}
-                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                  currentAnswer === answerIndex.toString()
-                    ? 'bg-blue-50 border-blue-300'
-                    : 'border-gray-200'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={`question-${currentQuestionIndex}`}
-                  value={answerIndex}
-                  checked={currentAnswer === currentQuestion.answers[answerIndex]}
-                  onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
-                  className="mt-1"
+          <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '400px' }}
                 />
-                <span className="flex-1 text-gray-800">
-                  {String.fromCharCode(65 + answerIndex)}. {currentQuestion.answers[answerIndex]}
-                </span>
-              </label>
-            ))}
+              </div>
+            )}
+            
+            {/* Danh sách đáp án */}
+            <div className="space-y-3">
+              {(sessionData.answerOrders?.[currentQuestionIndex] || 
+                currentQuestion.answers?.map((_: any, idx: number) => idx) || []
+              ).map((answerIndex: number) => (
+                <label
+                  key={answerIndex}
+                  className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                    currentAnswer === answerIndex.toString()
+                      ? 'bg-blue-50 border-blue-300'
+                      : 'border-gray-200'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`question-${currentQuestionIndex}`}
+                    value={answerIndex}
+                    checked={currentAnswer === currentQuestion.answers[answerIndex]}
+                    onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
+                    className="mt-1"
+                  />
+                  <div className="flex-1 text-gray-800">
+                    {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
+                  </div>
+                </label>
+              ))}
+            </div>
           </div>
         )
 
       case '2A': // Multiple choice
         return (
-          <div className="space-y-3">
+          <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '400px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-blue-700 text-sm font-medium">
                 📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
               </span>
             </div>
-            {(sessionData.answerOrders?.[currentQuestionIndex] || 
-              currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-            ).map((answerIndex: number) => (
-              <label
-                key={answerIndex}
-                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                  Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
-                    ? 'bg-green-50 border-green-300'
-                    : 'border-gray-200'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  value={answerIndex}
-                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])}
-                  onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
-                  className="mt-1"
-                />
-                <span className="flex-1 text-gray-800">
-                  {String.fromCharCode(65 + answerIndex)}. {currentQuestion.answers[answerIndex]}
-                </span>
-              </label>
-            ))}
+            
+            <div className="space-y-3">
+              {(sessionData.answerOrders?.[currentQuestionIndex] || 
+                currentQuestion.answers?.map((_: any, idx: number) => idx) || []
+              ).map((answerIndex: number) => (
+                <label
+                  key={answerIndex}
+                  className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                    Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
+                      ? 'bg-green-50 border-green-300'
+                      : 'border-gray-200'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    value={answerIndex}
+                    checked={Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])}
+                    onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
+                    className="mt-1"
+                  />
+                  <div className="flex-1 text-gray-800">
+                    {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
+                  </div>
+                </label>
+              ))}
+            </div>
           </div>
         )
 
       case 'FORM': // Fill-in form (also handles "Form")
         return (
           <div className="space-y-4">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '400px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
                 📝 Câu hỏi điền form - Vui lòng điền thông tin vào các ô bên dưới
@@ -710,6 +867,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       case 'WRITING': // Essay with file upload (also handles "Writing")
         return (
           <div className="space-y-6">
+            {/* Hiển thị ảnh câu hỏi nếu có */}
+            {questionImage && (
+              <div className="mb-4">
+                <img 
+                  src={questionImage} 
+                  alt="Hình ảnh câu hỏi"
+                  className="max-w-full h-auto rounded-lg border shadow-sm"
+                  style={{ maxHeight: '400px' }}
+                />
+              </div>
+            )}
+            
             <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
               <span className="text-purple-700 text-sm font-medium">
                 ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
@@ -923,9 +1092,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             /* Single Question View */
             <div className="bg-white border rounded-lg">
               <div className="p-4 border-b">
-                <h3 className="text-lg font-medium">
-                  Câu {currentQuestionIndex + 1}: {currentQuestion.question}
+                <h3 className="text-lg font-medium mb-3">
+                  Câu {currentQuestionIndex + 1}: 
                 </h3>
+                <div className="text-gray-800">
+                  {renderHTMLContent(currentQuestion.question)}
+                </div>
               </div>
               <div className="p-4">
                 {renderQuestionContent()}
@@ -977,9 +1149,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {getCurrentPageQuestions().map((question) => (
                 <div key={question.absoluteIndex} className="bg-white border rounded-lg shadow-sm">
                   <div className="p-4 border-b bg-gray-50">
-                    <h3 className="text-lg font-medium">
-                      Câu {question.absoluteIndex + 1}: {question.question}
+                    <h3 className="text-lg font-medium mb-3">
+                      Câu {question.absoluteIndex + 1}: 
                     </h3>
+                    <div className="text-gray-800">
+                      {renderHTMLContent(question.question)}
+                    </div>
                   </div>
                   <div className="p-4">
                     {renderQuestionContentForIndex(question.absoluteIndex)}
