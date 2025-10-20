@@ -131,8 +131,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   // 🔄 Khôi phục câu trả lời đã chọn từ session
   useEffect(() => {
     if (sessionData.selectedAnswers && Object.keys(sessionData.selectedAnswers).length > 0) {
+      // Safe logging without large base64 content
+      const safelog = (obj: any) => {
+        if (!obj) return obj
+        const safe: any = {}
+        for (const [key, value] of Object.entries(obj)) {
+          if (typeof value === 'string' && value.includes('data:image/')) {
+            safe[key] = `[BASE64_IMAGE:${value.length}chars]`
+          } else if (typeof value === 'string' && value.length > 200) {
+            safe[key] = `[LONG_STRING:${value.length}chars]`
+          } else {
+            safe[key] = value
+          }
+        }
+        return safe
+      }
+
       console.log('🔄 Restoring selected answers:', {
-        raw: sessionData.selectedAnswers,
+        raw: safelog(sessionData.selectedAnswers),
         keys: Object.keys(sessionData.selectedAnswers),
         types: Object.entries(sessionData.selectedAnswers).map(([k, v]) => [k, typeof v, Array.isArray(v)])
       })
@@ -179,7 +195,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       
       if (result.success) {
         setLastSaved(new Date())
-        console.log('✅ Answer saved:', { questionIndex, answer })
+        const safeAnswer = typeof answer === 'string' && answer.includes('data:image/') 
+          ? `[BASE64_IMAGE:${answer.length}chars]`
+          : typeof answer === 'string' && answer.length > 200
+          ? `[LONG_STRING:${answer.length}chars]`
+          : answer
+        console.log('✅ Answer saved:', { questionIndex, answer: safeAnswer })
       } else {
         throw new Error(result.message || 'Lỗi lưu đáp án')
       }

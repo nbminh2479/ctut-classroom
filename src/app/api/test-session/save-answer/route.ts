@@ -65,13 +65,23 @@ export async function POST(request: NextRequest) {
       serializedAnswer = processedAnswer
     }
 
+    // Safe logging without large base64 content
+    const safeLog = (data: any) => {
+      if (typeof data === 'string') {
+        if (data.includes('data:image/')) return `[BASE64_IMAGE:${data.length}chars]`
+        if (data.length > 200) return `[LONG_STRING:${data.length}chars]`
+        return data.substring(0, 100) + (data.length > 100 ? '...' : '')
+      }
+      return data
+    }
+
     console.log('💾 Saving answer real-time:', {
       sessionId,
       studentId,
       testId,
       questionIndex,
-      selectedAnswer: serializedAnswer,
-      originalAnswer: selectedAnswer,
+      selectedAnswer: safeLog(serializedAnswer),
+      originalAnswer: safeLog(selectedAnswer),
       currentQuestionIndex,
       hasFiles: selectedAnswer?.files?.length > 0,
       isArray: Array.isArray(selectedAnswer),
@@ -152,16 +162,21 @@ export async function POST(request: NextRequest) {
     console.log('✅ Answer saved successfully:', {
       sessionId,
       questionIndex,
-      selectedAnswer: serializedAnswer,
+      selectedAnswer: safeLog(serializedAnswer),
       remainingTime: newRemainingTime
     })
+
+    // Return safe response without large base64 content
+    const safeResponse = typeof serializedAnswer === 'string' && serializedAnswer.includes('data:image/') 
+      ? '[GridFS_IMAGE_PROCESSED]' 
+      : serializedAnswer
 
     return NextResponse.json({
       success: true,
       message: 'Đáp án đã được lưu',
       remainingTime: newRemainingTime,
       questionIndex,
-      selectedAnswer: serializedAnswer
+      selectedAnswer: safeResponse
     })
 
   } catch (error) {

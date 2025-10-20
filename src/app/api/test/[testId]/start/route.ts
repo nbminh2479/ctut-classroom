@@ -183,9 +183,25 @@ export async function POST(
         })
       }
 
+      // Log safely without potentially large base64 content
+      const safelog = (obj: any) => {
+        if (!obj) return obj
+        const safe: any = {}
+        for (const [key, value] of Object.entries(obj)) {
+          if (typeof value === 'string' && value.includes('data:image/')) {
+            safe[key] = `[BASE64_IMAGE:${value.length}chars]`
+          } else if (typeof value === 'string' && value.length > 100) {
+            safe[key] = `[LONG_STRING:${value.length}chars]`
+          } else {
+            safe[key] = value
+          }
+        }
+        return safe
+      }
+
       console.log('🔄 Processed selected answers for restore:', {
-        original: activeSession.selectedAnswers,
-        processed: processedAnswers,
+        original: safelog(activeSession.selectedAnswers),
+        processed: safelog(processedAnswers),
         keys: Object.keys(processedAnswers)
       })
 
