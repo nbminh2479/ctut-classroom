@@ -83,24 +83,34 @@ export async function POST(request: NextRequest) {
     }
 
     // 3.5. 🖼️ Process all answers to convert any remaining base64 images to GridFS
-    console.log('🖼️ Processing final answers for image conversion...')
-    const processedFinalAnswers: any = {}
+    console.log('🖼️ Pre-checking final answers for base64 images...')
     
-    for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
-      try {
-        processedFinalAnswers[questionIndex] = await processAnswerImages(answer, {
-          studentId,
-          testId,
-          questionIndex: parseInt(questionIndex),
-          sessionId
-        })
-      } catch (error) {
-        console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
-        processedFinalAnswers[questionIndex] = answer // Fallback to original
+    // Fast check: See if any answers contain base64 images
+    const stringifiedAnswers = JSON.stringify(finalAnswers)
+    const hasBase64Images = stringifiedAnswers.includes('data:image/')
+    
+    let processedFinalAnswers: any = {}
+    
+    if (hasBase64Images) {
+      console.log('🖼️ Base64 images detected - processing for GridFS conversion...')
+      for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
+        try {
+          processedFinalAnswers[questionIndex] = await processAnswerImages(answer, {
+            studentId,
+            testId,
+            questionIndex: parseInt(questionIndex),
+            sessionId
+          })
+        } catch (error) {
+          console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
+          processedFinalAnswers[questionIndex] = answer // Fallback to original
+        }
       }
+      console.log('✅ Final answers processed for GridFS images')
+    } else {
+      console.log('⚡ No base64 images detected - skipping image processing for performance')
+      processedFinalAnswers = finalAnswers
     }
-    
-    console.log('✅ Final answers processed for GridFS images')
 
     // 4. Tính điểm dựa trên đáp án đúng
     let correctCount = 0

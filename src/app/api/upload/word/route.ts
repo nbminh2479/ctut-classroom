@@ -271,6 +271,21 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
     throw new Error(`Câu hỏi ${index + 1}: Thiếu nội dung câu hỏi`)
   }
 
+  // Process embedded image markers in question text
+  const originalQuestionText = question.question
+  question.question = question.question.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+    console.log('🖼️ Converting question image:', { imageId, imageUrl: imageUrl.substring(0, 50) + '...' })
+    // Return HTML img tag with GridFS URL or base64 fallback
+    return `<img src="${imageUrl}" alt="Embedded Image" style="max-width:300px;max-height:200px;"/>`
+  })
+
+  if (originalQuestionText !== question.question) {
+    console.log('📝 Question text converted:', { 
+      before: originalQuestionText.substring(0, 100),
+      after: question.question.substring(0, 100)
+    })
+  }
+
   console.log(`📝 Finalizing question ${index + 1}:`, {
     question: question.question.substring(0, 50) + '...',
     type: question.type,

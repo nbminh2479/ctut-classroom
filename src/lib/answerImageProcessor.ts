@@ -14,6 +14,11 @@ export async function processAnswerImages(
 ): Promise<any> {
   // Handle different types of answer content
   if (typeof answerContent === 'string') {
+    // Fast check: Skip processing if no base64 images detected
+    if (!answerContent.includes('data:image/')) {
+      return answerContent
+    }
+    
     // Check if it's base64 image string
     if (answerContent.startsWith('data:image/')) {
       return await convertBase64ToGridFS(answerContent, metadata)

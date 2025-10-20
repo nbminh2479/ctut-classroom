@@ -193,13 +193,54 @@ export async function processTestImages(
     answerImages: number
   }
 }> {
+  console.log(`🔄 Pre-checking ${questions.length} questions for base64 images...`)
+  
+  // Fast pre-check: See if there are any base64 images to process
+  let hasBase64Images = false
+  const base64Regex = /data:image\/[^;]+;base64,/
+  
+  for (const question of questions) {
+    if (question.question && base64Regex.test(question.question)) {
+      hasBase64Images = true
+      break
+    }
+    if (question.answers && Array.isArray(question.answers)) {
+      for (const answer of question.answers) {
+        if (typeof answer === 'string' && base64Regex.test(answer)) {
+          hasBase64Images = true
+          break
+        }
+      }
+      if (hasBase64Images) break
+    }
+    if (question.image && base64Regex.test(question.image)) {
+      hasBase64Images = true
+      break
+    }
+  }
+
+  if (!hasBase64Images) {
+    console.log(`⚡ No base64 images found - skipping image processing for performance`)
+    return {
+      processedQuestions: questions, // Return as-is
+      totalImageIds: [],
+      imageStats: {
+        totalQuestions: questions.length,
+        questionsWithImages: 0,
+        totalImages: 0,
+        questionImages: 0,
+        answerImages: 0
+      }
+    }
+  }
+
   const processedQuestions = []
   const allImageIds: string[] = []
   let questionsWithImages = 0
   let totalQuestionImages = 0
   let totalAnswerImages = 0
 
-  console.log(`🔄 Processing ${questions.length} questions for images...`)
+  console.log(`🔄 Processing ${questions.length} questions for base64 images...`)
 
   for (let i = 0; i < questions.length; i++) {
     const question = questions[i]
