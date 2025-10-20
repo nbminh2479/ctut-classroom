@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import MathEditor from './MathEditor'
 
-// 🖼️ Utility function to render HTML content with images
+// 🖼️ Utility function to render HTML content with images (GridFS + Base64 support)
 const renderHTMLContent = (content: string) => {
   if (!content) return null;
   
@@ -27,13 +27,43 @@ const renderHTMLContent = (content: string) => {
     const altMatch = /alt="([^"]*)"/.exec(imgTag);
 
     if (srcMatch) {
+      const src = srcMatch[1];
+      
+      // Determine image source type and handle accordingly
+      let imageSrc = src;
+      let loadingProps = {};
+      
+      if (src.startsWith('/api/images/')) {
+        // GridFS image - add loading and error handling
+        loadingProps = {
+          loading: 'lazy' as const,
+          onError: (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+            console.error('❌ Failed to load GridFS image:', src);
+            // Optionally set a fallback image
+            // (e.target as HTMLImageElement).src = '/placeholder-image.png';
+          },
+          onLoad: () => {
+            console.log('✅ GridFS image loaded:', src);
+          }
+        };
+      } else if (src.startsWith('data:image/')) {
+        // Base64 image - no special handling needed
+        console.log('📷 Rendering base64 image');
+      } else {
+        // Regular URL image
+        loadingProps = {
+          loading: 'lazy' as const
+        };
+      }
+
       parts.push(
         <img
           key={`img-${match.index}`}
-          src={srcMatch[1]}
+          src={imageSrc}
           alt={altMatch ? altMatch[1] : 'Image'}
           className="max-w-full h-auto rounded-lg border shadow-sm my-2"
           style={{ maxHeight: '200px' }}
+          {...loadingProps}
         />
       );
     }

@@ -41,20 +41,49 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
   }
 
   // Handle image upload for answer
-  const handleImageUpload = (answerIndex: number, file: File) => {
+  const handleImageUpload = async (file: File, answerIndex: number) => {
     if (!editingQuestion) return
     
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const base64 = e.target?.result as string
-      const currentText = getAnswerText(editingQuestion.answer[answerIndex] || '')
+    try {
+      // Upload to GridFS instead of using base64
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('studentId', 'system')
+      formData.append('testId', 'question_upload')
+      formData.append('questionIndex', '-1')
+      formData.append('sessionId', 'question_editing')
+
+      const response = await fetch('/api/upload/file', {
+        method: 'POST',
+        body: formData
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        const gridfsUrl = `/api/images/${result.data.fileId}`
+        const currentText = getAnswerText(editingQuestion.answer[answerIndex] || '')
+        
+        // Create new answer with GridFS image URL
+        const newAnswer = `<img src="${gridfsUrl}" style="max-width:100px;max-height:100px;" alt="Answer Image" /> ${currentText}`
+        
+        updateAnswer(answerIndex, newAnswer)
+        console.log('✅ Image uploaded to GridFS:', gridfsUrl)
+      } else {
+        throw new Error('Failed to upload image')
+      }
+    } catch (error) {
+      console.error('❌ Failed to upload image to GridFS, falling back to base64:', error)
       
-      // Create new answer with image and text
-      const newAnswer = `<img src="${base64}" style="max-width:100px;max-height:100px;" alt="Answer Image" /> ${currentText}`
-      
-      updateAnswer(answerIndex, newAnswer)
+      // Fallback to base64 if GridFS upload fails
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        const base64 = e.target?.result as string
+        const currentText = getAnswerText(editingQuestion.answer[answerIndex] || '')
+        const newAnswer = `<img src="${base64}" style="max-width:100px;max-height:100px;" alt="Answer Image" /> ${currentText}`
+        updateAnswer(answerIndex, newAnswer)
+      }
+      reader.readAsDataURL(file)
     }
-    reader.readAsDataURL(file)
   }
 
   const handleEdit = (question: Question, index: number) => {
@@ -298,7 +327,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                               onChange={(e) => {
                                 const file = e.target.files?.[0]
                                 if (file) {
-                                  handleImageUpload(i, file)
+                                  handleImageUpload(file, i)
                                 }
                               }}
                               className="hidden"

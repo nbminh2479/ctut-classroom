@@ -54,6 +54,9 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     const imageBuffer = fs.readFileSync(filePath)
     const base64Image = imageBuffer.toString('base64')
     const mimeType = getMimeType(filePath)
+    
+    // TODO: Consider uploading to GridFS for consistency, but for OCR processing base64 is still needed
+    // This is temporary processing, not stored permanently
 
     // Use Gemini Vision for OCR
     const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })

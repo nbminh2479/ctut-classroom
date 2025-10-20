@@ -134,6 +134,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           const hasExistingImages = currentQuestion.includes('<img')
           
           // If has existing images, add new image after existing content
+          // TODO: Upload to GridFS instead of using base64
           const newImageTag = `<img src="${base64}" alt="Question Image" style="max-width:200px;max-height:150px;"/>`
           const updatedQuestion = hasExistingImages 
             ? `${currentQuestion} ${newImageTag}`

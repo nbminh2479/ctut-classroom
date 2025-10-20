@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
+import { processAnswerImages } from '@/lib/answerImageProcessor'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -81,13 +82,33 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
+    // 3.5. 🖼️ Process all answers to convert any remaining base64 images to GridFS
+    console.log('🖼️ Processing final answers for image conversion...')
+    const processedFinalAnswers: any = {}
+    
+    for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
+      try {
+        processedFinalAnswers[questionIndex] = await processAnswerImages(answer, {
+          studentId,
+          testId,
+          questionIndex: parseInt(questionIndex),
+          sessionId
+        })
+      } catch (error) {
+        console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
+        processedFinalAnswers[questionIndex] = answer // Fallback to original
+      }
+    }
+    
+    console.log('✅ Final answers processed for GridFS images')
+
     // 4. Tính điểm dựa trên đáp án đúng
     let correctCount = 0
     let totalQuestions = session.shuffledQuestions.length
     const detailedResults: any[] = []
 
     session.shuffledQuestions.forEach((question: any, index: number) => {
-      const studentAnswer = finalAnswers[index] || session.selectedAnswers[index]
+      const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const isCorrect = studentAnswer === correctAnswer
       
@@ -128,7 +149,7 @@ export async function POST(request: NextRequest) {
       percentage: percentage,
       correctAnswers: correctCount,
       totalQuestions: totalQuestions,
-      answers: finalAnswers || session.selectedAnswers,
+        answers: processedFinalAnswers || session.selectedAnswers,
       detailedResults: detailedResults,
       startTime: startTime,
       submitTime: currentTime,

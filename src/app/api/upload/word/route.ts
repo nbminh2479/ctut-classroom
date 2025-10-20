@@ -37,26 +37,52 @@ async function parseWordDocument(filePath: string) {
     if (ext === '.docx' || ext === '.doc') {
       // Use mammoth to convert to HTML to preserve images and formatting
       console.log('📄 Parsing .docx/.doc file with mammoth...')
-      // Store images separately to preserve base64 data
-      const imageMap = new Map<string, string>()
+      // Store images in GridFS instead of base64
+      const { uploadFileToGridFS } = await import('@/lib/gridfs')
+      const gridfsImageMap = new Map<string, string>()
       
       const result = await mammoth.convertToHtml({ path: filePath }, {
         convertImage: mammoth.images.imgElement(function(image) {
-          return image.read().then(function(imageBuffer) {
-            // Convert image to base64 data URL
-            const base64 = imageBuffer.toString('base64')
+          return image.read().then(async function(imageBuffer) {
+            // Upload to GridFS instead of converting to base64
             const mimeType = image.contentType || 'image/png'
-            const dataUrl = `data:${mimeType};base64,${base64}`
+            const filename = `word_image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${mimeType.split('/')[1]}`
             
-            // Create a unique marker for this image
-            const imageId = `EMBEDDED_IMAGE_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-            
-            // Store the base64 data for later use
-            imageMap.set(imageId, dataUrl)
-            
-            return {
-              src: dataUrl,
-              alt: imageId
+            try {
+              const uploadResult = await uploadFileToGridFS(
+                imageBuffer,
+                filename,
+                mimeType,
+                {
+                  studentId: 'system', // For uploaded documents
+                  testId: 'word_upload',
+                  questionIndex: -1,
+                  sessionId: 'word_processing'
+                }
+              )
+              
+              const imageId = `EMBEDDED_IMAGE_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+              const gridfsUrl = `/api/images/${uploadResult.fileId}`
+              
+              // Store GridFS URL for later use
+              gridfsImageMap.set(imageId, gridfsUrl)
+              
+              return {
+                src: gridfsUrl,
+                alt: imageId
+              }
+            } catch (error) {
+              console.error('❌ Failed to upload image to GridFS:', error)
+              // Fallback to base64 if GridFS fails
+              const base64 = imageBuffer.toString('base64')
+              const dataUrl = `data:${mimeType};base64,${base64}`
+              const imageId = `EMBEDDED_IMAGE_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+              gridfsImageMap.set(imageId, dataUrl)
+              
+              return {
+                src: dataUrl,
+                alt: imageId
+              }
             }
           })
         })
@@ -69,12 +95,12 @@ async function parseWordDocument(filePath: string) {
       // Convert HTML back to a text format that preserves image markers and data
       let content = result.value
       
-      // Replace img tags with special markers that include base64 data
+      // Replace img tags with special markers that include GridFS URLs
       content = content
         .replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*>/g, (match, alt, src) => {
-          // If it's an embedded image, preserve the base64 data
-          if (imageMap.has(alt)) {
-            return `[IMAGE:${alt}:${imageMap.get(alt)}]`
+          // If it's an embedded image, preserve the GridFS URL
+          if (gridfsImageMap.has(alt)) {
+            return `[IMAGE:${alt}:${gridfsImageMap.get(alt)}]`
           }
           return alt
         })
@@ -85,7 +111,7 @@ async function parseWordDocument(filePath: string) {
         .replace(/\n+/g, '\n') // Normalize line breaks
         .trim()
       
-      console.log('🖼️ Extracted images:', imageMap.size)
+      console.log('🖼️ Extracted images (GridFS):', gridfsImageMap.size)
       return content
     } else {
       // Read as plain text file (.txt)
@@ -211,12 +237,12 @@ function processAnswerLines(question: ParsedQuestion, answerLines: string[]) {
         answerText = answerText.replace(/\s*\[#\]$/, '').trim()
       }
       
-      // Convert embedded image markers to displayable format
+      // Convert embedded image markers to displayable format with GridFS URLs
       const originalAnswerText = answerText
-      answerText = answerText.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, base64Data) => {
-        console.log('🖼️ Converting image:', { imageId, base64Length: base64Data.length })
-        // Return a special format that frontend can recognize and render as image
-        return `<img src="${base64Data}" alt="Embedded Image" style="max-width:100px;max-height:100px;"/>`
+      answerText = answerText.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+        console.log('🖼️ Converting image:', { imageId, imageUrl: imageUrl.substring(0, 50) + '...' })
+        // Return HTML img tag with GridFS URL or base64 fallback
+        return `<img src="${imageUrl}" alt="Embedded Image" style="max-width:100px;max-height:100px;"/>`
       })
       
       if (originalAnswerText !== answerText) {

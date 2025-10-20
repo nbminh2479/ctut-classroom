@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
+import { processAnswerImages } from '@/lib/answerImageProcessor'
 
 // Use singleton pattern for MongoDB connection
 let client: MongoClient | null = null
@@ -24,18 +25,31 @@ export async function POST(request: NextRequest) {
       currentQuestionIndex 
     } = await request.json()
 
-    // Serialize selectedAnswer for storage - handle strings, objects, and arrays
+    // 🖼️ Process images in answer content first - convert base64 to GridFS
+    console.log('🖼️ Processing answer for images:', {
+      selectedAnswer: typeof selectedAnswer === 'string' ? selectedAnswer.substring(0, 100) + '...' : selectedAnswer,
+      hasBase64: typeof selectedAnswer === 'string' && selectedAnswer.includes('data:image/')
+    })
+
+    const processedAnswer = await processAnswerImages(selectedAnswer, {
+      studentId,
+      testId,
+      questionIndex,
+      sessionId
+    })
+
+    // Serialize processed answer for storage - handle strings, objects, and arrays
     let serializedAnswer
     
-    if (typeof selectedAnswer === 'string') {
-      serializedAnswer = selectedAnswer
-    } else if (selectedAnswer && typeof selectedAnswer === 'object') {
+    if (typeof processedAnswer === 'string') {
+      serializedAnswer = processedAnswer
+    } else if (processedAnswer && typeof processedAnswer === 'object') {
       // Handle special case for file data with GridFS references
-      if (selectedAnswer.files && Array.isArray(selectedAnswer.files)) {
+      if (processedAnswer.files && Array.isArray(processedAnswer.files)) {
         // Ensure we preserve GridFS file references
         serializedAnswer = JSON.stringify({
-          ...selectedAnswer,
-          files: selectedAnswer.files.map((file: any) => ({
+          ...processedAnswer,
+          files: processedAnswer.files.map((file: any) => ({
             fileId: file.fileId,
             filename: file.filename,
             mimetype: file.mimetype,
@@ -45,10 +59,10 @@ export async function POST(request: NextRequest) {
           }))
         })
       } else {
-        serializedAnswer = JSON.stringify(selectedAnswer)
+        serializedAnswer = JSON.stringify(processedAnswer)
       }
     } else {
-      serializedAnswer = selectedAnswer
+      serializedAnswer = processedAnswer
     }
 
     console.log('💾 Saving answer real-time:', {

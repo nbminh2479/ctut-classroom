@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
+import { processTestImages } from '@/lib/imageProcessor'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -383,15 +384,17 @@ export async function POST(
       }))
     })
     
+    // �️ Process images first - extract base64 images and store in GridFS
+    console.log('🖼️ Processing images in questions and answers...')
+    const imageProcessingResult = await processTestImages(shuffledQuestions, testId)
+    const questionsWithGridFSImages = imageProcessingResult.processedQuestions
+    
+    console.log('📊 Image processing complete:', imageProcessingResult.imageStats)
+
     // 🔄 Xử lý từng câu hỏi với TRUE RANDOM answer shuffling
-    const processedQuestions = shuffledQuestions
+    const processedQuestions = questionsWithGridFSImages
       .filter(question => question != null) // Đảm bảo question không null/undefined
       .map((question: any, index: number) => {
-        // Convert image từ chuỗi base64 về format hiển thị
-        const processedImage = question?.image 
-          ? (question.image.startsWith('data:') ? question.image : question.image)
-          : null
-
         // 🎲 SHUFFLE ANSWERS: Tạo thứ tự đáp án random cho mỗi câu
         const originalAnswers = Array.isArray(question.answer) ? question.answer : []
         const shuffledAnswers = testConfig.randomizeQuestions 
@@ -414,11 +417,11 @@ export async function POST(
           _id: question._id || `temp_${index}`,
           question: question.question || 'Câu hỏi không xác định',
           type: question.type || '1A',
-          answers: shuffledAnswers, // 🎲 Shuffled answers
+          answers: shuffledAnswers, // 🎲 Shuffled answers with GridFS images
           correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Giữ nguyên correct answer ***
           originalAnswers: originalAnswers, // Backup for grading
           answerMapping: answerMapping, // Map shuffled → original index
-          image: processedImage,
+          image: question.image, // GridFS processed image
           index: index,
           // Metadata để tracking
           originalId: question._id,
@@ -481,6 +484,10 @@ export async function POST(
       
       // *** Hình ảnh câu hỏi ***
       questionImages: processedQuestions.map((q: any) => q.image || null),
+      
+      // *** GridFS Image Information ***
+      imageIds: imageProcessingResult.totalImageIds,
+      imageStats: imageProcessingResult.imageStats,
       
       // *** Thông tin session ***
       currentQuestionIndex: 0,

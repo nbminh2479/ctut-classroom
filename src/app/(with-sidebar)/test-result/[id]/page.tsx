@@ -5,6 +5,68 @@ import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '../../../contexts/authContext'
 import { MdArrowBack, MdCheckCircle, MdCancel, MdAccessTime, MdScore, MdWarning } from 'react-icons/md'
 
+// 🖼️ Utility function to render content with GridFS images
+const renderContentWithImages = (content: string | any) => {
+  if (!content) return 'Chưa có câu trả lời'
+  
+  // If it's not a string, convert to string
+  const textContent = typeof content === 'string' ? content : JSON.stringify(content)
+  
+  // Check if content contains HTML img tags
+  if (textContent.includes('<img')) {
+    // Parse and render HTML content with images
+    const imgRegex = /<img[^>]+src="([^"]*)"[^>]*>/gi
+    const parts = []
+    let lastIndex = 0
+    let match
+
+    while ((match = imgRegex.exec(textContent)) !== null) {
+      // Add text before the image
+      if (match.index > lastIndex) {
+        const textBefore = textContent.substring(lastIndex, match.index)
+        if (textBefore.trim()) {
+          parts.push(
+            <span key={`text-${lastIndex}`} className="mr-2">
+              {textBefore}
+            </span>
+          )
+        }
+      }
+
+      // Add the image
+      const imgSrc = match[1]
+      parts.push(
+        <img
+          key={`img-${match.index}`}
+          src={imgSrc}
+          alt="Answer Image"
+          className="inline-block max-w-full h-auto rounded border shadow-sm my-1 mr-2"
+          style={{ maxHeight: '150px' }}
+          onError={(e) => {
+            console.error('Failed to load image:', imgSrc)
+            ;(e.target as HTMLImageElement).style.display = 'none'
+          }}
+        />
+      )
+
+      lastIndex = match.index + match[0].length
+    }
+
+    // Add remaining text
+    if (lastIndex < textContent.length) {
+      const remainingText = textContent.substring(lastIndex)
+      if (remainingText.trim()) {
+        parts.push(<span key={`text-${lastIndex}`}>{remainingText}</span>)
+      }
+    }
+
+    return parts.length > 0 ? <div className="flex flex-wrap items-center">{parts}</div> : textContent
+  }
+
+  // Return plain text
+  return textContent
+}
+
 interface Question {
   _id: string
   questionText: string
@@ -298,9 +360,9 @@ export default function TestResultPage() {
                     
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-4">
-                        <h3 className="font-medium text-gray-800 flex-1">
-                          {question.questionText || question.question}
-                        </h3>
+                        <div className="font-medium text-gray-800 flex-1">
+                          {renderContentWithImages(question.questionText || question.question)}
+                        </div>
                         {isEssayQuestion && (
                           <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded font-medium">
                             Câu tự luận
@@ -314,9 +376,9 @@ export default function TestResultPage() {
                           <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
                             <p className="text-purple-700 text-sm font-medium mb-2">📝 Câu trả lời tự luận của bạn:</p>
                             <div className="bg-white p-3 rounded border min-h-[80px]">
-                              <p className="text-gray-700">
-                                {userAnswer?.selectedAnswer || 'Chưa có câu trả lời'}
-                              </p>
+                              <div className="text-gray-700">
+                                {renderContentWithImages(userAnswer?.selectedAnswer)}
+                              </div>
                             </div>
                           </div>
                           <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
@@ -332,9 +394,9 @@ export default function TestResultPage() {
                             <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
                               <p className="text-blue-700 text-sm font-medium mb-2">📝 Đáp án bạn đã chọn:</p>
                               <div className="bg-white p-3 rounded border">
-                                <p className="text-gray-700">
-                                  {userAnswer?.selectedAnswer || 'Chưa có câu trả lời'}
-                                </p>
+                                <div className="text-gray-700">
+                                  {renderContentWithImages(userAnswer?.selectedAnswer)}
+                                </div>
                               </div>
                             </div>
                             <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
@@ -362,7 +424,7 @@ export default function TestResultPage() {
                                   <span className="font-medium">
                                     {String.fromCharCode(65 + ansIndex)}.
                                   </span>
-                                  <span className="flex-1">{answer}</span>
+                                  <div className="flex-1">{renderContentWithImages(answer)}</div>
                                   
                                   {isCorrectAnswer && (
                                     <MdCheckCircle className="text-green-600" size={20} />
