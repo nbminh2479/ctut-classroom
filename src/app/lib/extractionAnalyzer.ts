@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
+const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
 
 interface ExtractionResult {
   text: string
@@ -84,7 +84,6 @@ export async function cleanText(text: string): Promise<string> {
       .trim()
 
     // Use AI to further clean and format the text
-    const model = genAI.getGenerativeModel({ model: 'gemini-pro' })
     const prompt = `
     Hãy làm sạch và định dạng lại văn bản tiếng Việt sau đây:
     - Loại bỏ các ký tự thừa, khoảng trắng không cần thiết
@@ -96,9 +95,11 @@ export async function cleanText(text: string): Promise<string> {
     ${cleaned}
     `
 
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const cleanedText = response.text()
+    const result = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: prompt
+    })
+    const cleanedText = result.text || ''
 
     return cleanedText || cleaned
   } catch (error) {

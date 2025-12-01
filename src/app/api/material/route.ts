@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { writeFile, mkdir } from 'fs/promises'
+import { writeFile, mkdir, unlink } from 'fs/promises'
 import path from 'path'
 import { extractTextFromFile } from '../../../lib/extractionAnalyzer'
 import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
 import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
+import { uploadMaterialToCloudinary } from '../../../lib/cloudinary'
+import fs from 'fs'
 
 // Enhanced queue to prevent concurrent OCR requests
 let processingQueue: Promise<any> = Promise.resolve()
@@ -50,19 +52,28 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Create upload directory
-    const uploadDir = path.join(process.cwd(), 'uploads', 'materials')
-    await mkdir(uploadDir, { recursive: true })
-
-    // Generate unique filename
-    const fileExtension = path.extname(file.name)
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}${fileExtension}`
-    const filePath = path.join(uploadDir, fileName)
-
-    // Save file
+    // Get file buffer
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    await writeFile(filePath, buffer)
+
+    // Upload to Cloudinary
+    const cloudinaryResult = await uploadMaterialToCloudinary(
+      buffer,
+      file.name,
+      lessonId,
+      classroomId
+    )
+
+    // Create temporary file for OCR processing
+    const tempDir = path.join(process.cwd(), 'temp', 'materials')
+    await mkdir(tempDir, { recursive: true })
+    
+    const fileExtension = path.extname(file.name)
+    const tempFileName = `${Date.now()}_${Math.random().toString(36).substring(7)}${fileExtension}`
+    const tempFilePath = path.join(tempDir, tempFileName)
+    
+    // Save temporary file for OCR processing
+    await writeFile(tempFilePath, buffer)
 
     // Create material record
     const db = await connectDB()
@@ -73,11 +84,13 @@ export async function POST(request: NextRequest) {
       classroomId,
       title: title || file.name,
       description: description || '',
-      fileName,
+      fileName: file.name,
       originalFileName: file.name,
       fileSize: file.size,
       fileType: file.type,
-      filePath,
+      cloudinaryUrl: cloudinaryResult.url,
+      cloudinaryPublicId: cloudinaryResult.publicId,
+      cloudinaryResourceType: cloudinaryResult.resourceType,
       extractedText: '',
       chunks: [],
       uploadedBy,
@@ -99,7 +112,7 @@ export async function POST(request: NextRequest) {
     const materialId = result.insertedId.toString()
 
     // Start processing in background
-    processFileInBackground(materialId, filePath, file.type)
+    processFileInBackground(materialId, tempFilePath, file.type)
 
     return NextResponse.json({
       message: queueLength > 0 
@@ -118,7 +131,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error uploading material:', error)
     return NextResponse.json(
-      { message: 'Internal server error' },
+      { message: 'Internal server error', error: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     )
   }
@@ -313,6 +326,16 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     )
 
     console.log(`Material ${materialId} processed successfully in ${processingTime}s`)
+    
+    // Clean up temporary file
+    try {
+      if (fs.existsSync(filePath)) {
+        await unlink(filePath)
+        console.log(`Temporary file deleted: ${filePath}`)
+      }
+    } catch (cleanupError) {
+      console.error(`Error deleting temporary file:`, cleanupError)
+    }
   } catch (error) {
     console.error(`Error processing material ${materialId}:`, error)
     

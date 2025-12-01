@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../../contexts/authContext'
-import GoogleDriveAuth from '@/components/auth/GoogleDriveAuth'
 import { 
   Upload, 
   Video, 
@@ -11,8 +10,6 @@ import {
   Eye, 
   Clock,
   FileVideo,
-  AlertCircle,
-  CheckCircle,
   X
 } from 'lucide-react'
 
@@ -25,9 +22,8 @@ interface Video {
   fileName: string
   fileSize: number
   fileType: string
-  driveFileId: string
-  webViewLink: string
-  webContentLink: string
+  cloudinaryUrl: string
+  cloudinaryPublicId: string
   uploadedBy: string
   uploadedAt: string
   isProcessed: boolean
@@ -35,6 +31,8 @@ interface Video {
     duration: number | null
     resolution: string | null
     format: string
+    width?: number
+    height?: number
   }
 }
 
@@ -50,8 +48,6 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
   const [uploading, setUploading] = useState(false)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
-  const [needsGoogleAuth, setNeedsGoogleAuth] = useState(false)
-  const [googleAuthChecked, setGoogleAuthChecked] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [uploadForm, setUploadForm] = useState({
@@ -62,37 +58,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
 
   useEffect(() => {
     fetchVideos()
-    checkGoogleAuthStatus()
   }, [lessonId])
-
-  const checkGoogleAuthStatus = async () => {
-    try {
-      const response = await fetch('/api/auth/google/status')
-      const data = await response.json()
-      setNeedsGoogleAuth(!data.hasTokens)
-      setGoogleAuthChecked(true)
-    } catch (error) {
-      console.error('Error checking Google auth status:', error)
-      setNeedsGoogleAuth(true)
-      setGoogleAuthChecked(true)
-    }
-  }
-
-  const handleGoogleAuthSuccess = () => {
-    setNeedsGoogleAuth(false)
-    setGoogleAuthChecked(true)
-    
-    // Reload videos in case auth status affects what's shown
-    fetchVideos()
-    
-    // Show success message briefly
-    alert('🎉 Kết nối Google Drive thành công! Bạn có thể upload video ngay bây giờ.')
-    
-    // Auto-show upload modal after successful auth
-    setTimeout(() => {
-      setShowUploadModal(true)
-    }, 500)
-  }
 
   const fetchVideos = async () => {
     try {
@@ -173,16 +139,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
         alert('Upload video thành công!')
       } else {
         const errorData = await response.json()
-        
-        // Check if it's a Google auth error
-        if (errorData.requiresGoogleAuth) {
-          setNeedsGoogleAuth(true)
-          setShowUploadModal(false)
-          alert('Bạn cần kết nối với Google Drive để upload video')
-          return
-        }
-        
-        alert(`Lỗi: ${errorData.error}`)
+        alert(`Lỗi: ${errorData.error || errorData.message}`)
       }
     } catch (error) {
       console.error('Error uploading video:', error)
@@ -247,7 +204,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           <Video className="w-5 h-5 text-blue-600" />
           <h3 className="text-lg font-semibold text-gray-900">Video bài giảng</h3>
         </div>
-        {user?.role === 'teacher' && !needsGoogleAuth && (
+        {user?.role === 'teacher' && (
           <button
             onClick={() => setShowUploadModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
@@ -257,13 +214,6 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           </button>
         )}
       </div>
-
-      {/* Google Drive Auth Component */}
-      {googleAuthChecked && needsGoogleAuth && user?.role === 'teacher' && (
-        <div className="mb-6">
-          <GoogleDriveAuth onAuthSuccess={handleGoogleAuthSuccess} />
-        </div>
-      )}
 
       {videos.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg">
@@ -281,27 +231,17 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           {videos.map((video) => (
             <div key={video._id} className="bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow">
               <div className="bg-gray-900 aspect-video flex items-center justify-center relative group overflow-hidden">
-                {video.driveFileId && !video.driveFileId.startsWith('mock_') ? (
-                  <iframe
-                    src={`https://drive.google.com/file/d/${video.driveFileId}/preview`}
-                    width="100%"
-                    height="100%"
-                    allow="autoplay"
-                    className="w-full h-full"
+                {video.cloudinaryUrl ? (
+                  <video
+                    src={video.cloudinaryUrl}
+                    controls
+                    className="w-full h-full object-contain"
                     title={video.title}
                   />
                 ) : (
                   <div className="text-center text-white">
                     <FileVideo className="w-16 h-16 mx-auto mb-2 opacity-70" />
-                    <p className="text-sm opacity-70">Click để xem video</p>
-                  </div>
-                )}
-                
-                {/* Play overlay for external links */}
-                {video.webViewLink && (
-                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                       onClick={() => window.open(video.webViewLink, '_blank')}>
-                    <Play className="w-16 h-16 text-white" />
+                    <p className="text-sm opacity-70">Video không khả dụng</p>
                   </div>
                 )}
 
@@ -339,13 +279,17 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
                 </div>
 
                 <div className="flex gap-2">
-                  <button
-                    onClick={() => window.open(video.webViewLink, '_blank')}
-                    className="flex-1 bg-blue-600 text-white py-2 px-3 rounded text-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Eye className="w-4 h-4" />
-                    Xem video
-                  </button>
+                  {video.cloudinaryUrl && (
+                    <a
+                      href={video.cloudinaryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 bg-blue-600 text-white py-2 px-3 rounded text-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Eye className="w-4 h-4" />
+                      Xem toàn màn hình
+                    </a>
+                  )}
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500">

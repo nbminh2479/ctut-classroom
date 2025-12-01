@@ -1928,10 +1928,7 @@ export default function OnlineClassroomContent() {
 
                         {/* Danger Zone */}
                         <div className="border border-red-200 rounded-lg p-4 bg-red-50">
-                          <h4 className="font-medium text-red-900 mb-4 flex items-center gap-2">
-                            <AlertTriangle className="w-5 h-5" />
-                            Vùng nguy hiểm
-                          </h4>
+                          
                           <p className="text-red-700 mb-4 text-sm">
                             Hành động này sẽ xóa vĩnh viễn lớp học và tất cả dữ liệu liên quan bao gồm:
                             bài học, tài liệu, tin nhắn AI, thông báo, phòng học trực tuyến.

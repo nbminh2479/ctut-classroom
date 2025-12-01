@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import fs from 'fs'
-import path from 'path'
 
 interface RouteParams {
   params: Promise<{ id: string }>
 }
 
-// GET - Download material file
+// GET - Download material file from Cloudinary
 export async function GET(
   request: NextRequest,
   { params }: RouteParams
@@ -37,35 +35,16 @@ export async function GET(
       )
     }
 
-    // Construct file path
-    const uploadsDir = path.join(process.cwd(), 'uploads', 'materials')
-    const filePath = path.join(uploadsDir, material.fileName)
-
-    // Check if file exists
-    if (!fs.existsSync(filePath)) {
+    if (!material.cloudinaryUrl) {
       return NextResponse.json(
-        { message: 'File not found on server' },
+        { message: 'File URL not available' },
         { status: 404 }
       )
     }
 
-    // Read file
-    const fileBuffer = fs.readFileSync(filePath)
-    
-    // Get file stats for headers
-    const stats = fs.statSync(filePath)
-    
-    // Set appropriate headers for file download
-    const headers = new Headers()
-    headers.set('Content-Type', material.fileType || 'application/octet-stream')
-    headers.set('Content-Length', stats.size.toString())
-    headers.set('Content-Disposition', `attachment; filename="${encodeURIComponent(material.originalFileName)}"`)
-    headers.set('Cache-Control', 'no-cache')
-
-    return new NextResponse(fileBuffer, {
-      status: 200,
-      headers
-    })
+    // Redirect to Cloudinary URL for download
+    // Cloudinary URLs automatically handle file downloads
+    return NextResponse.redirect(material.cloudinaryUrl)
 
   } catch (error) {
     console.error('Error downloading material:', error)

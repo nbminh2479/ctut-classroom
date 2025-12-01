@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
+const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
 
 // Function to enhance query understanding by fixing common Vietnamese spelling mistakes
 function enhanceQueryUnderstanding(query: string): string {
@@ -101,8 +101,6 @@ export async function POST(request: NextRequest) {
 
     if (materials.length === 0) {
       // No materials available - use general knowledge
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
-      
       const noMaterialPrompt = `
 Bạn là một trợ lý AI hỗ trợ học tập thông minh và thân thiện. 
 Hiện tại chưa có tài liệu bài học nào được tải lên, nhưng bạn vẫn có thể trả lời câu hỏi dựa trên kiến thức chung.
@@ -121,9 +119,11 @@ HƯỚNG DẪN TRẢ LỜI:
 TRẢ LỜI:
 `
 
-      const result = await model.generateContent(noMaterialPrompt)
-      const response = await result.response
-      const aiMessage = response.text()
+      const result = await genAI.models.generateContent({
+        model: 'gemini-2.0-flash',
+        contents: noMaterialPrompt
+      })
+      const aiMessage = result.text || ''
 
       return NextResponse.json({
         message: aiMessage,
@@ -165,8 +165,6 @@ TRẢ LỜI:
 
       if (relatedMaterials.length === 0) {
         // Use general knowledge when no related materials found
-        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
-        
         const generalKnowledgePrompt = `
 Bạn là một trợ lý AI hỗ trợ học tập. Có tài liệu trong lớp học nhưng không chứa thông tin trực tiếp về câu hỏi này.
 Hãy trả lời dựa trên kiến thức chung và khuyến khích tìm hiểu thêm.
@@ -186,9 +184,11 @@ HƯỚNG DẪN TRẢ LỜI:
 TRẢ LỜI:
 `
 
-        const result = await model.generateContent(generalKnowledgePrompt)
-        const response = await result.response
-        const aiMessage = response.text()
+        const result = await genAI.models.generateContent({
+          model: 'gemini-2.0-flash',
+          contents: generalKnowledgePrompt
+        })
+        const aiMessage = result.text || ''
 
         return NextResponse.json({
           message: aiMessage,
@@ -218,8 +218,6 @@ TRẢ LỜI:
       .join('\n\n') : 'Không có tài liệu cụ thể liên quan trực tiếp đến câu hỏi.'
 
     // Generate AI response using Gemini
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
-    
     const prompt = `
 Bạn là một trợ lý AI thông minh và thân thiện hỗ trợ học tập, giống như một giáo viên am hiểu và kiên nhẫn. 
 Bạn có khả năng trả lời cả những câu hỏi dựa trên tài liệu và những câu hỏi kiến thức chung trong phạm vi học tập.
@@ -275,9 +273,11 @@ HƯỚNG DẪN TRẢ LỜI:
 TRẢ LỜI:
 `
 
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const aiMessage = response.text()
+    const result = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: prompt
+    })
+    const aiMessage = result.text || ''
 
     // Create source references
     const sources = relevantMaterials.map((material: any) => ({
@@ -352,7 +352,6 @@ TRẢ LỜI:
 
 async function generateSuggestedQuestions(query: string, context: string): Promise<string[]> {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
     const prompt = `
 Bạn là một chuyên gia giáo dục, hãy tạo 3 câu hỏi tiếp theo thú vị và có chiều sâu để khuyến khích học sinh tư duy và khám phá thêm.
 
@@ -383,13 +382,15 @@ YÊU CẦU TẠO CÂU HỎI:
 Hãy tạo 3 câu hỏi gợi mở:
 `
 
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const suggestions = response.text()
+    const result = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: prompt
+    })
+    const suggestions = (result.text || '')
       .split('\n')
-      .filter(line => line.trim().length > 0 && !line.includes('Câu hỏi') && !line.includes('câu hỏi'))
-      .map(line => line.replace(/^[-•*\d\.\)\s]+/, '').trim())
-      .filter(line => line.length > 10)
+      .filter((line: string) => line.trim().length > 0 && !line.includes('Câu hỏi') && !line.includes('câu hỏi'))
+      .map((line: string) => line.replace(/^[-•*\d\.\)\s]+/, '').trim())
+      .filter((line: string) => line.length > 10)
       .slice(0, 3)
 
     return suggestions.length > 0 ? suggestions : [

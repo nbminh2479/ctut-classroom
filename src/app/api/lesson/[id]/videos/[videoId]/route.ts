@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { deleteVideoFromDrive } from '@/lib/googleDrive'
+import { deleteFromCloudinary } from '@/lib/cloudinary'
 
 interface RouteParams {
   params: Promise<{ id: string; videoId: string }>
@@ -36,9 +36,9 @@ export async function DELETE(
     }
 
     try {
-      // Delete from Google Drive if it's not a mock file
-      if (video.driveFileId && !video.driveFileId.startsWith('mock_')) {
-        await deleteVideoFromDrive(video.driveFileId)
+      // Delete from Cloudinary
+      if (video.cloudinaryPublicId) {
+        await deleteFromCloudinary(video.cloudinaryPublicId, 'video')
       }
 
       // Delete from database
@@ -58,7 +58,7 @@ export async function DELETE(
     } catch (deleteError) {
       console.error('Error deleting video:', deleteError)
       return NextResponse.json(
-        { error: 'Lỗi khi xóa video từ Google Drive' },
+        { error: 'Lỗi khi xóa video từ Cloudinary', message: deleteError instanceof Error ? deleteError.message : 'Unknown error' },
         { status: 500 }
       )
     }

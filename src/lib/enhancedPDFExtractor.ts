@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
+const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
 
 interface OCRResult {
   text: string
@@ -59,8 +59,6 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     // This is temporary processing, not stored permanently
 
     // Use Gemini Vision for OCR
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
-    
     const prompt = `
     Hãy trích xuất toàn bộ văn bản từ hình ảnh này.
     Yêu cầu:
@@ -81,17 +79,20 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini image OCR (attempt ${retryCount + 1}/${maxRetries})...`)
         
-        const result = await model.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Image,
-              mimeType: mimeType
+        const result = await genAI.models.generateContent({
+          model: 'gemini-2.0-flash',
+          contents: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: base64Image,
+                mimeType: mimeType
+              }
             }
-          }
-        ])
+          ]
+        })
 
-        extractedText = result.response.text()
+        extractedText = result.text || ''
         console.log('Gemini image OCR successful')
         break // Success, exit retry loop
 
@@ -143,8 +144,6 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     // Use Gemini Vision to process PDF directly
     const base64PDF = pdfBuffer.toString('base64')
     
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
-    
     const prompt = `
     Hãy trích xuất toàn bộ văn bản từ tài liệu PDF này.
     
@@ -168,17 +167,20 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini API call (attempt ${retryCount + 1}/${maxRetries})...`)
         
-        const result = await model.generateContent([
-          {
-            inlineData: {
-              data: base64PDF,
-              mimeType: 'application/pdf'
-            }
-          },
-          prompt
-        ])
+        const result = await genAI.models.generateContent({
+          model: 'gemini-2.0-flash',
+          contents: [
+            {
+              inlineData: {
+                data: base64PDF,
+                mimeType: 'application/pdf'
+              }
+            },
+            { text: prompt }
+          ]
+        })
 
-        extractedText = result.response.text()
+        extractedText = result.text || ''
         console.log('Gemini API call successful')
         break // Success, exit retry loop
 

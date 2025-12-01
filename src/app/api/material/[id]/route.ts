@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import fs from 'fs'
-import path from 'path'
+import { deleteFromCloudinary } from '@/lib/cloudinary'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -78,7 +77,8 @@ export async function PUT(
 
     // Don't allow updating certain fields
     delete updateData._id
-    delete updateData.filePath
+    delete updateData.cloudinaryUrl
+    delete updateData.cloudinaryPublicId
     delete updateData.uploadedAt
     delete updateData.uploadedBy
 
@@ -147,15 +147,16 @@ export async function DELETE(
       _id: new ObjectId(id)
     })
 
-    // Delete the physical file
+    // Delete from Cloudinary
     try {
-      if (material.filePath && fs.existsSync(material.filePath)) {
-        fs.unlinkSync(material.filePath)
-        console.log(`Deleted file: ${material.filePath}`)
+      if (material.cloudinaryPublicId) {
+        const resourceType = material.cloudinaryResourceType || 'raw'
+        await deleteFromCloudinary(material.cloudinaryPublicId, resourceType as any)
+        console.log(`Deleted from Cloudinary: ${material.cloudinaryPublicId}`)
       }
-    } catch (fileError) {
-      console.error('Error deleting file:', fileError)
-      // Continue even if file deletion fails
+    } catch (cloudinaryError) {
+      console.error('Error deleting from Cloudinary:', cloudinaryError)
+      // Continue even if Cloudinary deletion fails
     }
 
     return NextResponse.json({
