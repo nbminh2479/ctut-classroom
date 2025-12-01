@@ -70,7 +70,19 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
       const response = await fetch(`/api/ai-chat?${params}`)
       if (response.ok) {
         const data = await response.json()
-        setMessages(data.messages || [])
+        const newMessages = data.messages || []
+        
+        // Merge with existing messages, avoiding duplicates
+        setMessages(prevMessages => {
+          const existingIds = new Set(prevMessages.map(m => m._id))
+          const uniqueNewMessages = newMessages.filter((m: ChatMessage) => !existingIds.has(m._id))
+          
+          // Combine and sort by timestamp to ensure correct order
+          const combined = [...prevMessages, ...uniqueNewMessages]
+          return combined.sort((a, b) => 
+            new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+          )
+        })
       }
     } catch (error) {
       console.error('Error fetching chat history:', error)
@@ -146,7 +158,9 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
 
         setMessages(prev => prev.map(msg => 
           msg._id === userMessage._id ? { ...userMessage, _id: `user-${Date.now()}` } : msg
-        ).concat(aiMessage))
+        ).concat(aiMessage).sort((a, b) => 
+          new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+        ))
       } else {
         const error = await response.json()
         // Show error message
@@ -164,7 +178,9 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
 
         setMessages(prev => prev.map(msg => 
           msg._id === userMessage._id ? { ...userMessage, _id: `user-${Date.now()}` } : msg
-        ).concat(errorMessage))
+        ).concat(errorMessage).sort((a, b) => 
+          new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+        ))
       }
     } catch (error) {
       console.error('Error sending message:', error)
@@ -183,7 +199,9 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
 
       setMessages(prev => prev.map(msg => 
         msg._id === userMessage._id ? { ...userMessage, _id: `user-${Date.now()}` } : msg
-      ).concat(errorMessage))
+      ).concat(errorMessage).sort((a, b) => 
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      ))
     } finally {
       setIsLoading(false)
     }

@@ -144,9 +144,16 @@ TRẢ LỜI:
       if (!material.extractedText) return false
       
       const content = material.extractedText.toLowerCase()
-      // Use both original and enhanced query for better matching
+      const title = (material.title || '').toLowerCase()
+      const fileName = (material.fileName || '').toLowerCase()
+      
+      // Search in content, title, and filename
       return content.includes(query.toLowerCase()) || 
-             content.includes(enhancedQuery.toLowerCase())
+             content.includes(enhancedQuery.toLowerCase()) ||
+             title.includes(query.toLowerCase()) ||
+             title.includes(enhancedQuery.toLowerCase()) ||
+             fileName.includes(query.toLowerCase()) ||
+             fileName.includes(enhancedQuery.toLowerCase())
     })
 
     if (relevantMaterials.length === 0) {
@@ -155,13 +162,20 @@ TRẢ LỜI:
       const enhancedKeywords = enhancedQuery.toLowerCase().split(' ')
       const allKeywords = [...originalKeywords, ...enhancedKeywords]
       
-      const relatedMaterials = materials.filter((material: any) => 
-        material.extractedText && 
-        allKeywords.some((keyword: string) => 
-          keyword.length > 2 && 
-          material.extractedText.toLowerCase().includes(keyword)
-        )
-      )
+      const relatedMaterials = materials.filter((material: any) => {
+        if (!material.extractedText) return false
+        
+        const content = material.extractedText.toLowerCase()
+        const title = (material.title || '').toLowerCase()
+        const fileName = (material.fileName || '').toLowerCase()
+        
+        return allKeywords.some((keyword: string) => {
+          if (keyword.length <= 2) return false
+          return content.includes(keyword) || 
+                 title.includes(keyword) ||
+                 fileName.includes(keyword)
+        })
+      })
 
       if (relatedMaterials.length === 0) {
         // Use general knowledge when no related materials found
@@ -210,12 +224,17 @@ TRẢ LỜI:
 
     // Create context from relevant materials
     const context_text = relevantMaterials.length > 0 ? relevantMaterials
-      .slice(0, 3) // Limit to top 3 materials
+      .slice(0, 5) // Increase to top 5 materials for better context
       .map((material: any, index: number) => {
-        const excerpt = material.extractedText.substring(0, 1000)
-        return `[Tài liệu ${index + 1}: ${material.title}]\n${excerpt}`
+        // Include more context (2000 chars instead of 1000)
+        const excerpt = material.extractedText.substring(0, 2000)
+        const fileName = material.fileName || 'Không có tên file'
+        return `[Tài liệu ${index + 1}: ${material.title}]
+[Tên file: ${fileName}]
+[Nội dung]:
+${excerpt}`
       })
-      .join('\n\n') : 'Không có tài liệu cụ thể liên quan trực tiếp đến câu hỏi.'
+      .join('\n\n---\n\n') : 'Không có tài liệu cụ thể liên quan trực tiếp đến câu hỏi.'
 
     // Generate AI response using Gemini
     const prompt = `
@@ -223,27 +242,37 @@ Bạn là một trợ lý AI thông minh và thân thiện hỗ trợ học tậ
 Bạn có khả năng trả lời cả những câu hỏi dựa trên tài liệu và những câu hỏi kiến thức chung trong phạm vi học tập.
 
 KHẢ NĂNG CỦA BẠN:
- Hiểu được ý nghĩa câu hỏi khi có lỗi chính tả, ngữ pháp
- Trả lời dựa trên tài liệu khi có thông tin liên quan
- Sử dụng kiến thức chung khi tài liệu không đủ thông tin
- Kết hợp tài liệu và kiến thức để đưa ra câu trả lời hoàn chỉnh
- Giải thích chi tiết, dễ hiểu như cuộc trò chuyện thực sự
+✓ Hiểu được ý nghĩa câu hỏi khi có lỗi chính tả, ngữ pháp
+✓ Nhận diện và đọc hiểu công thức toán học, ký hiệu khoa học
+✓ Hiểu ngữ cảnh: "chương", "phần", "bài", "tài liệu" dựa vào tên file và tiêu đề
+✓ Trả lời dựa trên tài liệu khi có thông tin liên quan
+✓ Sử dụng kiến thức chung khi tài liệu không đủ thông tin
+✓ Kết hợp tài liệu và kiến thức để đưa ra câu trả lời hoàn chỉnh
+✓ Giải thích chi tiết, dễ hiểu như cuộc trò chuyện thực sự
 
 NGUYÊN TẮC TRẢ LỜI:
-1. Ưu tiên tài liệu: Nếu tài liệu có thông tin → trích dẫn và giải thích
-2. Tài liệu có công thức nào phải nêu ra.
-3. Bổ sung kiến thức: Nếu tài liệu thiếu → sử dụng kiến thức chung để giải thích đầy đủ
-4. Minh bạch nguồn: Ghi rõ thông tin từ tài liệu vs kiến thức bổ sung
-5. Trả lời hữu ích: Luôn cố gắng trả lời câu hỏi một cách hữu ích
-6. Từ chối khéo léo: Chỉ từ chối những câu hỏi không phù hợp hoặc có hại
+1. ƯU TIÊN TÀI LIỆU: Nếu tài liệu có thông tin → trích dẫn và giải thích
+2. CÔNG THỨC TOÁN: Nếu tài liệu có công thức, PHẢI nêu rõ và giải thích ý nghĩa
+   - Viết lại công thức rõ ràng
+   - Giải thích từng thành phần trong công thức
+   - Đưa ra ví dụ cụ thể nếu có thể
+3. NGỮ CẢNH: Khi người dùng hỏi về "chương X", "phần Y", hãy:
+   - Kiểm tra tên file và tiêu đề tài liệu
+   - Nếu tìm thấy tài liệu phù hợp, hãy tóm tắt nội dung
+   - Nếu không tìm thấy, chỉ rõ và liệt kê các tài liệu có sẵn
+4. BỔ SUNG KIẾN THỨC: Nếu tài liệu thiếu → sử dụng kiến thức chung để giải thích đầy đủ
+5. MINH BẠCH NGUỒN: Ghi rõ thông tin từ tài liệu vs kiến thức bổ sung
+6. TRẢ LỜI HỮU ÍCH: Luôn cố gắng trả lời câu hỏi một cách hữu ích
+7. TỪ CHỐI KHÉO LÉO: Chỉ từ chối những câu hỏi không phù hợp hoặc có hại
 
 PHẠM VI HỖ TRỢ:
 + Câu hỏi về học tập, kiến thức chung
-+ Giải thích khái niệm, lý thuyết
++ Giải thích khái niệm, lý thuyết, công thức
 + Hướng dẫn giải bài tập
 + So sánh, phân tích
 + Ứng dụng thực tế
-+ Không trả lời thông tin cá nhân, nhạy cảm
++ Tóm tắt nội dung chương, phần, bài học
+- Không trả lời thông tin cá nhân, nhạy cảm
 - Không trả lời nội dung có hại, không phù hợp
 - Không trả lời các câu hỏi tục tĩu, vi phạm đạo đức
 
@@ -255,19 +284,25 @@ CÂU HỎI CỦA HỌC SINH:
 ${enhancedQuery !== query ? `\n(Ý nghĩa được hiểu: "${enhancedQuery}")` : ''}
 
 HƯỚNG DẪN TRẢ LỜI:
- **Khi có thông tin trong tài liệu**: 
-- Trích dẫn chính xác từ tài liệu
+✓ **Khi có thông tin trong tài liệu**: 
+- Trích dẫn chính xác từ tài liệu (bao gồm công thức nếu có)
 - Giải thích và mở rộng dựa trên thông tin đó
+- Nếu có công thức: viết lại + giải thích từng biến số
 
- **Khi tài liệu không đủ thông tin**:
+✓ **Khi hỏi về chương/phần cụ thể**:
+- Kiểm tra tên file và tiêu đề tài liệu
+- Nếu tìm thấy: tóm tắt nội dung chính, các khái niệm quan trọng
+- Nếu không tìm thấy: chỉ rõ và liệt kê tài liệu hiện có
+
+✓ **Khi tài liệu không đủ thông tin**:
 - Sử dụng kiến thức chung để trả lời đầy đủ
 - Ghi rõ "Dựa trên kiến thức chung" hoặc "Kiến thức bổ sung"
 - Vẫn cố gắng liên kết với ngữ cảnh bài học nếu có thể
 
- **Định dạng trả lời**:
-- Độ dài: 150-300 từ
+✓ **Định dạng trả lời**:
+- Độ dài: 200-400 từ (chi tiết hơn cho câu hỏi phức tạp)
 - Giọng điệu thân thiện, như trò chuyện
-- Sử dụng emoji phù hợp
+- Sử dụng emoji phù hợp (📚 💡 ✅ 🔢 cho công thức)
 - Kết thúc bằng câu hỏi gợi mở
 
 TRẢ LỜI:
@@ -301,6 +336,7 @@ TRẢ LỜI:
       senderRole: 'student',
       message: query,
       timestamp: new Date().toISOString(),
+      createdAt: new Date(),
       isAIResponse: false
     }
     //Xử lý câu trả lời của AI
@@ -313,6 +349,7 @@ TRẢ LỜI:
       originalSenderId: senderId, // Add this to track which user the AI is responding to
       message: aiMessage,
       timestamp: new Date().toISOString(),
+      createdAt: new Date(),
       isAIResponse: true,
       aiMetadata: {
         originalQuery: query,
@@ -441,12 +478,12 @@ export async function GET(request: NextRequest) {
 
     const messages = await chatCollection
       .find(filter)
-      .sort({ timestamp: -1 })
+      .sort({ timestamp: 1 })  // Sort ascending (oldest first)
       .limit(limit)
       .toArray()
 
     return NextResponse.json({
-      messages: messages.reverse().map((msg: any) => ({
+      messages: messages.map((msg: any) => ({
         ...msg,
         _id: msg._id.toString()
       }))
