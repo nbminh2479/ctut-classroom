@@ -28,6 +28,7 @@ interface Material {
   originalFileName: string
   fileSize: number
   fileType: string
+  gridfsFileId: string
   extractedText: string
   uploadedBy: string
   uploadedAt: string
@@ -182,13 +183,6 @@ export default function LessonDetailPage() {
                 <Clock className="w-4 h-4" />
                 {new Date(lesson.createdAt).toLocaleDateString('vi-VN')}
               </div>
-              <div className={`px-3 py-1 rounded-full text-xs font-medium ${
-                lesson.isPublished 
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-yellow-100 text-yellow-800'
-              }`}>
-                {lesson.isPublished ? 'Đã xuất bản' : 'Bản nháp'}
-              </div>
             </div>
           </div>
         </div>
@@ -268,16 +262,6 @@ export default function LessonDetailPage() {
                       <div>
                         <span className="text-sm font-medium text-gray-500">Ngày tạo:</span>
                         <p className="text-gray-900">{new Date(lesson.createdAt).toLocaleDateString('vi-VN')}</p>
-                      </div>
-                      <div>
-                        <span className="text-sm font-medium text-gray-500">Trạng thái:</span>
-                        <p className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
-                          lesson.isPublished 
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {lesson.isPublished ? 'Đã xuất bản' : 'Bản nháp'}
-                        </p>
                       </div>
                       <div>
                         <span className="text-sm font-medium text-gray-500">Thứ tự bài học:</span>

@@ -158,10 +158,11 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     `
 
     // Enhanced retry logic for Google AI API with longer delays
+    // Free tier: 15 RPM limit - need 4+ seconds between requests
     let extractedText = ''
     let retryCount = 0
-    const maxRetries = 3
-    const retryDelays = [5000, 10000, 20000] // 5s, 10s, 20s - longer delays for rate limiting
+    const maxRetries = 2 // Reduce retries to avoid quota exhaustion
+    const retryDelays = [30000, 60000] // 30s, 60s - much longer delays for rate limiting
 
     while (retryCount < maxRetries) {
       try {
@@ -186,16 +187,27 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
 
       } catch (error: any) {
         console.error(`Gemini API attempt ${retryCount + 1} failed:`, error.message)
+        
+        // Detect rate limit errors
+        const isRateLimitError = error.message?.includes('429') || 
+                                 error.message?.includes('RESOURCE_EXHAUSTED') ||
+                                 error.message?.includes('Resource exhausted') ||
+                                 error.message?.includes('quota')
+        
         retryCount++
         
         if (retryCount < maxRetries) {
           const delay = retryDelays[retryCount - 1]
-          console.log(`Retrying in ${delay}ms...`)
+          console.log(`${isRateLimitError ? '⚠️ RATE LIMIT - ' : ''}Retrying in ${delay/1000}s...`)
           await new Promise(resolve => setTimeout(resolve, delay))
         } else {
-          // All retries failed, throw the error
+          // All retries failed, throw specific error
           console.error('All Gemini API retries failed')
-          throw new Error(`Gemini API failed after ${maxRetries} attempts: ${error.message}`)
+          if (isRateLimitError) {
+            throw new Error(`RATE_LIMIT_EXCEEDED: Gemini API quota exceeded (15 requests/minute). Wait 5 minutes.`)
+          } else {
+            throw new Error(`Gemini API failed after ${maxRetries} attempts: ${error.message}`)
+          }
         }
       }
     }

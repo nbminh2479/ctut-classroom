@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { deleteFromCloudinary } from '@/lib/cloudinary'
+import { deleteMaterialFromGridFS } from '@/lib/gridfs'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -77,8 +77,7 @@ export async function PUT(
 
     // Don't allow updating certain fields
     delete updateData._id
-    delete updateData.cloudinaryUrl
-    delete updateData.cloudinaryPublicId
+    delete updateData.gridfsFileId
     delete updateData.uploadedAt
     delete updateData.uploadedBy
 
@@ -147,16 +146,15 @@ export async function DELETE(
       _id: new ObjectId(id)
     })
 
-    // Delete from Cloudinary
+    // Delete from GridFS
     try {
-      if (material.cloudinaryPublicId) {
-        const resourceType = material.cloudinaryResourceType || 'raw'
-        await deleteFromCloudinary(material.cloudinaryPublicId, resourceType as any)
-        console.log(`Deleted from Cloudinary: ${material.cloudinaryPublicId}`)
+      if (material.gridfsFileId) {
+        await deleteMaterialFromGridFS(material.gridfsFileId)
+        console.log(`Deleted from GridFS: ${material.gridfsFileId}`)
       }
-    } catch (cloudinaryError) {
-      console.error('Error deleting from Cloudinary:', cloudinaryError)
-      // Continue even if Cloudinary deletion fails
+    } catch (gridfsError) {
+      console.error('Error deleting from GridFS:', gridfsError)
+      // Continue even if GridFS deletion fails
     }
 
     return NextResponse.json({

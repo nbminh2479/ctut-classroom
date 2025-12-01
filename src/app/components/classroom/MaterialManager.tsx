@@ -26,6 +26,7 @@ interface Material {
   originalFileName: string
   fileSize: number
   fileType: string
+  gridfsFileId: string
   extractedText: string
   uploadedBy: string
   uploadedAt: string
@@ -61,6 +62,8 @@ export default function MaterialManager({
   const { user } = useAuth()
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({})
+  const [uploadQueue, setUploadQueue] = useState<string[]>([])
+  const [abortControllers, setAbortControllers] = useState<{ [key: string]: AbortController }>({})
   const [processingProgress, setProcessingProgress] = useState<{ [materialId: string]: number }>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -130,35 +133,40 @@ export default function MaterialManager({
   }, [materials, onMaterialsUpdate])
 
   const handleFileSelect = async (files: FileList) => {
-    const allowedTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/msword',
-      'image/jpeg',
-      'image/png',
-      'image/jpg'
-    ]
+    // Allow multiple files
+    const filesArray = Array.from(files)
+    
+    // Validate each file
+    for (const file of filesArray) {
+      // Validate file type
+      if (file.type !== 'application/pdf') {
+        alert(`File ${file.name}: Chỉ chấp nhận file PDF.`)
+        continue
+      }
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
+      // Validate file size - 10MB limit
+      if (file.size > 10 * 1024 * 1024) {
+        alert(`File ${file.name} quá lớn. Kích thước tối đa là 10MB.\n\nĐề xuất: Nén file PDF hoặc chia thành nhiều file nhỏ hơn.`)
+        continue
+      }
       
-      if (!allowedTypes.includes(file.type)) {
-        alert(`File ${file.name} không được hỗ trợ. Chỉ chấp nhận PDF, DOCX, DOC, JPG, PNG.`)
-        continue
-      }
-
-      if (file.size > 10 * 1024 * 1024) { // 10MB limit
-        alert(`File ${file.name} quá lớn. Kích thước tối đa là 10MB.`)
-        continue
-      }
-
+      // Upload valid files
       await uploadFile(file)
+      
+      // Add delay between uploads to respect rate limits
+      if (filesArray.indexOf(file) < filesArray.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 2000)) // 2s delay between files
+      }
     }
   }
 
   const uploadFile = async (file: File) => {
     const fileId = Math.random().toString(36).substring(7)
+    const abortController = new AbortController()
+    
     setUploadProgress(prev => ({ ...prev, [fileId]: 0 }))
+    setUploadQueue(prev => [...prev, fileId])
+    setAbortControllers(prev => ({ ...prev, [fileId]: abortController }))
     setIsUploading(true)
 
     try {
@@ -172,7 +180,8 @@ export default function MaterialManager({
 
       const response = await fetch('/api/material', {
         method: 'POST',
-        body: formData
+        body: formData,
+        signal: abortController.signal
       })
 
       if (response.ok) {
@@ -184,22 +193,57 @@ export default function MaterialManager({
             delete newProgress[fileId]
             return newProgress
           })
+          setUploadQueue(prev => prev.filter(id => id !== fileId))
+          setAbortControllers(prev => {
+            const newControllers = { ...prev }
+            delete newControllers[fileId]
+            return newControllers
+          })
         }, 2000)
         onMaterialsUpdate()
       } else {
         const error = await response.json()
         alert(`Lỗi upload ${file.name}: ${error.message}`)
+        setUploadQueue(prev => prev.filter(id => id !== fileId))
       }
-    } catch (error) {
-      console.error('Upload error:', error)
-      alert(`Lỗi upload ${file.name}`)
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log('Upload cancelled:', file.name)
+      } else {
+        console.error('Upload error:', error)
+        alert(`Lỗi upload ${file.name}`)
+      }
+      setUploadQueue(prev => prev.filter(id => id !== fileId))
     } finally {
-      setIsUploading(false)
+      setAbortControllers(prev => {
+        const newControllers = { ...prev }
+        delete newControllers[fileId]
+        return newControllers
+      })
+      setIsUploading(uploadQueue.length > 1)
     }
   }
 
-  const handleDelete = async (materialId: string, materialTitle: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa tài liệu "${materialTitle}"?`)) {
+  const cancelUpload = (fileId: string) => {
+    const controller = abortControllers[fileId]
+    if (controller) {
+      controller.abort()
+      setUploadProgress(prev => {
+        const newProgress = { ...prev }
+        delete newProgress[fileId]
+        return newProgress
+      })
+      setUploadQueue(prev => prev.filter(id => id !== fileId))
+    }
+  }
+
+  const handleDelete = async (materialId: string, materialTitle: string, processingStatus?: string) => {
+    const isProcessing = processingStatus === 'processing' || processingStatus === 'pending'
+    const confirmMessage = isProcessing 
+      ? `Tài liệu "${materialTitle}" đang được xử lý. Bạn có chắc chắn muốn xóa?`
+      : `Bạn có chắc chắn muốn xóa tài liệu "${materialTitle}"?`
+    
+    if (!confirm(confirmMessage)) {
       return
     }
 
@@ -209,6 +253,12 @@ export default function MaterialManager({
       })
 
       if (response.ok) {
+        // Clear processing progress if exists
+        setProcessingProgress(prev => {
+          const newProgress = { ...prev }
+          delete newProgress[materialId]
+          return newProgress
+        })
         onMaterialsUpdate()
       } else {
         const error = await response.json()
@@ -299,8 +349,8 @@ export default function MaterialManager({
               <input
                 ref={fileInputRef}
                 type="file"
+                accept=".pdf"
                 multiple
-                accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
                 onChange={(e) => e.target.files && handleFileSelect(e.target.files)}
                 className="hidden"
               />
@@ -310,11 +360,14 @@ export default function MaterialManager({
                 className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
               >
                 <Upload className="w-4 h-4" />
-                Tải lên tài liệu
+                {isUploading ? 'Đang tải lên...' : 'Tải lên tài liệu (nhiều file)'}
               </button>
             </div>
           )}
         </div>
+
+        
+        
 
         {/* Upload Progress */}
         {Object.keys(uploadProgress).length > 0 && (
@@ -323,7 +376,16 @@ export default function MaterialManager({
               <div key={fileId} className="bg-gray-100 rounded-lg p-3">
                 <div className="flex items-center justify-between text-sm mb-1">
                   <span>Đang tải lên...</span>
-                  <span>{progress}%</span>
+                  <div className="flex items-center gap-2">
+                    <span>{progress}%</span>
+                    <button
+                      onClick={() => cancelUpload(fileId)}
+                      className="text-red-600 hover:text-red-700"
+                      title="Hủy tải lên"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2">
                   <div 
@@ -343,13 +405,14 @@ export default function MaterialManager({
             <Upload className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có tài liệu nào</h4>
             <p className="text-gray-600 mb-4">
-              Tải lên tài liệu PDF, Word hoặc hình ảnh để AI có thể hỗ trợ trả lời câu hỏi của học sinh
+              Tải lên tài liệu PDF để AI có thể hỗ trợ trả lời câu hỏi của học sinh.<br />
+              <span className="text-sm text-gray-500">Có thể tải nhiều file PDF cùng lúc (tối đa 10MB/file)</span>
             </p>
             <button
               onClick={() => fileInputRef.current?.click()}
               className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              Tải lên tài liệu đầu tiên
+              Tải lên file PDF
             </button>
           </div>
         ) : (
@@ -357,14 +420,14 @@ export default function MaterialManager({
             {materials.map((material) => (
               <div key={material._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
                     {getFileIcon(material.fileType)}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-gray-900 truncate">{material.title}</h4>
-                      <p className="text-sm text-gray-600 truncate">{material.originalFileName}</p>
+                      <h4 className="font-medium text-gray-900 truncate text-sm md:text-base">{material.title}</h4>
+                      <p className="text-xs md:text-sm text-gray-600 truncate">{material.originalFileName}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-shrink-0">
                     {getStatusIcon(material.processingStatus, !!material.processingError)}
                   </div>
                 </div>
@@ -378,7 +441,7 @@ export default function MaterialManager({
                   {!isStudentView && (
                     <>
                       <div className="flex justify-between">
-                        <span>Trạng thái:</span>
+                       
                         <div className="text-right">
                           <span className={`font-medium ${
                             material.processingStatus === 'completed' ? 'text-green-600' :
@@ -483,7 +546,7 @@ export default function MaterialManager({
                   </div>
                   {!isStudentView && (
                     <button
-                      onClick={() => handleDelete(material._id, material.title)}
+                      onClick={() => handleDelete(material._id, material.title, material.processingStatus)}
                       className="text-red-600 hover:text-red-700 p-1 rounded"
                       title="Xóa tài liệu"
                     >

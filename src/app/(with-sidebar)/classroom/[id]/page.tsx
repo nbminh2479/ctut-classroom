@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '../../../contexts/authContext'
 import MaterialManager from '../../../components/classroom/MaterialManager'
+import ClassroomMaterialManager from '../../../components/classroom/ClassroomMaterialManager'
 import AIChat from '../../../components/classroom/AIChat'
 import { 
   BookOpen, 
@@ -104,7 +105,8 @@ export default function StudentClassroomDetailPage() {
   const [students, setStudents] = useState<Student[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
-  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings'>('announcements')
+  const [classroomMaterials, setClassroomMaterials] = useState<any[]>([])
+  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'materials'>('announcements')
   const [loading, setLoading] = useState(true)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
 
@@ -187,6 +189,20 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId])
 
+  const fetchClassroomMaterials = useCallback(async () => {
+    if (!classroomId) return
+
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}/materials`)
+      if (response.ok) {
+        const data = await response.json()
+        setClassroomMaterials(data.materials || [])
+      }
+    } catch (error) {
+      console.error('Error fetching classroom materials:', error)
+    }
+  }, [classroomId])
+
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true)
@@ -195,7 +211,8 @@ export default function StudentClassroomDetailPage() {
         fetchLessons(),
         fetchStudents(),
         fetchAnnouncements(),
-        fetchMeetings()
+        fetchMeetings(),
+        fetchClassroomMaterials()
       ])
       setLoading(false)
     }
@@ -203,7 +220,7 @@ export default function StudentClassroomDetailPage() {
     if (classroomId && user) {
       fetchData()
     }
-  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings])
+  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchClassroomMaterials])
 
   const handleLessonSelect = (lesson: Lesson) => {
     router.push(`/lesson/${lesson._id}`)
@@ -320,6 +337,7 @@ export default function StudentClassroomDetailPage() {
               {[
                 { id: 'announcements', label: 'Thông báo', icon: Bell, count: announcements.length },
                 { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
+                { id: 'materials', label: 'Tài liệu chung', icon: FileText, count: classroomMaterials.length },
                 { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length },
                 { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
             
@@ -481,6 +499,15 @@ export default function StudentClassroomDetailPage() {
                   ))
                 )}
               </div>
+            )}
+
+            {activeTab === 'materials' && (
+              <ClassroomMaterialManager
+                classroomId={classroomId}
+                materials={classroomMaterials}
+                onMaterialsUpdate={fetchClassroomMaterials}
+                isTeacherView={false}
+              />
             )}
           </div>
         </div>

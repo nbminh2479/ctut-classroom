@@ -7,7 +7,9 @@ import ClassroomManager from '../../components/classroom/ClassroomManager'
 import StudentClassroomManager from '../../components/classroom/StudentClassroomManager'
 import StudentClassroomGrid from '../../components/classroom/StudentClassroomGrid'
 import MaterialManager from '../../components/classroom/MaterialManager'
+import ClassroomMaterialManager from '../../components/classroom/ClassroomMaterialManager'
 import AIChat from '../../components/classroom/AIChat'
+import JitsiMeeting from '../../components/classroom/JitsiMeeting'
 import { 
   BookOpen, 
   Upload, 
@@ -63,6 +65,7 @@ interface Material {
   originalFileName: string
   fileSize: number
   fileType: string
+  gridfsFileId: string
   extractedText: string
   uploadedBy: string
   uploadedAt: string
@@ -106,6 +109,7 @@ interface MeetingRoom {
   classroomId: string
   title: string
   description: string
+  meetingType?: 'google-meet' | 'jitsi'
   meetLink: string
   scheduledAt: string
   duration: number
@@ -123,12 +127,13 @@ export default function OnlineClassroomContent() {
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
+  const [classroomMaterials, setClassroomMaterials] = useState<any[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
   const [tests, setTests] = useState<any[]>([])
   const [loadingTests, setLoadingTests] = useState(false)
-  const [activeTab, setActiveTab] = useState<'lessons' | 'tests' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
+  const [activeTab, setActiveTab] = useState<'lessons' | 'materials' | 'tests' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
   const [loadingMaterials, setLoadingMaterials] = useState(false)
   const [loadingClassrooms, setLoadingClassrooms] = useState(true)
   const [loadingLessons, setLoadingLessons] = useState(false)
@@ -142,7 +147,12 @@ export default function OnlineClassroomContent() {
   const [showCreateLessonModal, setShowCreateLessonModal] = useState(false)
   const [showCreateAnnouncementModal, setShowCreateAnnouncementModal] = useState(false)
   const [showCreateMeetingModal, setShowCreateMeetingModal] = useState(false)
+  const [showJitsiModal, setShowJitsiModal] = useState(false)
+  const [activeJitsiRoom, setActiveJitsiRoom] = useState<string | null>(null)
   const [showAddStudentModal, setShowAddStudentModal] = useState(false)
+  const [importMode, setImportMode] = useState<'single' | 'excel'>('single')
+  const [excelFile, setExcelFile] = useState<File | null>(null)
+  const [isUploadingExcel, setIsUploadingExcel] = useState(false)
   const [showEditLessonModal, setShowEditLessonModal] = useState(false)
   const [showDeleteLessonModal, setShowDeleteLessonModal] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
@@ -192,9 +202,8 @@ export default function OnlineClassroomContent() {
   const [meetingForm, setMeetingForm] = useState({
     title: '',
     description: '',
-    meetLink: '',
-    scheduledAt: '',
-    duration: 60
+    meetingType: 'google-meet' as 'google-meet' | 'jitsi',
+    meetLink: ''
   })
 
   const [studentEmail, setStudentEmail] = useState('')
@@ -309,6 +318,20 @@ export default function OnlineClassroomContent() {
     }
   }, [selectedClassroom?._id])
 
+  const fetchClassroomMaterials = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/materials`)
+      if (response.ok) {
+        const data = await response.json()
+        setClassroomMaterials(data.materials || [])
+      }
+    } catch (error) {
+      console.error('Error fetching classroom materials:', error)
+    }
+  }, [selectedClassroom?._id])
+
   const fetchTests = useCallback(async () => {
     if (!selectedClassroom || !user) return
 
@@ -376,6 +399,9 @@ export default function OnlineClassroomContent() {
           case 'announcements':
             fetchAnnouncements()
             break
+          case 'materials':
+            fetchClassroomMaterials()
+            break
           case 'meetings':
             fetchMeetings()
             break
@@ -385,7 +411,7 @@ export default function OnlineClassroomContent() {
         setLoadedTabs(prev => new Set(prev).add(cacheKey))
       }
     }
-  }, [selectedClassroom, activeTab, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchTests, loadedTabs])
+  }, [selectedClassroom, activeTab, fetchLessons, fetchStudents, fetchAnnouncements, fetchClassroomMaterials, fetchMeetings, fetchTests, loadedTabs])
 
   // Load tests by default when classroom is selected (most important)
   useEffect(() => {
@@ -830,7 +856,7 @@ export default function OnlineClassroomContent() {
 
   // Meeting handlers
   const handleCreateMeetingSubmit = async () => {
-    if (!selectedClassroom || !meetingForm.title || !meetingForm.meetLink || !meetingForm.scheduledAt) return
+    if (!selectedClassroom || !meetingForm.title || !meetingForm.meetLink) return
 
     try {
       const response = await fetch(`/api/classroom/${selectedClassroom._id}/meetings`, {
@@ -846,10 +872,12 @@ export default function OnlineClassroomContent() {
 
       if (response.ok) {
         setShowCreateMeetingModal(false)
-        setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+        setMeetingForm({ title: '', description: '', meetingType: 'google-meet', meetLink: '' })
         fetchMeetings()
       } else {
-        alert('Có lỗi xảy ra khi tạo phòng họp')
+        const errorData = await response.json()
+        console.error('Error response:', errorData)
+        alert(`Có lỗi xảy ra khi tạo phòng họp: ${errorData.message || 'Unknown error'}`)
       }
     } catch (error) {
       console.error('Error creating meeting:', error)
@@ -862,15 +890,14 @@ export default function OnlineClassroomContent() {
     setMeetingForm({
       title: meeting.title,
       description: meeting.description,
-      meetLink: meeting.meetLink,
-      scheduledAt: new Date(meeting.scheduledAt).toISOString().slice(0, 16),
-      duration: meeting.duration
+      meetingType: meeting.meetingType || 'google-meet',
+      meetLink: meeting.meetLink
     })
     setShowCreateMeetingModal(true)
   }
 
   const handleUpdateMeeting = async () => {
-    if (!editingMeeting || !meetingForm.title || !meetingForm.meetLink || !meetingForm.scheduledAt) return
+    if (!editingMeeting || !meetingForm.title || !meetingForm.meetLink) return
 
     try {
       const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${editingMeeting._id}`, {
@@ -884,10 +911,12 @@ export default function OnlineClassroomContent() {
       if (response.ok) {
         setShowCreateMeetingModal(false)
         setEditingMeeting(null)
-        setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+        setMeetingForm({ title: '', description: '', meetingType: 'google-meet', meetLink: '' })
         fetchMeetings()
       } else {
-        alert('Có lỗi xảy ra khi cập nhật phòng họp')
+        const errorData = await response.json()
+        console.error('Error response:', errorData)
+        alert(`Có lỗi xảy ra khi cập nhật phòng họp: ${errorData.message || 'Unknown error'}`)
       }
     } catch (error) {
       console.error('Error updating meeting:', error)
@@ -930,6 +959,7 @@ export default function OnlineClassroomContent() {
       if (response.ok) {
         setShowAddStudentModal(false)
         setStudentEmail('')
+        setImportMode('single')
         fetchStudents()
       } else {
         const data = await response.json()
@@ -938,6 +968,44 @@ export default function OnlineClassroomContent() {
     } catch (error) {
       console.error('Error adding student:', error)
       alert('Có lỗi xảy ra khi thêm học sinh')
+    }
+  }
+
+  const handleImportExcel = async () => {
+    if (!selectedClassroom || !excelFile) return
+
+    setIsUploadingExcel(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', excelFile)
+
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/students/import`, {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setShowAddStudentModal(false)
+        setExcelFile(null)
+        setImportMode('single')
+        fetchStudents()
+        
+        // Show success message with details
+        const { added, skipped, errors } = data
+        let message = `Đã thêm ${added} học sinh thành công.`
+        if (skipped > 0) message += `\n${skipped} học sinh đã có trong lớp.`
+        if (errors > 0) message += `\n${errors} học sinh lỗi (email không tồn tại).`
+        alert(message)
+      } else {
+        alert(data.message || 'Có lỗi xảy ra khi import học sinh')
+      }
+    } catch (error) {
+      console.error('Error importing students:', error)
+      alert('Có lỗi xảy ra khi import học sinh')
+    } finally {
+      setIsUploadingExcel(false)
     }
   }
 
@@ -1307,6 +1375,19 @@ export default function OnlineClassroomContent() {
                     <span className="hidden sm:inline">({lessons.length})</span>
                   </button>
                   <button
+                    onClick={() => setActiveTab('materials')}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === 'materials'
+                        ? 'border-green-500 text-green-600 bg-green-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Upload className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    <span className="hidden sm:inline">Tài liệu chung </span>
+                    <span className="sm:hidden">TL.chung</span>
+                    <span className="hidden sm:inline">({classroomMaterials.length})</span>
+                  </button>
+                  <button
                     onClick={() => setActiveTab('tests')}
                     className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                       activeTab === 'tests'
@@ -1437,13 +1518,6 @@ export default function OnlineClassroomContent() {
                               <div className="flex items-center gap-2">
                                 <BookOpen className="w-5 h-5 text-green-600" />
                                 <span className="text-sm font-medium text-gray-900">{lesson.title}</span>
-                              </div>
-                              <div className={`px-2 py-1 rounded-full text-xs ${
-                                lesson.isPublished 
-                                  ? 'bg-green-100 text-green-700' 
-                                  : 'bg-yellow-100 text-yellow-700'
-                              }`}>
-                                {lesson.isPublished ? 'Đã xuất bản' : 'Nháp'}
                               </div>
                             </div>
                             
@@ -1753,6 +1827,17 @@ export default function OnlineClassroomContent() {
                   </div>
                 )}
 
+                {activeTab === 'materials' && user?.role === 'teacher' && (
+                  <div>
+                    <ClassroomMaterialManager
+                      classroomId={searchParams.get('classroomId') || ''}
+                      materials={classroomMaterials}
+                      onMaterialsUpdate={fetchClassroomMaterials}
+                      isTeacherView={true}
+                    />
+                  </div>
+                )}
+
                 {activeTab === 'announcements' && (
                   <div>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -1870,21 +1955,34 @@ export default function OnlineClassroomContent() {
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
-                              <a
-                                href={meeting.meetLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm"
-                              >
-                                <Video className="w-4 h-4" />
-                                Tham gia họp
-                              </a>
+                              {meeting.meetingType === 'jitsi' ? (
+                                <button
+                                  onClick={() => {
+                                    setActiveJitsiRoom(meeting.meetLink)
+                                    setShowJitsiModal(true)
+                                  }}
+                                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm"
+                                >
+                                  <Video className="w-4 h-4" />
+                                  Tham gia họp
+                                </button>
+                              ) : (
+                                <a
+                                  href={meeting.meetLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm"
+                                >
+                                  <Video className="w-4 h-4" />
+                                  Tham gia họp
+                                </a>
+                              )}
                               <button
                                 onClick={() => navigator.clipboard.writeText(meeting.meetLink)}
                                 className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors flex items-center gap-2 text-sm"
                               >
                                 <Copy className="w-4 h-4" />
-                                Sao chép link
+                                {meeting.meetingType === 'jitsi' ? 'Sao chép tên phòng' : 'Sao chép link'}
                               </button>
                             </div>
                           </div>
@@ -1961,13 +2059,6 @@ export default function OnlineClassroomContent() {
               >
                 ← Quay lại
               </button>
-              <div className={`px-3 py-1 rounded-full text-sm ${
-                selectedLesson?.isPublished 
-                  ? 'bg-green-100 text-green-700' 
-                  : 'bg-yellow-100 text-yellow-700'
-              }`}>
-                {selectedLesson?.isPublished ? 'Đã xuất bản' : 'Nháp'}
-              </div>
             </div>
 
             <div className="mb-6">
@@ -2560,39 +2651,49 @@ export default function OnlineClassroomContent() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-800 mb-2">Link Google Meet</label>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Loại cuộc họp</label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center cursor-pointer">
+                      <input
+                        type="radio"
+                        name="meetingType"
+                        value="google-meet"
+                        checked={meetingForm.meetingType === 'google-meet'}
+                        onChange={(e) => setMeetingForm({...meetingForm, meetingType: e.target.value as 'google-meet' | 'jitsi'})}
+                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="ml-2 text-sm text-gray-700">Google Meet</span>
+                    </label>
+                    <label className="flex items-center cursor-pointer">
+                      <input
+                        type="radio"
+                        name="meetingType"
+                        value="jitsi"
+                        checked={meetingForm.meetingType === 'jitsi'}
+                        onChange={(e) => setMeetingForm({...meetingForm, meetingType: e.target.value as 'google-meet' | 'jitsi'})}
+                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="ml-2 text-sm text-gray-700">Jitsi Meet</span>
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">
+                    {meetingForm.meetingType === 'google-meet' ? 'Link Google Meet' : 'Tên phòng Jitsi'}
+                  </label>
                   <input
-                    type="url"
+                    type={meetingForm.meetingType === 'google-meet' ? 'url' : 'text'}
                     value={meetingForm.meetLink}
                     onChange={(e) => setMeetingForm({...meetingForm, meetLink: e.target.value})}
                     className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
-                    placeholder="https://meet.google.com/xxx-xxx-xxx"
+                    placeholder={meetingForm.meetingType === 'google-meet' ? 'https://meet.google.com/xxx-xxx-xxx' : 'HTTT2211-BlockChain'}
                     required
                   />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-2">Thời gian bắt đầu</label>
-                    <input
-                      type="datetime-local"
-                      value={meetingForm.scheduledAt}
-                      onChange={(e) => setMeetingForm({...meetingForm, scheduledAt: e.target.value})}
-                      className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-2">Thời lượng (phút)</label>
-                    <input
-                      type="number"
-                      min="15"
-                      max="480"
-                      value={meetingForm.duration}
-                      onChange={(e) => setMeetingForm({...meetingForm, duration: parseInt(e.target.value)})}
-                      className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
-                      required
-                    />
-                  </div>
+                  {meetingForm.meetingType === 'jitsi' && (
+                    <p className="mt-2 text-xs text-gray-600">
+                      💡 Chỉ sử dụng chữ cái (A-Z, a-z), số (0-9), gạch ngang (-) và gạch dưới (_). Ví dụ: HTTT2211-BlockChain hoặc lop-toan-12a
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 mt-8">
@@ -2601,7 +2702,7 @@ export default function OnlineClassroomContent() {
                   onClick={() => {
                     setShowCreateMeetingModal(false)
                     setEditingMeeting(null)
-                    setMeetingForm({ title: '', description: '', meetLink: '', scheduledAt: '', duration: 60 })
+                    setMeetingForm({ title: '', description: '', meetingType: 'google-meet', meetLink: '' })
                   }}
                   className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
                 >
@@ -2622,49 +2723,139 @@ export default function OnlineClassroomContent() {
       {/* Add Student Modal */}
       {showAddStudentModal && (
         <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 transform transition-all duration-300 ease-out">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-2xl w-full mx-4 transform transition-all duration-300 ease-out max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Thêm học sinh vào lớp</h3>
-            <form onSubmit={(e) => {
-              e.preventDefault()
-              handleAddStudentSubmit()
-            }}>
-              <div className="space-y-5">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-800 mb-2">Email học sinh</label>
-                  <input
-                    type="email"
-                    value={studentEmail}
-                    onChange={(e) => setStudentEmail(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
-                    placeholder="student@example.com"
-                    required
-                  />
+            
+            {/* Tab Selection */}
+            <div className="flex gap-2 mb-6 border-b border-gray-200">
+              <button
+                onClick={() => setImportMode('single')}
+                className={`px-4 py-2 font-medium transition-colors border-b-2 ${
+                  importMode === 'single'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Thêm thủ công
+              </button>
+              <button
+                onClick={() => setImportMode('excel')}
+                className={`px-4 py-2 font-medium transition-colors border-b-2 ${
+                  importMode === 'excel'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Import từ Excel
+              </button>
+            </div>
+
+            {importMode === 'single' ? (
+              <form onSubmit={(e) => {
+                e.preventDefault()
+                handleAddStudentSubmit()
+              }}>
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">Email học sinh</label>
+                    <input
+                      type="email"
+                      value={studentEmail}
+                      onChange={(e) => setStudentEmail(e.target.value)}
+                      className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                      placeholder="student@example.com"
+                      required
+                    />
+                  </div>
+                  <div className="bg-blue-50/70 backdrop-blur-sm border border-blue-200/50 rounded-xl p-4">
+                    <p className="text-sm text-blue-700 font-medium">
+                      💡 Học sinh phải đã có tài khoản trong hệ thống để có thể được thêm vào lớp.
+                    </p>
+                  </div>
                 </div>
+                <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddStudentModal(false)
+                      setStudentEmail('')
+                      setImportMode('single')
+                    }}
+                    className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                  >
+                    Thêm học sinh
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-5">
                 <div className="bg-blue-50/70 backdrop-blur-sm border border-blue-200/50 rounded-xl p-4">
-                  <p className="text-sm text-blue-700 font-medium">
-                    💡 Học sinh phải đã có tài khoản trong hệ thống để có thể được thêm vào lớp.
+                  <p className="text-sm text-blue-700 font-medium mb-3">
+                    📊 Cấu trúc file Excel:
+                  </p>
+                  <div className="bg-white rounded-lg p-3 text-xs font-mono">
+                    <div className="grid grid-cols-4 gap-2 font-bold text-gray-700 border-b pb-2 mb-2">
+                      <div>STT</div>
+                      <div>Tên</div>
+                      <div>MSSV</div>
+                      <div>Email *</div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2 text-gray-600">
+                      <div>1</div>
+                      <div>Nguyễn Văn A</div>
+                      <div>2211001</div>
+                      <div>nva@student.edu.vn</div>
+                    </div>
+                  </div>
+                  <p className="text-xs text-blue-600 mt-3">
+                    * Trường Email là bắt buộc. Học sinh phải đã đăng ký tài khoản với email này.
                   </p>
                 </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Chọn file Excel</label>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
+                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                  />
+                  {excelFile && (
+                    <p className="mt-2 text-sm text-green-600">
+                      ✓ Đã chọn: {excelFile.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddStudentModal(false)
+                      setExcelFile(null)
+                      setImportMode('single')
+                    }}
+                    className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleImportExcel}
+                    disabled={!excelFile || isUploadingExcel}
+                    className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isUploadingExcel ? 'Đang xử lý...' : 'Import học sinh'}
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-3 mt-8">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddStudentModal(false)
-                    setStudentEmail('')
-                  }}
-                  className="flex-1 px-6 py-3 text-gray-700 bg-gray-100/70 backdrop-blur-sm rounded-xl hover:bg-gray-200/70 transition-all duration-200 font-medium text-sm md:text-base"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
-                >
-                  Thêm học sinh
-                </button>
-              </div>
-            </form>
+            )}
           </div>
         </div>
       )}
@@ -2697,6 +2888,34 @@ export default function OnlineClassroomContent() {
               >
                 OK
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Jitsi Meeting Modal */}
+      {showJitsiModal && activeJitsiRoom && (
+        <div className="fixed inset-0 bg-black z-50">
+          <div className="w-full h-full flex flex-col">
+            <div className="flex items-center justify-between px-6 py-3 bg-gray-900 border-b border-gray-700">
+              <h3 className="text-lg font-semibold text-white">Phòng họp: {activeJitsiRoom}</h3>
+              <button
+                onClick={() => {
+                  setShowJitsiModal(false)
+                  setActiveJitsiRoom(null)
+                }}
+                className="text-gray-300 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="flex-1">
+              <JitsiMeeting
+                roomName={activeJitsiRoom}
+                displayName={user?.fullName || 'Guest'}
+              />
             </div>
           </div>
         </div>

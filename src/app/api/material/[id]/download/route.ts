@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { downloadMaterialFromGridFS } from '@/lib/gridfs'
 
 interface RouteParams {
   params: Promise<{ id: string }>
 }
 
-// GET - Download material file from Cloudinary
+// GET - Download material file from GridFS
 export async function GET(
   request: NextRequest,
   { params }: RouteParams
@@ -35,16 +36,31 @@ export async function GET(
       )
     }
 
-    if (!material.cloudinaryUrl) {
+    if (!material.gridfsFileId) {
       return NextResponse.json(
-        { message: 'File URL not available' },
+        { message: 'File not available' },
         { status: 404 }
       )
     }
 
-    // Redirect to Cloudinary URL for download
-    // Cloudinary URLs automatically handle file downloads
-    return NextResponse.redirect(material.cloudinaryUrl)
+    // Download from GridFS
+    const { stream, filename, mimeType } = await downloadMaterialFromGridFS(material.gridfsFileId)
+
+    // Convert stream to buffer
+    const chunks: Buffer[] = []
+    for await (const chunk of stream) {
+      chunks.push(chunk)
+    }
+    const buffer = Buffer.concat(chunks)
+
+    // Return file with proper headers
+    return new NextResponse(buffer, {
+      headers: {
+        'Content-Type': mimeType,
+        'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+        'Content-Length': buffer.length.toString()
+      }
+    })
 
   } catch (error) {
     console.error('Error downloading material:', error)

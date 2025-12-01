@@ -39,6 +39,8 @@ export const uploadToCloudinary = async (
       resource_type: resourceType,
       public_id: publicId,
       format,
+      type: 'upload',
+      access_mode: 'public',
       // For videos, enable streaming
       ...(resourceType === 'video' && {
         chunk_size: 6000000, // 6MB chunks for large videos

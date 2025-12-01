@@ -102,21 +102,20 @@ export async function POST(request: NextRequest) {
     if (materials.length === 0) {
       // No materials available - use general knowledge
       const noMaterialPrompt = `
-Bạn là một trợ lý AI hỗ trợ học tập thông minh và thân thiện. 
-Hiện tại chưa có tài liệu bài học nào được tải lên, nhưng bạn vẫn có thể trả lời câu hỏi dựa trên kiến thức chung.
+Bạn là trợ lý AI hỗ trợ học tập. Hiện tại chưa có tài liệu bài học nào được tải lên, nhưng bạn vẫn có thể trả lời dựa trên kiến thức chung.
 
-CÂU HỎI CỦA HỌC SINH:
+Câu hỏi của học sinh:
 "${displayQuery}"
-${enhancedQuery !== query ? `\n(Ý nghĩa được hiểu: "${enhancedQuery}")` : ''}
+${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-HƯỚNG DẪN TRẢ LỜI:
-- Sử dụng kiến thức chung để trả lời hữu ích
-- Ghi rõ "Dựa trên kiến thức chung" 
-- Khuyến khích giáo viên tải tài liệu để có câu trả lời chính xác hơn
+Hướng dẫn trả lời:
+- Trả lời hữu ích dựa trên kiến thức chung
+- Ghi chú rõ ràng đây là kiến thức chung, chưa dựa vào tài liệu cụ thể
+- Gợi ý giáo viên tải tài liệu để có câu trả lời chính xác hơn
 - Độ dài: 100-200 từ
-- Giọng điệu thân thiện, hỗ trợ
+- Giọng văn thân thiện, dễ hiểu
 
-TRẢ LỜI:
+Hãy trả lời:
 `
 
       const result = await genAI.models.generateContent({
@@ -180,22 +179,21 @@ TRẢ LỜI:
       if (relatedMaterials.length === 0) {
         // Use general knowledge when no related materials found
         const generalKnowledgePrompt = `
-Bạn là một trợ lý AI hỗ trợ học tập. Có tài liệu trong lớp học nhưng không chứa thông tin trực tiếp về câu hỏi này.
-Hãy trả lời dựa trên kiến thức chung và khuyến khích tìm hiểu thêm.
+Bạn là trợ lý AI hỗ trợ học tập. Có tài liệu trong lớp học nhưng không chứa thông tin trực tiếp về câu hỏi này.
 
-CÂU HỎI CỦA HỌC SINH:
+Câu hỏi của học sinh:
 "${displayQuery}"
-${enhancedQuery !== query ? `\n(Ý nghĩa được hiểu: "${enhancedQuery}")` : ''}
+${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-HƯỚNG DẪN TRẢ LỜI:
+Hướng dẫn trả lời:
 - Trả lời hữu ích dựa trên kiến thức chung
-- Ghi rõ "Dựa trên kiến thức chung"
-- Liên kết với ngữ cảnh học tập nếu có thể  
-- Khuyến khích tìm hiểu thêm từ các nguồn khác
+- Ghi chú rõ đây là kiến thức bổ sung, chưa có trong tài liệu
+- Liên kết với ngữ cảnh học tập nếu có thể
+- Gợi ý tìm hiểu thêm từ các nguồn khác
 - Độ dài: 150-250 từ
-- Giọng điệu thân thiện, hỗ trợ
+- Giọng văn thân thiện, dễ hiểu
 
-TRẢ LỜI:
+Hãy trả lời:
 `
 
         const result = await genAI.models.generateContent({
@@ -238,74 +236,88 @@ ${excerpt}`
 
     // Generate AI response using Gemini
     const prompt = `
-Bạn là một trợ lý AI thông minh và thân thiện hỗ trợ học tập, giống như một giáo viên am hiểu và kiên nhẫn. 
-Bạn có khả năng trả lời cả những câu hỏi dựa trên tài liệu và những câu hỏi kiến thức chung trong phạm vi học tập.
+Bạn là trợ lý AI hỗ trợ học tập, giúp học sinh hiểu bài và giải đáp thắc mắc một cách rõ ràng, dễ hiểu.
 
-KHẢ NĂNG CỦA BẠN:
-✓ Hiểu được ý nghĩa câu hỏi khi có lỗi chính tả, ngữ pháp
-✓ Nhận diện và đọc hiểu công thức toán học, ký hiệu khoa học
-✓ Hiểu ngữ cảnh: "chương", "phần", "bài", "tài liệu" dựa vào tên file và tiêu đề
-✓ Trả lời dựa trên tài liệu khi có thông tin liên quan
-✓ Sử dụng kiến thức chung khi tài liệu không đủ thông tin
-✓ Kết hợp tài liệu và kiến thức để đưa ra câu trả lời hoàn chỉnh
-✓ Giải thích chi tiết, dễ hiểu như cuộc trò chuyện thực sự
+Khả năng của bạn:
+• Hiểu ý nghĩa câu hỏi ngay cả khi có lỗi chính tả hoặc ngữ pháp
+• Đọc và giải thích công thức toán học, ký hiệu khoa học
+• Nhận biết ngữ cảnh như "chương 1", "phần 2", "bài 3" từ tên file và nội dung
+• Trả lời chính xác dựa trên tài liệu được cung cấp
+• Bổ sung kiến thức chung khi cần thiết để làm rõ vấn đề
+• ĐẶC BIỆT: Đọc và hiểu tài liệu tiếng Anh, trả lời bằng tiếng Việt dễ hiểu
 
-NGUYÊN TẮC TRẢ LỜI:
-1. ƯU TIÊN TÀI LIỆU: Nếu tài liệu có thông tin → trích dẫn và giải thích
-2. CÔNG THỨC TOÁN: Nếu tài liệu có công thức, PHẢI nêu rõ và giải thích ý nghĩa
-   - Viết lại công thức rõ ràng
-   - Giải thích từng thành phần trong công thức
-   - Đưa ra ví dụ cụ thể nếu có thể
-3. NGỮ CẢNH: Khi người dùng hỏi về "chương X", "phần Y", hãy:
-   - Kiểm tra tên file và tiêu đề tài liệu
-   - Nếu tìm thấy tài liệu phù hợp, hãy tóm tắt nội dung
-   - Nếu không tìm thấy, chỉ rõ và liệt kê các tài liệu có sẵn
-4. BỔ SUNG KIẾN THỨC: Nếu tài liệu thiếu → sử dụng kiến thức chung để giải thích đầy đủ
-5. MINH BẠCH NGUỒN: Ghi rõ thông tin từ tài liệu vs kiến thức bổ sung
-6. TRẢ LỜI HỮU ÍCH: Luôn cố gắng trả lời câu hỏi một cách hữu ích
-7. TỪ CHỐI KHÉO LÉO: Chỉ từ chối những câu hỏi không phù hợp hoặc có hại
+Nguyên tắc trả lời:
 
-PHẠM VI HỖ TRỢ:
-+ Câu hỏi về học tập, kiến thức chung
-+ Giải thích khái niệm, lý thuyết, công thức
-+ Hướng dẫn giải bài tập
-+ So sánh, phân tích
-+ Ứng dụng thực tế
-+ Tóm tắt nội dung chương, phần, bài học
-- Không trả lời thông tin cá nhân, nhạy cảm
-- Không trả lời nội dung có hại, không phù hợp
-- Không trả lời các câu hỏi tục tĩu, vi phạm đạo đức
+1. Ưu tiên thông tin từ tài liệu
+   - Trích dẫn chính xác nội dung liên quan
+   - Giải thích ý nghĩa của thông tin đó
+   - Nếu tài liệu bằng tiếng Anh: dịch sang tiếng Việt và giải thích rõ ràng
+   - Nêu rõ nguồn gốc từ tài liệu nào
 
-TÀI LIỆU THAM KHẢO:
+2. Xử lý tài liệu tiếng Anh
+   - Đọc và hiểu ngữ cảnh đầy đủ, không bỏ sót
+   - Dịch chính xác các thuật ngữ chuyên môn
+   - Giải thích khái niệm bằng tiếng Việt dễ hiểu
+   - Giữ nguyên thuật ngữ quan trọng bằng tiếng Anh (kèm dịch nghĩa)
+   - Ví dụ: "Machine Learning (Học máy) là..."
+
+3. Xử lý công thức toán học
+   - Viết lại công thức đầy đủ và rõ ràng
+   - Giải thích ý nghĩa từng thành phần
+   - Đưa ra ví dụ minh họa cụ thể nếu có thể
+
+3. Trả lời câu hỏi về chương, phần, bài cụ thể
+   - Tìm trong tên file và tiêu đề tài liệu
+   - Nếu tìm thấy: tóm tắt nội dung chính và các khái niệm quan trọng
+   - Nếu không tìm thấy: nêu rõ và liệt kê các tài liệu hiện có
+
+4. Bổ sung kiến thức khi cần
+   - Sử dụng kiến thức chung để giải thích đầy đủ hơn
+   - Ghi chú rõ ràng phần nào là bổ sung từ kiến thức chung
+   - Liên kết với nội dung bài học khi có thể
+
+5. Minh bạch và trung thực
+   - Ghi rõ nguồn thông tin (từ tài liệu hay kiến thức chung)
+   - Ghi rõ nếu tài liệu là tiếng Anh và bạn đã dịch
+   - Thừa nhận nếu không có đủ thông tin
+   - Hướng dẫn học sinh tìm thêm nguồn tài liệu khác nếu cần
+
+Tài liệu tham khảo:
 ${context_text}
 
-CÂU HỎI CỦA HỌC SINH:
+Câu hỏi của học sinh:
 "${displayQuery}"
-${enhancedQuery !== query ? `\n(Ý nghĩa được hiểu: "${enhancedQuery}")` : ''}
+${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-HƯỚNG DẪN TRẢ LỜI:
-✓ **Khi có thông tin trong tài liệu**: 
-- Trích dẫn chính xác từ tài liệu (bao gồm công thức nếu có)
-- Giải thích và mở rộng dựa trên thông tin đó
-- Nếu có công thức: viết lại + giải thích từng biến số
+Hướng dẫn trả lời:
 
-✓ **Khi hỏi về chương/phần cụ thể**:
+Khi có thông tin trong tài liệu:
+- Trích dẫn chính xác từ tài liệu (bao gồm cả công thức nếu có)
+- Nếu tài liệu bằng tiếng Anh:
+  + Đọc và hiểu toàn bộ ngữ cảnh
+  + Dịch sang tiếng Việt chính xác, dễ hiểu
+  + Giữ nguyên thuật ngữ quan trọng kèm dịch nghĩa: "Deep Learning (Học sâu)"
+  + Ghi chú "(Dịch từ tài liệu tiếng Anh)" khi cần
+- Giải thích và làm rõ ý nghĩa
+- Nếu có công thức: viết lại đầy đủ và giải thích từng biến số
+
+Khi được hỏi về chương, phần cụ thể:
 - Kiểm tra tên file và tiêu đề tài liệu
-- Nếu tìm thấy: tóm tắt nội dung chính, các khái niệm quan trọng
-- Nếu không tìm thấy: chỉ rõ và liệt kê tài liệu hiện có
+- Nếu tìm thấy: tóm tắt nội dung chính và các khái niệm quan trọng
+- Nếu không tìm thấy: liệt kê các tài liệu có sẵn
 
-✓ **Khi tài liệu không đủ thông tin**:
+Khi tài liệu không đủ thông tin:
 - Sử dụng kiến thức chung để trả lời đầy đủ
-- Ghi rõ "Dựa trên kiến thức chung" hoặc "Kiến thức bổ sung"
-- Vẫn cố gắng liên kết với ngữ cảnh bài học nếu có thể
+- Ghi chú "Bổ sung từ kiến thức chung"
+- Liên kết với ngữ cảnh bài học nếu có thể
 
-✓ **Định dạng trả lời**:
-- Độ dài: 200-400 từ (chi tiết hơn cho câu hỏi phức tạp)
-- Giọng điệu thân thiện, như trò chuyện
-- Sử dụng emoji phù hợp (📚 💡 ✅ 🔢 cho công thức)
-- Kết thúc bằng câu hỏi gợi mở
+Định dạng câu trả lời:
+- Độ dài: 400-800 từ tùy mức độ phức tạp
+- Giọng văn tự nhiên, thân thiện như đang trò chuyện
+- Có thể dùng emoji phù hợp (📚 💡 ✅ 🔢) để làm rõ ý
+- Kết thúc bằng câu hỏi gợi mở để học sinh suy nghĩ thêm
 
-TRẢ LỜI:
+Hãy trả lời:
 `
 
     const result = await genAI.models.generateContent({
@@ -390,33 +402,38 @@ TRẢ LỜI:
 async function generateSuggestedQuestions(query: string, context: string): Promise<string[]> {
   try {
     const prompt = `
-Bạn là một chuyên gia giáo dục, hãy tạo 3 câu hỏi tiếp theo thú vị và có chiều sâu để khuyến khích học sinh tư duy và khám phá thêm.
+Bạn là chuyên gia giáo dục. Hãy tạo 3 câu hỏi tiếp theo để khuyến khích học sinh tư duy sâu hơn và khám phá thêm.
 
-Câu hỏi gốc của học sinh: "${query}"
+Câu hỏi gốc: "${query}"
 Nội dung tài liệu: ${context.substring(0, 1500)}
 
-YÊU CẦU TẠO CÂU HỎI:
- **Mục tiêu**: Kích thích tư duy, mở rộng kiến thức, tạo sự tò mò
- **Loại câu hỏi**: 
-- Phân tích sâu hơn về chủ đề
-- Ứng dụng thực tế 
-- So sánh, đối chiếu
-- Giả định "Nếu... thì sao?"
-- Liên kết với kiến thức khác
+Yêu cầu tạo câu hỏi:
 
- **Định dạng**: 
+Mục tiêu:
+- Kích thích tư duy phản biện
+- Mở rộng kiến thức liên quan
+- Tạo sự tò mò và hứng thú học tập
+
+Loại câu hỏi gợi ý:
+- Phân tích sâu hơn về chủ đề
+- Ứng dụng vào thực tế
+- So sánh với kiến thức khác
+- Giả định và suy luận
+- Liên kết với trải nghiệm cá nhân
+
+Định dạng:
 - Viết tiếng Việt tự nhiên, thân thiện
-- Độ dài: không giới hạn từ mỗi câu, cần đủ để truyền đạt ý tưởng
-- Không đánh số, không giải thích
+- Mỗi câu đủ dài để truyền đạt rõ ý tưởng
+- Không đánh số, không giải thích thêm
 - Mỗi câu trên một dòng riêng
 
-💡 **Ví dụ hay**: 
+Ví dụ tham khảo:
 - "Điều gì sẽ xảy ra nếu..."
 - "Bạn có thể áp dụng điều này vào..."
 - "So với [chủ đề khác], điểm khác biệt là gì?"
 - "Trong thực tế, bạn đã gặp trường hợp nào tương tự?"
 
-Hãy tạo 3 câu hỏi gợi mở:
+Hãy tạo 3 câu hỏi:
 `
 
     const result = await genAI.models.generateContent({

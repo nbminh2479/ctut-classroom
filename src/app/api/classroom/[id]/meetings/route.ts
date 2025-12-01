@@ -42,21 +42,32 @@ export async function POST(
   try {
     const resolvedParams = await params
     const body = await request.json()
-    const { title, description, meetLink, scheduledAt, duration, createdBy } = body
+    const { title, description, meetingType = 'google-meet', meetLink, createdBy } = body
 
-    if (!title || !meetLink || !scheduledAt || !createdBy) {
+    if (!title || !meetLink || !createdBy) {
       return NextResponse.json(
         { success: false, message: 'Thiếu thông tin bắt buộc' },
         { status: 400 }
       )
     }
 
-    // Validate Google Meet URL
-    if (!meetLink.includes('meet.google.com')) {
-      return NextResponse.json(
-        { success: false, message: 'Link Google Meet không hợp lệ' },
-        { status: 400 }
-      )
+    // Validate based on meeting type
+    if (meetingType === 'google-meet') {
+      if (!meetLink.includes('meet.google.com')) {
+        return NextResponse.json(
+          { success: false, message: 'Link Google Meet không hợp lệ' },
+          { status: 400 }
+        )
+      }
+    } else if (meetingType === 'jitsi') {
+      // Validate Jitsi room name (alphanumeric, hyphens, underscores)
+      const roomNameRegex = /^[a-zA-Z0-9_-]+$/
+      if (!roomNameRegex.test(meetLink)) {
+        return NextResponse.json(
+          { success: false, message: 'Tên phòng Jitsi không hợp lệ. Chỉ sử dụng chữ, số, gạch ngang và gạch dưới.' },
+          { status: 400 }
+        )
+      }
     }
 
     await client.connect()
@@ -67,10 +78,9 @@ export async function POST(
       classroomId: resolvedParams.id,
       title,
       description: description || '',
+      meetingType,
       meetLink,
-      scheduledAt: new Date(scheduledAt).toISOString(),
-      duration: duration || 60,
-      isActive: new Date(scheduledAt) > new Date(),
+      isActive: true,
       createdBy,
       createdAt: new Date().toISOString()
     }

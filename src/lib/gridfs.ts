@@ -1,8 +1,9 @@
-import { MongoClient, GridFSBucket, GridFSBucketReadStream } from 'mongodb'
+import { MongoClient, GridFSBucket, GridFSBucketReadStream, ObjectId } from 'mongodb'
 import mammoth from 'mammoth'
 
 let cachedClient: MongoClient | null = null
 let cachedBucket: GridFSBucket | null = null
+let cachedMaterialsBucket: GridFSBucket | null = null
 
 export async function getGridFSBucket(): Promise<GridFSBucket> {
   if (cachedBucket) return cachedBucket
@@ -25,6 +26,29 @@ export async function getGridFSBucket(): Promise<GridFSBucket> {
   cachedBucket = new GridFSBucket(db, { bucketName: 'student_files' })
   
   return cachedBucket
+}
+
+export async function getMaterialsGridFSBucket(): Promise<GridFSBucket> {
+  if (cachedMaterialsBucket) return cachedMaterialsBucket
+
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI environment variable is not defined')
+  }
+
+  if (!cachedClient) {
+    cachedClient = new MongoClient(process.env.MONGODB_URI, {
+      maxPoolSize: 10,
+      minPoolSize: 5,
+      maxIdleTimeMS: 30000,
+      serverSelectionTimeoutMS: 5000,
+    })
+    await cachedClient.connect()
+  }
+
+  const db = cachedClient.db('CTUT-TEST')
+  cachedMaterialsBucket = new GridFSBucket(db, { bucketName: 'lesson_materials' })
+  
+  return cachedMaterialsBucket
 }
 
 export interface FileUploadResult {
@@ -184,6 +208,112 @@ export async function getFileMetadata(fileId: string): Promise<any> {
     return fileInfo[0]
   } catch (error) {
     console.error('❌ Error getting file metadata:', error)
+    throw error
+  }
+}
+
+/**
+ * Upload material file to GridFS
+ */
+export async function uploadMaterialToGridFS(
+  file: Buffer,
+  filename: string,
+  mimeType: string,
+  metadata: {
+    lessonId: string
+    classroomId: string
+    uploadedBy: string
+  }
+): Promise<{
+  fileId: string
+  filename: string
+  size: number
+  uploadedAt: Date
+}> {
+  try {
+    const bucket = await getMaterialsGridFSBucket()
+
+    return new Promise((resolve, reject) => {
+      const uploadStream = bucket.openUploadStream(filename, {
+        metadata: {
+          ...metadata,
+          mimeType,
+          originalSize: file.length,
+          uploadedAt: new Date()
+        }
+      })
+
+      uploadStream.on('error', (error) => {
+        console.error('❌ GridFS material upload error:', error)
+        reject(error)
+      })
+
+      uploadStream.on('finish', () => {
+        console.log('✅ Material uploaded to GridFS:', {
+          fileId: uploadStream.id.toString(),
+          filename,
+          size: file.length
+        })
+
+        resolve({
+          fileId: uploadStream.id.toString(),
+          filename,
+          size: file.length,
+          uploadedAt: new Date()
+        })
+      })
+
+      uploadStream.end(file)
+    })
+  } catch (error) {
+    console.error('❌ Error in uploadMaterialToGridFS:', error)
+    throw error
+  }
+}
+
+/**
+ * Download material file from GridFS
+ */
+export async function downloadMaterialFromGridFS(fileId: string): Promise<{
+  stream: GridFSBucketReadStream
+  filename: string
+  mimeType: string
+  size: number
+}> {
+  try {
+    const bucket = await getMaterialsGridFSBucket()
+
+    // Get file info
+    const fileInfo = await bucket.find({ _id: new ObjectId(fileId) }).toArray()
+    if (fileInfo.length === 0) {
+      throw new Error(`Material file with ID ${fileId} not found`)
+    }
+
+    const file = fileInfo[0]
+    const downloadStream = bucket.openDownloadStream(new ObjectId(fileId))
+
+    return {
+      stream: downloadStream,
+      filename: file.filename,
+      mimeType: file.metadata?.mimeType || 'application/octet-stream',
+      size: file.length
+    }
+  } catch (error) {
+    console.error('❌ Error downloading material from GridFS:', error)
+    throw error
+  }
+}
+
+/**
+ * Delete material file from GridFS
+ */
+export async function deleteMaterialFromGridFS(fileId: string): Promise<void> {
+  try {
+    const bucket = await getMaterialsGridFSBucket()
+    await bucket.delete(new ObjectId(fileId))
+    console.log('🗑️ Material deleted from GridFS:', fileId)
+  } catch (error) {
+    console.error('❌ Error deleting material from GridFS:', error)
     throw error
   }
 }

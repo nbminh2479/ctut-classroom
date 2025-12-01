@@ -814,16 +814,7 @@ export default function AdminQuestionBankPage() {
                           {selectedQuestionSetDetail.subject}
                         </span>
                       </div>
-                      <div>
-                        <span className="font-medium text-gray-600">Trạng thái:</span>
-                        <span className={`ml-2 px-2 py-1 rounded text-xs ${
-                          selectedQuestionSetDetail.isPublic 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {selectedQuestionSetDetail.isPublic ? 'Công khai' : 'Riêng tư'}
-                        </span>
-                      </div>
+                      
                       <div>
                         <span className="font-medium text-gray-600">Khóa:</span>
                         <span className={`ml-2 px-2 py-1 rounded text-xs ${

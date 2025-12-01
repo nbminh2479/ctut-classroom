@@ -6,16 +6,19 @@ import path from 'path'
 import { extractTextFromFile } from '../../../lib/extractionAnalyzer'
 import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
 import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
-import { uploadMaterialToCloudinary } from '../../../lib/cloudinary'
+import { uploadMaterialToGridFS, deleteMaterialFromGridFS } from '../../../lib/gridfs'
 import fs from 'fs'
 
 // Enhanced queue to prevent concurrent OCR requests
 let processingQueue: Promise<any> = Promise.resolve()
 let queueLength = 0
+let lastRequestTime = 0
 
-// Rate limiting: Wait longer between requests
-const GEMINI_DELAY = 10000 // 10 seconds between requests - safer for API rate limits
+// Rate limiting: FREE TIER = 15 RPM (requests per minute)
+// Need minimum 4+ seconds between requests, using 30s to be safe
+const GEMINI_DELAY = 30000 // 30 seconds between requests (2 requests/minute max)
 const MAX_CONCURRENT = 1 // Only 1 request at a time
+const MIN_REQUEST_INTERVAL = 25000 // Minimum 25 seconds between API calls
 
 // POST - Upload and process material
 export async function POST(request: NextRequest) {
@@ -35,19 +38,20 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate file type
-    const allowedTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/msword',
-      'image/jpeg',
-      'image/png',
-      'image/jpg'
-    ]
+    // Validate file type - Only PDF
+    const allowedTypes = ['application/pdf']
 
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json(
-        { message: 'Unsupported file type. Only PDF, DOCX, DOC, JPG, PNG are allowed' },
+        { message: 'Unsupported file type. Only PDF files are allowed' },
+        { status: 400 }
+      )
+    }
+
+    // Validate file size - 10MB limit
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { message: 'File quá lớn. Kích thước tối đa là 10MB. Vui lòng nén file PDF hoặc chia thành nhiều file nhỏ hơn.' },
         { status: 400 }
       )
     }
@@ -56,12 +60,16 @@ export async function POST(request: NextRequest) {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
-    // Upload to Cloudinary
-    const cloudinaryResult = await uploadMaterialToCloudinary(
+    // Upload to GridFS instead of Cloudinary
+    const gridfsResult = await uploadMaterialToGridFS(
       buffer,
       file.name,
-      lessonId,
-      classroomId
+      file.type,
+      {
+        lessonId,
+        classroomId,
+        uploadedBy
+      }
     )
 
     // Create temporary file for OCR processing
@@ -88,9 +96,7 @@ export async function POST(request: NextRequest) {
       originalFileName: file.name,
       fileSize: file.size,
       fileType: file.type,
-      cloudinaryUrl: cloudinaryResult.url,
-      cloudinaryPublicId: cloudinaryResult.publicId,
-      cloudinaryResourceType: cloudinaryResult.resourceType,
+      gridfsFileId: gridfsResult.fileId, // GridFS file ID instead of Cloudinary URL
       extractedText: '',
       chunks: [],
       uploadedBy,
@@ -195,9 +201,14 @@ async function processFileInBackground(materialId: string, filePath: string, fil
             queueLength++
             console.log(`Adding to OCR queue. Position: ${queueLength}`)
             
+            // Enforce minimum time between requests
+            const timeSinceLastRequest = Date.now() - lastRequestTime
+            const additionalDelay = Math.max(0, MIN_REQUEST_INTERVAL - timeSinceLastRequest)
+            
             const ocrResult = await processingQueue.then(async () => {
-              console.log(`Processing OCR request. Queue length: ${queueLength}`)
-              await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay between requests
+              console.log(`Processing OCR request. Queue length: ${queueLength}. Delay: ${GEMINI_DELAY + additionalDelay}ms`)
+              await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY + additionalDelay))
+              lastRequestTime = Date.now()
               const result = await processWithOCR(filePath)
               queueLength = Math.max(0, queueLength - 1)
               console.log(`OCR completed. Remaining in queue: ${queueLength}`)
@@ -226,9 +237,14 @@ async function processFileInBackground(materialId: string, filePath: string, fil
           queueLength++
           console.log(`Adding fallback OCR to queue. Position: ${queueLength}`)
           
+          // Enforce minimum time between requests
+          const timeSinceLastRequest = Date.now() - lastRequestTime
+          const additionalDelay = Math.max(0, MIN_REQUEST_INTERVAL - timeSinceLastRequest)
+          
           const ocrResult = await processingQueue.then(async () => {
-            console.log(`Processing fallback OCR. Queue length: ${queueLength}`)
-            await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay
+            console.log(`Processing fallback OCR. Queue length: ${queueLength}. Delay: ${GEMINI_DELAY + additionalDelay}ms`)
+            await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY + additionalDelay))
+            lastRequestTime = Date.now()
             const result = await processWithOCR(filePath)
             queueLength = Math.max(0, queueLength - 1)
             console.log(`Fallback OCR completed. Remaining in queue: ${queueLength}`)
@@ -245,8 +261,35 @@ async function processFileInBackground(materialId: string, filePath: string, fil
         } catch (ocrError: any) {
           console.error('Both text and OCR extraction failed:', ocrError)
           
-          // Check if it's a Gemini API overload error
-          if (ocrError.message?.includes('overloaded') || ocrError.message?.includes('503')) {
+          // Check if it's a rate limit error (429) - DELETE FILE
+          if (ocrError.message?.includes('429') || ocrError.message?.includes('RESOURCE_EXHAUSTED')) {
+            console.error('⚠️ Rate limit error (429) detected - Deleting file from storage...')
+            
+            // Get material to get gridfsFileId
+            const material = await materialsCollection.findOne({ _id: new ObjectId(materialId) })
+            
+            if (material && material.gridfsFileId) {
+              try {
+                // Delete from GridFS
+                await deleteMaterialFromGridFS(material.gridfsFileId)
+                console.log('✅ File deleted from GridFS due to 429 error')
+              } catch (deleteError) {
+                console.error('❌ Error deleting file from GridFS:', deleteError)
+              }
+            }
+            
+            // Delete material record from database
+            await materialsCollection.deleteOne({ _id: new ObjectId(materialId) })
+            console.log('✅ Material record deleted from database due to 429 error')
+            
+            // Clean up temp file
+            if (fs.existsSync(filePath)) {
+              await unlink(filePath)
+            }
+            
+            // Don't update material - it's been deleted
+            return
+          } else if (ocrError.message?.includes('overloaded') || ocrError.message?.includes('503')) {
             extractedText = `⚠️ Tạm thời không thể xử lý file do hệ thống AI đang quá tải.\n\nVui lòng thử lại sau 5-10 phút. File đã được lưu và có thể tải xuống bình thường.`
           } else {
             extractedText = `❌ Không thể trích xuất nội dung từ file ${fileType}.\n\nLỗi: ${ocrError.message || 'Lỗi không xác định'}\n\nFile vẫn có thể tải xuống bình thường.`

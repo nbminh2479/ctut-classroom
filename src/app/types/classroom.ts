@@ -103,7 +103,8 @@ export interface LiveSession {
   startTime?: string
   endTime?: string
   duration: number // in minutes
-  meetLink: string // Google Meet link
+  meetingType: 'google-meet' | 'jitsi' // Type of meeting platform
+  meetLink: string // Google Meet link or Jitsi room name
   hostId: string
   status: 'scheduled' | 'live' | 'ended' | 'cancelled'
   attendees: SessionAttendee[]
