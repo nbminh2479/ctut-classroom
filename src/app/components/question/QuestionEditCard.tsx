@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { Question } from '@/app/types'
+import { generateImageId, convertIdFormatToImgTag } from '@/lib/answerImageId'
 
 interface QuestionEditCardProps {
   question: Question
@@ -11,47 +12,15 @@ interface QuestionEditCardProps {
 }
 
 export default function QuestionEditCard({ question, index, onEdit, onDelete }: QuestionEditCardProps) {
-  const [isEditing, setIsEditing] = useState(false)
   const [editedQuestion, setEditedQuestion] = useState<Question>(question)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [answerImagePreviews, setAnswerImagePreviews] = useState<Record<number, string>>({})
 
-  const handleSave = () => {
-    // Validate based on type
-    if (!editedQuestion.questionText?.trim() && !editedQuestion.question?.trim()) {
-      alert('Câu hỏi không được để trống')
-      return
-    }
-
-    if (editedQuestion.type === '1A' || editedQuestion.type === '2A') {
-      if (!editedQuestion.answer || editedQuestion.answer.length === 0) {
-        alert('Phải có ít nhất 1 đáp án')
-        return
-      }
-      const correctAnswers = Array.isArray(editedQuestion.correctAnswer) 
-        ? editedQuestion.correctAnswer 
-        : editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : []
-      
-      if (correctAnswers.length === 0) {
-        alert('Phải chọn đáp án đúng')
-        return
-      }
-    }
-
-    if (editedQuestion.type === 'Form' && !editedQuestion.formAnswer?.trim()) {
-      alert('Câu hỏi dạng Form phải có formAnswer')
-      return
-    }
-
-    onEdit(editedQuestion)
-    setIsEditing(false)
-  }
-
-  const handleCancel = () => {
-    setEditedQuestion(question)
-    setImagePreview(null)
-    setAnswerImagePreviews({})
-    setIsEditing(false)
+  // Auto-sync all changes to parent whenever editedQuestion changes
+  const autoSave = (updates: Partial<Question>) => {
+    const updatedQuestion = { ...editedQuestion, ...updates }
+    setEditedQuestion(updatedQuestion)
+    onEdit(updatedQuestion) // Immediately sync to parent
   }
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,17 +49,20 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
       const reader = new FileReader()
       reader.onloadend = () => {
         const imageDataUrl = reader.result as string
+        const imageId = generateImageId() // Generate unique ID
+        
         setAnswerImagePreviews({ ...answerImagePreviews, [answerIdx]: imageDataUrl })
         
-        // Insert image tag into answer text
+        // Store image with ID in component state or context
+        // For now, we'll embed ID in the img tag data attribute
         const currentAnswer = (editedQuestion.answer || [])[answerIdx] || ''
-        const imageTag = `<img src="${imageDataUrl}" alt="Answer Image" style="max-width:200px;max-height:200px;display:inline-block;vertical-align:middle;margin:0 4px;" />`
+        const imageTag = `<img src="${imageDataUrl}" alt="Answer Image" data-image-id="${imageId}" style="max-width:200px;max-height:200px;display:block;margin-top:8px;" />`
         const newAnswer = currentAnswer + imageTag
         
         const newAnswers = [...(editedQuestion.answer || [])]
         newAnswers[answerIdx] = newAnswer
         
-        setEditedQuestion({ ...editedQuestion, answer: newAnswers })
+        autoSave({ answer: newAnswers })
       }
       reader.readAsDataURL(file)
     }
@@ -108,7 +80,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
     delete newPreviews[answerIdx]
     
     setAnswerImagePreviews(newPreviews)
-    setEditedQuestion({ ...editedQuestion, answer: newAnswers })
+    autoSave({ answer: newAnswers })
   }
 
   const getTypeLabel = (type: string) => {
@@ -143,138 +115,27 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
             {getTypeLabel(question.type || '1A')}
           </span>
         </div>
-        <div className="flex gap-2">
-          {!isEditing ? (
-            <>
-              <button
-                onClick={() => setIsEditing(true)}
-                className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-semibold transition-colors"
-              >
-                ✏️ Sửa
-              </button>
-              <button
-                onClick={onDelete}
-                className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold transition-colors"
-              >
-                🗑️ Xóa
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={handleSave}
-                className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-semibold transition-colors"
-              >
-                💾 Lưu
-              </button>
-              <button
-                onClick={handleCancel}
-                className="px-3 py-1.5 bg-gray-400 hover:bg-gray-500 text-white rounded-lg text-sm font-semibold transition-colors"
-              >
-                ❌ Hủy
-              </button>
-            </>
-          )}
-        </div>
+        <button
+          onClick={onDelete}
+          className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold transition-colors"
+        >
+          🗑️ Xóa
+        </button>
       </div>
 
-      {/* Content */}
-      {!isEditing ? (
-        <div className="space-y-3">
-          {/* Question Text */}
-          <div>
-            {(() => {
-              const questionContent = question.questionText || question.question || ''
-              // Check if content has HTML tags (embedded images)
-              const hasHTML = /<img[^>]+>/.test(questionContent)
-              
-              if (hasHTML) {
-                return (
-                  <div 
-                    className="text-gray-800 font-medium leading-relaxed prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: questionContent }}
-                  />
-                )
-              }
-              return <p className="text-gray-800 font-medium leading-relaxed">{questionContent}</p>
-            })()}
-          </div>
-
-          {/* Question Image */}
-          {question.image && (
-            <div className="my-3">
-              <img 
-                src={
-                  typeof question.image === 'string' 
-                    ? question.image 
-                    : question.image 
-                      ? URL.createObjectURL(question.image) 
-                      : ''
-                } 
-                alt="Question image" 
-                className="max-w-full h-auto rounded-lg border-2 border-gray-200 shadow-sm"
-                style={{ maxHeight: '300px' }}
-              />
-            </div>
-          )}
-
-          {/* Answers for 1A and 2A */}
-          {(question.type === '1A' || question.type === '2A') && question.answer && (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Đáp án:</p>
-              <div className="space-y-1.5">
-                {question.answer.map((answer: string, idx: number) => {
-                  const correctAnswers = Array.isArray(question.correctAnswer) ? question.correctAnswer : (question.correctAnswer ? [question.correctAnswer] : [])
-                  const isCorrect = correctAnswers.includes(answer)
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex items-start gap-2 p-2.5 rounded-lg ${
-                        isCorrect ? 'bg-green-50 border-2 border-green-300' : 'bg-gray-50 border border-gray-200'
-                      }`}
-                    >
-                      <span className="flex-shrink-0 w-6 h-6 flex items-center justify-center bg-white border-2 border-gray-300 rounded-full text-xs font-bold">
-                        {String.fromCharCode(65 + idx)}
-                      </span>
-                      <div 
-                        className={`flex-1 text-sm ${isCorrect ? 'font-semibold text-green-700' : 'text-gray-700'}`}
-                        dangerouslySetInnerHTML={{ __html: answer }}
-                      />
-                      {isCorrect && <span className="ml-auto text-green-600">✓</span>}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Form Answer */}
-          {question.type === 'Form' && question.formAnswer && (
-            <div className="bg-purple-50 border-2 border-purple-200 rounded-lg p-3">
-              <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1.5">Đáp án mẫu:</p>
-              <p className="text-sm text-purple-900 whitespace-pre-wrap">{question.formAnswer}</p>
-            </div>
-          )}
-
-          {/* Writing type - no specific answer */}
-          {question.type === 'Writing' && (
-            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
-              <p className="text-xs text-orange-700 italic">Câu hỏi tự luận - học sinh tự trả lời</p>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Edit Question Text */}
-          <div>
+      {/* Always in edit mode - changes auto-save */}
+      <div className="space-y-4">
+        {/* Edit Question Text */}
+        <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1.5">Câu hỏi:</label>
             <textarea
               value={editedQuestion.questionText || editedQuestion.question || ''}
-              onChange={(e) => setEditedQuestion({ 
-                ...editedQuestion, 
+              onChange={(e) => autoSave({ 
                 questionText: e.target.value,
                 question: e.target.value 
               })}
+              onKeyDown={(e) => e.stopPropagation()}
+              onKeyPress={(e) => e.stopPropagation()}
               className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all resize-none"
               rows={3}
               placeholder="Nhập nội dung câu hỏi..."
@@ -324,8 +185,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               value={editedQuestion.type}
               onChange={(e) => {
                 const newType = e.target.value as Question['type']
-                setEditedQuestion({
-                  ...editedQuestion,
+                autoSave({
                   type: newType,
                   answer: newType === '1A' || newType === '2A' ? (editedQuestion.answer || ['']) : [],
                   correctAnswer: newType === '1A' || newType === '2A' ? (editedQuestion.correctAnswer || []) : undefined,
@@ -348,7 +208,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               <div className="space-y-3">
                 {(editedQuestion.answer || ['']).map((answer: string, idx: number) => {
                   const hasImage = /<img[^>]*>/.test(answer)
-                  const textOnly = answer.replace(/<img[^>]*>/g, '').trim()
+                  const textOnly = answer.replace(/<img[^>]*>/g, '')
                   
                   return (
                     <div key={idx} className="border-2 border-gray-200 rounded-lg p-3 space-y-2">
@@ -362,13 +222,13 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                           })()}
                           onChange={(e) => {
                             if (editedQuestion.type === '1A') {
-                              setEditedQuestion({ ...editedQuestion, correctAnswer: [answer] })
+                              autoSave({ correctAnswer: [answer] })
                             } else {
                               const current = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
                               if (e.target.checked) {
-                                setEditedQuestion({ ...editedQuestion, correctAnswer: [...current, answer] })
+                                autoSave({ correctAnswer: [...current, answer] })
                               } else {
-                                setEditedQuestion({ ...editedQuestion, correctAnswer: current.filter((a: string) => a !== answer) })
+                                autoSave({ correctAnswer: current.filter((a: string) => a !== answer) })
                               }
                             }
                           }}
@@ -393,22 +253,29 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                                 a === oldAnswer ? newAnswer : a
                               )
 
-                              setEditedQuestion({
-                                ...editedQuestion,
+                              autoSave({
                                 answer: newAnswers,
                                 correctAnswer: newCorrectAnswer,
                               })
+                            }}
+                            onKeyDown={(e) => {
+                              // Prevent any parent handlers from interfering with space key
+                              e.stopPropagation()
+                            }}
+                            onKeyPress={(e) => {
+                              // Additional safeguard for space key
+                              e.stopPropagation()
                             }}
                             className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
                             placeholder={`Đáp án ${String.fromCharCode(65 + idx)} (text)`}
                           />
                           
-                          {/* Display current images in answer */}
+                          {/* Display current images in answer - separate from text */}
                           {hasImage && (
-                            <div className="relative inline-block">
+                            <div className="relative mt-2">
                               <div 
                                 className="prose-sm max-w-none"
-                                dangerouslySetInnerHTML={{ __html: answer }}
+                                dangerouslySetInnerHTML={{ __html: answer.match(/<img[^>]*>/g)?.join('') || '' }}
                               />
                               <button
                                 onClick={() => handleRemoveAnswerImage(idx)}
@@ -448,8 +315,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                           {idx === (editedQuestion.answer?.length || 0) - 1 && (editedQuestion.answer?.length || 0) < 4 && (
                             <button
                               onClick={() => {
-                                setEditedQuestion({
-                                  ...editedQuestion,
+                                autoSave({
                                   answer: [...(editedQuestion.answer || []), ''],
                                 })
                               }}
@@ -472,8 +338,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                                 delete newPreviews[idx]
                                 setAnswerImagePreviews(newPreviews)
                                 
-                                setEditedQuestion({
-                                  ...editedQuestion,
+                                autoSave({
                                   answer: newAnswers,
                                   correctAnswer: newCorrectAnswer,
                                 })
@@ -499,7 +364,9 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Đáp án mẫu:</label>
               <textarea
                 value={editedQuestion.formAnswer || ''}
-                onChange={(e) => setEditedQuestion({ ...editedQuestion, formAnswer: e.target.value })}
+                onChange={(e) => autoSave({ formAnswer: e.target.value })}
+                onKeyDown={(e) => e.stopPropagation()}
+                onKeyPress={(e) => e.stopPropagation()}
                 className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all resize-none"
                 rows={4}
                 placeholder="Nhập đáp án mẫu..."
@@ -514,7 +381,6 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
             </div>
           )}
         </div>
-      )}
     </div>
   )
 }

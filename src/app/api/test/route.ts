@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
       createdBy,
       classroomId: classroomId ? new ObjectId(classroomId) : null, // *** NEW: Liên kết với classroom ***
       sourceQuestionSetId: sourceQuestionSetId || null, // *** NEW: Liên kết với questionSet gốc ***
-      // Lưu toàn bộ câu hỏi, đáp án, hình ảnh (chuyển thành chuỗi base64)
+      // Copy trực tiếp questions từ questionSet (đã có [IMG:id] format)
       questions: questions.map((q: any) => ({
         ...q,
         _id: new ObjectId(),
@@ -157,6 +157,7 @@ export async function POST(request: NextRequest) {
         type: q.type || '1A',
         answer: Array.isArray(q.answer) ? q.answer : [],
         correctAnswer: q.correctAnswer || '',
+        imageMap: q.imageMap || undefined, // Giữ nguyên imageMap từ questionSet
         formAnswer: q.formAnswer || null,
         difficulty: q.difficulty || 'medium'
       })),

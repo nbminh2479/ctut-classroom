@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { convertAnswerToIdFormat, convertIdFormatToImgTag } from '@/lib/answerImageId'
 
 // GET - Lấy chi tiết question set
 export async function GET(
@@ -37,8 +38,41 @@ export async function GET(
       _id: new ObjectId(questionSet.teacherId) 
     })
 
+    // Convert [IMG:id] markers back to img tags for display
+    const processedQuestions = questionSet.questions?.map((q: any) => {
+      if (!q.imageMap || Object.keys(q.imageMap).length === 0) {
+        return q // No images to convert
+      }
+      
+      const processedAnswers = Array.isArray(q.answer) 
+        ? q.answer.map((ans: string) => 
+            typeof ans === 'string' && ans.includes('[IMG:')
+              ? convertIdFormatToImgTag(ans, q.imageMap)
+              : ans
+          )
+        : q.answer
+      
+      let processedCorrectAnswer = q.correctAnswer
+      if (Array.isArray(q.correctAnswer)) {
+        processedCorrectAnswer = q.correctAnswer.map((ans: string) =>
+          typeof ans === 'string' && ans.includes('[IMG:')
+            ? convertIdFormatToImgTag(ans, q.imageMap)
+            : ans
+        )
+      } else if (typeof q.correctAnswer === 'string' && q.correctAnswer.includes('[IMG:')) {
+        processedCorrectAnswer = convertIdFormatToImgTag(q.correctAnswer, q.imageMap)
+      }
+      
+      return {
+        ...q,
+        answer: processedAnswers,
+        correctAnswer: processedCorrectAnswer
+      }
+    })
+
     const questionSetWithTeacher = {
       ...questionSet,
+      questions: processedQuestions || questionSet.questions,
       teacherName: teacher?.fullName || 'Unknown Teacher',
       teacherUsername: teacher?.username || ''
     }
@@ -111,19 +145,56 @@ export async function PUT(
     if (subject) updateData.subject = subject.trim()
     if (tags) updateData.tags = Array.isArray(tags) ? tags.map((tag: string) => tag.trim()) : []
     if (questions) {
-  updateData.questions = questions.map((q: any) => {
-    const correctAnswerContent =
-      Array.isArray(q.answers) && typeof q.correctAnswerIndex === 'number'
-        ? q.answers[q.correctAnswerIndex] ?? null
-        : null;
-    return {
-      ...q,
-      _id: q._id || new ObjectId(),
-      level: q.level || 'understand',
-      correctAnswerContent // Thêm trường này
-    };
-  });
-}
+      updateData.questions = questions.map((q: any) => {
+        // Convert answers with img tags to [IMG:id] format
+        const processedAnswers: string[] = []
+        let imageMap: Record<string, string> = {}
+        
+        if (Array.isArray(q.answer)) {
+          q.answer.forEach((ans: string) => {
+            if (typeof ans === 'string' && ans.includes('<img')) {
+              const { formatted, imageMap: answerImageMap } = convertAnswerToIdFormat(ans)
+              processedAnswers.push(formatted)
+              imageMap = { ...imageMap, ...answerImageMap }
+            } else {
+              processedAnswers.push(ans)
+            }
+          })
+        }
+        
+        // Also process correctAnswer if it's an array
+        let processedCorrectAnswer = q.correctAnswer
+        if (Array.isArray(q.correctAnswer)) {
+          processedCorrectAnswer = q.correctAnswer.map((ans: string) => {
+            if (typeof ans === 'string' && ans.includes('<img')) {
+              const { formatted, imageMap: answerImageMap } = convertAnswerToIdFormat(ans)
+              imageMap = { ...imageMap, ...answerImageMap }
+              return formatted
+            }
+            return ans
+          })
+        } else if (typeof q.correctAnswer === 'string' && q.correctAnswer.includes('<img')) {
+          const { formatted, imageMap: answerImageMap } = convertAnswerToIdFormat(q.correctAnswer)
+          imageMap = { ...imageMap, ...answerImageMap }
+          processedCorrectAnswer = formatted
+        }
+        
+        const correctAnswerContent =
+          Array.isArray(q.answers) && typeof q.correctAnswerIndex === 'number'
+            ? q.answers[q.correctAnswerIndex] ?? null
+            : null;
+        
+        return {
+          ...q,
+          _id: q._id || new ObjectId(),
+          level: q.level || 'understand',
+          answer: processedAnswers.length > 0 ? processedAnswers : q.answer,
+          correctAnswer: processedCorrectAnswer,
+          imageMap: Object.keys(imageMap).length > 0 ? imageMap : undefined,
+          correctAnswerContent
+        };
+      });
+    }
     if (isPublic !== undefined) updateData.isPublic = Boolean(isPublic)
 
     const result = await questionSetsCollection.updateOne(

@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
 import { processTestImages } from '@/lib/imageProcessor'
+import { convertIdFormatToImgTag } from '@/lib/answerImageId'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -292,7 +293,39 @@ export async function POST(
       }, { status: 400 })
     }
     
-    const allQuestions = testConfig.questions || []
+    // Convert [IMG:id] markers back to img tags for display
+    const rawQuestions = testConfig.questions || []
+    const allQuestions = rawQuestions.map((q: any) => {
+      if (!q.imageMap || Object.keys(q.imageMap).length === 0) {
+        return q // No images to convert
+      }
+      
+      const convertedAnswers = Array.isArray(q.answer)
+        ? q.answer.map((ans: string) =>
+            typeof ans === 'string' && ans.includes('[IMG:')
+              ? convertIdFormatToImgTag(ans, q.imageMap)
+              : ans
+          )
+        : q.answer
+      
+      let convertedCorrectAnswer = q.correctAnswer
+      if (Array.isArray(q.correctAnswer)) {
+        convertedCorrectAnswer = q.correctAnswer.map((ans: string) =>
+          typeof ans === 'string' && ans.includes('[IMG:')
+            ? convertIdFormatToImgTag(ans, q.imageMap)
+            : ans
+        )
+      } else if (typeof q.correctAnswer === 'string' && q.correctAnswer.includes('[IMG:')) {
+        convertedCorrectAnswer = convertIdFormatToImgTag(q.correctAnswer, q.imageMap)
+      }
+      
+      return {
+        ...q,
+        answer: convertedAnswers,
+        correctAnswer: convertedCorrectAnswer
+      }
+    })
+    
     const totalQuestionsInTest = testConfig.totalQuestions || allQuestions.length
     
     console.log('📊 Questions analysis:', {

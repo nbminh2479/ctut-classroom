@@ -128,7 +128,10 @@ export default function GlassModal({
               </>
             ) : (
               <button
-                onClick={onClose}
+                onClick={() => {
+                  onConfirm?.()
+                  onClose()
+                }}
                 className={`w-full ${getButtonColor()} text-white font-medium px-6 py-3 rounded-xl hover:opacity-90 transition-all shadow-lg`}
               >
                 {confirmText}

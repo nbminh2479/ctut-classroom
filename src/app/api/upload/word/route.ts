@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 import fs from 'fs'
 import path from 'path'
 import mammoth from 'mammoth'
+import { convertAnswerToIdFormat, generateImageId } from '@/lib/answerImageId'
 
 // Types for question parsing
 interface ParsedQuestion {
@@ -27,6 +28,7 @@ interface DatabaseQuestion {
   correctAnswer2: string
   image: string
   level: string
+  imageMap?: Record<string, string> // UUID -> GridFS URL mapping
 }
 
 // Utility function to parse Word document
@@ -237,18 +239,7 @@ function processAnswerLines(question: ParsedQuestion, answerLines: string[]) {
         answerText = answerText.replace(/\s*\[#\]$/, '').trim()
       }
       
-      // Convert embedded image markers to displayable format with GridFS URLs
-      const originalAnswerText = answerText
-      answerText = answerText.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
-        console.log('🖼️ Converting image:', { imageId, imageUrl: imageUrl.substring(0, 50) + '...' })
-        // Return HTML img tag with GridFS URL or base64 fallback
-        return `<img src="${imageUrl}" alt="Embedded Image" style="max-width:100px;max-height:100px;"/>`
-      })
-      
-      if (originalAnswerText !== answerText) {
-        console.log('📝 Answer text changed:', { before: originalAnswerText.substring(0, 100), after: answerText.substring(0, 100) })
-      }
-      
+      // Keep [IMAGE:id:url] markers - will convert to [IMG:uuid] in finalizeQuestion
       question.answer.push(answerText)
       
       if (hasCorrectMarker) {
@@ -271,20 +262,30 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
     throw new Error(`Câu hỏi ${index + 1}: Thiếu nội dung câu hỏi`)
   }
 
-  // Process embedded image markers in question text
+  // Global imageMap for this question
+  let questionImageMap: Record<string, string> = {}
+
+  // Process embedded image markers in question text: [IMAGE:id:url] -> <img> -> [IMG:uuid]
   const originalQuestionText = question.question
-  question.question = question.question.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+  let processedQuestionText = question.question.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
     console.log('🖼️ Converting question image:', { imageId, imageUrl: imageUrl.substring(0, 50) + '...' })
-    // Return HTML img tag with GridFS URL or base64 fallback
-    return `<img src="${imageUrl}" alt="Embedded Image" style="max-width:300px;max-height:200px;"/>`
+    // Return HTML img tag temporarily
+    return `<img src="${imageUrl}" alt="Embedded Image" data-image-id="${imageId}" style="max-width:300px;max-height:200px;"/>`
   })
 
-  if (originalQuestionText !== question.question) {
-    console.log('📝 Question text converted:', { 
+  // Convert <img> tags to [IMG:uuid] format
+  if (processedQuestionText.includes('<img')) {
+    const { formatted, imageMap } = convertAnswerToIdFormat(processedQuestionText)
+    processedQuestionText = formatted
+    questionImageMap = { ...questionImageMap, ...imageMap }
+    console.log('📝 Question converted to UUID format:', { 
       before: originalQuestionText.substring(0, 100),
-      after: question.question.substring(0, 100)
+      after: processedQuestionText.substring(0, 100),
+      imageMapSize: Object.keys(imageMap).length
     })
   }
+  
+  question.question = processedQuestionText
 
   console.log(`📝 Finalizing question ${index + 1}:`, {
     question: question.question.substring(0, 50) + '...',
@@ -306,11 +307,23 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
       correctAnswer: '', // No correct answer for Writing
       correctAnswer2: '', // Empty for Writing
       image: question.image || '',
-      level: 'understand'
+      level: 'understand',
+      imageMap: Object.keys(questionImageMap).length > 0 ? questionImageMap : undefined
     }
   } else if (question.type === 'Form') {
     if (!question.formAnswer) {
       throw new Error(`Câu hỏi ${index + 1}: Form question thiếu trường Answer`)
+    }
+    
+    // Convert [IMAGE:] in formAnswer to [IMG:uuid]
+    let processedFormAnswer = question.formAnswer.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+      return `<img src="${imageUrl}" alt="Form Image" data-image-id="${imageId}"/>`
+    })
+    
+    if (processedFormAnswer.includes('<img')) {
+      const { formatted, imageMap } = convertAnswerToIdFormat(processedFormAnswer)
+      processedFormAnswer = formatted
+      questionImageMap = { ...questionImageMap, ...imageMap }
     }
     
     // Database format for Form questions
@@ -322,10 +335,11 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
       answer2: '',
       answer3: '',
       answer4: '',
-      correctAnswer: question.formAnswer, // Form answer goes to correctAnswer
+      correctAnswer: processedFormAnswer, // Form answer goes to correctAnswer
       correctAnswer2: '', // Empty for Form
       image: question.image || '',
-      level: 'understand'
+      level: 'understand',
+      imageMap: Object.keys(questionImageMap).length > 0 ? questionImageMap : undefined
     }
   } else {
     // 1A or 2A - Check if we have answers (skip for Writing questions)
@@ -333,62 +347,99 @@ function finalizeQuestion(question: ParsedQuestion, index: number): DatabaseQues
       throw new Error(`Câu hỏi ${index + 1}: Không tìm thấy đáp án A, B, C, D`)
     }
 
-    // Ensure we have exactly 4 answers (pad with empty strings if needed)
-    while (question.answer.length < 4) {
-      question.answer.push('')
-    }
-
-    console.log(`📝 Finalizing question ${index + 1}:`, {
-      question: question.question.substring(0, 50) + '...',
-      type: question.type,
-      answerCount: question.answer?.length || 0,
-      answers: question.answer,
-      correctAnswer: question.correctAnswer,
-      hasCorrectAnswer: !!question.correctAnswer
+    // Convert [IMAGE:id:url] in answers to [IMG:uuid] format
+    const processedAnswers = question.answer.map(ans => {
+      let processed = ans.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+        return `<img src="${imageUrl}" alt="Answer Image" data-image-id="${imageId}"/>`
+      })
+      
+      if (processed.includes('<img')) {
+        const { formatted, imageMap } = convertAnswerToIdFormat(processed)
+        questionImageMap = { ...questionImageMap, ...imageMap }
+        return formatted
+      }
+      return processed
     })
+
+    // Ensure we have exactly 4 answers (pad with empty strings if needed)
+    while (processedAnswers.length < 4) {
+      processedAnswers.push('')
+    }
 
     if (!question.correctAnswer) {
       console.log(`❌ Question ${index + 1} missing correct answer:`, question)
       throw new Error(`Câu hỏi ${index + 1}: Thiếu đáp án đúng (đánh dấu bằng [#])`)
     }
 
-    // Auto-detect type based on correct answers if not explicitly set
+    // Convert correctAnswer(s) from [IMAGE:] to [IMG:uuid]
+    let processedCorrectAnswers: string[] = []
     if (Array.isArray(question.correctAnswer)) {
-      if (question.correctAnswer.length === 2) {
-        question.type = '2A'
-      } else if (question.correctAnswer.length === 1) {
-        question.type = '1A'
-        question.correctAnswer = question.correctAnswer[0]
+      processedCorrectAnswers = question.correctAnswer.map(ans => {
+        let processed = ans.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+          return `<img src="${imageUrl}" alt="Correct Answer" data-image-id="${imageId}"/>`
+        })
+        
+        if (processed.includes('<img')) {
+          const { formatted, imageMap } = convertAnswerToIdFormat(processed)
+          questionImageMap = { ...questionImageMap, ...imageMap }
+          return formatted
+        }
+        return processed
+      })
+    } else {
+      let processed = question.correctAnswer.replace(/\[IMAGE:([^:]+):([^\]]+)\]/g, (match, imageId, imageUrl) => {
+        return `<img src="${imageUrl}" alt="Correct Answer" data-image-id="${imageId}"/>`
+      })
+      
+      if (processed.includes('<img')) {
+        const { formatted, imageMap } = convertAnswerToIdFormat(processed)
+        questionImageMap = { ...questionImageMap, ...imageMap }
+        processedCorrectAnswers = [formatted]
+      } else {
+        processedCorrectAnswers = [processed]
       }
     }
 
-    if (question.type === '1A' && Array.isArray(question.correctAnswer)) {
+    console.log(`📝 Finalizing question ${index + 1}:`, {
+      question: question.question.substring(0, 50) + '...',
+      type: question.type,
+      answerCount: processedAnswers.length,
+      correctAnswerCount: processedCorrectAnswers.length,
+      imageMapSize: Object.keys(questionImageMap).length,
+      hasCorrectAnswer: !!question.correctAnswer
+    })
+
+    // Auto-detect type based on correct answers if not explicitly set
+    if (processedCorrectAnswers.length === 2) {
+      question.type = '2A'
+    } else if (processedCorrectAnswers.length === 1) {
+      question.type = '1A'
+    }
+
+    if (question.type === '1A' && processedCorrectAnswers.length > 1) {
       throw new Error(`Câu hỏi ${index + 1}: Type 1A chỉ được có 1 đáp án đúng`)
     }
 
     if (question.type === '2A') {
-      if (!Array.isArray(question.correctAnswer) || question.correctAnswer.length !== 2) {
+      if (processedCorrectAnswers.length !== 2) {
         throw new Error(`Câu hỏi ${index + 1}: Type 2A cần đúng 2 đáp án đúng`)
       }
     }
 
     // Database format for multiple choice questions
-    const correctAnswers = Array.isArray(question.correctAnswer) 
-      ? question.correctAnswer 
-      : [question.correctAnswer]
-
     return {
       _id: new ObjectId(),
       questionText: question.question,
       questionType: question.type,
-      answer1: question.answer[0] || '',
-      answer2: question.answer[1] || '',
-      answer3: question.answer[2] || '',
-      answer4: question.answer[3] || '',
-      correctAnswer: correctAnswers[0] || '', // First correct answer
-      correctAnswer2: correctAnswers[1] || '', // Second correct answer (for 2A type)
+      answer1: processedAnswers[0] || '',
+      answer2: processedAnswers[1] || '',
+      answer3: processedAnswers[2] || '',
+      answer4: processedAnswers[3] || '',
+      correctAnswer: processedCorrectAnswers[0] || '', // First correct answer in [IMG:uuid] format
+      correctAnswer2: processedCorrectAnswers[1] || '', // Second correct answer (for 2A type)
       image: question.image || '',
-      level: 'understand'
+      level: 'understand',
+      imageMap: Object.keys(questionImageMap).length > 0 ? questionImageMap : undefined
     }
   }
 }

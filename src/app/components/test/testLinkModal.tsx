@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
 import { useRouter } from 'next/navigation'
+import { QRCodeSVG } from 'qrcode.react'
 
 interface TestLinkModalProps {
   isOpen: boolean
@@ -157,16 +158,25 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
               )}
             </div>
 
-            {/* QR Code placeholder
-            <div className="text-center">
-              <div className="bg-gradient-to-br from-gray-50 to-gray-100 border-2 border-dashed border-gray-300 rounded-lg p-8 hover:border-gray-400 transition-colors duration-200">
-                <div className="text-gray-400 text-6xl mb-2">📱</div>
-                <div className="text-gray-500 text-sm">
-                  <p className="font-medium mb-1">QR Code cho link bài kiểm tra</p>
-                  <p className="text-xs">(Có thể tích hợp thêm sau)</p>
+            {/* QR Code */}
+            <div className="space-y-3">
+              <h3 className="font-bold text-gray-800 flex items-center gap-2">
+                📱 QR Code cho link bài kiểm tra
+              </h3>
+              <div className="flex justify-center bg-white border-2 border-gray-200 rounded-lg p-6">
+                <div className="bg-white p-4 rounded-lg shadow-sm">
+                  <QRCodeSVG 
+                    value={testUrl}
+                    size={200}
+                    level="H"
+                    includeMargin={true}
+                  />
                 </div>
               </div>
-            </div> */}
+              <p className="text-xs text-gray-500 text-center">
+                Học sinh có thể quét mã QR để truy cập bài kiểm tra
+              </p>
+            </div>
 
             {/* Share Info */}
             <div className="space-y-3">

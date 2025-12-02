@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
+import { compareAnswers, compare2AAnswers, convertAnswerToIdFormat } from '@/lib/answerImageId'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -82,33 +83,65 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
-    // 3.5. 🖼️ Process all answers to convert any remaining base64 images to GridFS
-    console.log('🖼️ Pre-checking final answers for base64 images...')
+    // 3.5. 🖼️ Process all answers to convert images to UUID format for comparison
+    console.log('🖼️ Pre-checking final answers for images (base64 or img tags)...')
     
-    // Fast check: See if any answers contain base64 images
+    // Fast check: See if any answers contain images
     const stringifiedAnswers = JSON.stringify(finalAnswers)
     const hasBase64Images = stringifiedAnswers.includes('data:image/')
+    const hasImgTags = stringifiedAnswers.includes('<img')
     
     let processedFinalAnswers: any = {}
     
-    if (hasBase64Images) {
-      console.log('🖼️ Base64 images detected - processing for GridFS conversion...')
+    if (hasBase64Images || hasImgTags) {
+      console.log(`🖼️ Images detected - base64: ${hasBase64Images}, img tags: ${hasImgTags}`)
+      
       for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
         try {
-          processedFinalAnswers[questionIndex] = await processAnswerImages(answer, {
-            studentId,
-            testId,
-            questionIndex: parseInt(questionIndex),
-            sessionId
-          })
+          let processedAnswer = answer
+          
+          // First, convert base64 to GridFS if needed
+          if (typeof answer === 'string' && answer.includes('data:image/')) {
+            processedAnswer = await processAnswerImages(answer, {
+              studentId,
+              testId,
+              questionIndex: parseInt(questionIndex),
+              sessionId
+            })
+          }
+          
+          // Then, convert <img> tags to [IMG:uuid] format for comparison
+          if (typeof processedAnswer === 'string' && processedAnswer.includes('<img')) {
+            const originalAnswer = processedAnswer
+            const { formatted, imageMap } = convertAnswerToIdFormat(processedAnswer)
+            processedAnswer = formatted
+            console.log(`🔄 Converted img tags to UUID format for question ${questionIndex}:`, {
+              before: originalAnswer.substring(0, 100),
+              after: formatted.substring(0, 100),
+              imageMapSize: Object.keys(imageMap).length
+            })
+          }
+          
+          // Handle arrays (for 2A questions)
+          if (Array.isArray(processedAnswer)) {
+            processedAnswer = processedAnswer.map((ans: any) => {
+              if (typeof ans === 'string' && ans.includes('<img')) {
+                const { formatted } = convertAnswerToIdFormat(ans)
+                return formatted
+              }
+              return ans
+            })
+          }
+          
+          processedFinalAnswers[questionIndex] = processedAnswer
         } catch (error) {
           console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
           processedFinalAnswers[questionIndex] = answer // Fallback to original
         }
       }
-      console.log('✅ Final answers processed for GridFS images')
+      console.log('✅ Final answers processed for UUID format')
     } else {
-      console.log('⚡ No base64 images detected - skipping image processing for performance')
+      console.log('⚡ No images detected - skipping image processing for performance')
       processedFinalAnswers = finalAnswers
     }
 
@@ -120,10 +153,37 @@ export async function POST(request: NextRequest) {
     session.shuffledQuestions.forEach((question: any, index: number) => {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
-      const isCorrect = studentAnswer === correctAnswer
+      const questionType = question.type || '1A'
       
-      if (isCorrect) {
-        correctCount++
+      console.log(`\n🔍 Grading question ${index}:`, {
+        questionType,
+        studentAnswer: typeof studentAnswer === 'string' ? studentAnswer.substring(0, 150) : studentAnswer,
+        correctAnswer: typeof correctAnswer === 'string' ? correctAnswer.substring(0, 150) : correctAnswer,
+        studentHasImg: typeof studentAnswer === 'string' && studentAnswer.includes('<img'),
+        correctHasImg: typeof correctAnswer === 'string' && (correctAnswer.includes('<img') || correctAnswer.includes('[IMG:')),
+      })
+      
+      let isCorrect = false
+      let partialScore = 0
+      
+      // Handle 2A questions with partial scoring
+      if (questionType === '2A') {
+        const result = compare2AAnswers(studentAnswer, correctAnswer)
+        isCorrect = result.isCorrect
+        partialScore = result.score
+        
+        // Add to total score (0, 0.5, or 1)
+        correctCount += partialScore
+      } else {
+        // 1A, Form, Writing: binary scoring
+        isCorrect = compareAnswers(studentAnswer, correctAnswer)
+        partialScore = isCorrect ? 1 : 0
+        
+        console.log(`  Result: ${isCorrect ? '✅ CORRECT' : '❌ WRONG'} (score: ${partialScore})`)
+        
+        if (isCorrect) {
+          correctCount++
+        }
       }
 
       detailedResults.push({
@@ -132,7 +192,8 @@ export async function POST(request: NextRequest) {
         studentAnswer: studentAnswer || null,
         correctAnswer: correctAnswer,
         isCorrect: isCorrect,
-        questionType: question.type || '1A'
+        partialScore: partialScore, // Add partial score to results
+        questionType: questionType
       })
     })
 

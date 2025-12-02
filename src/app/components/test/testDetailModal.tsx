@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { MdClose, MdPeople, MdTimer, MdWarning, MdCheckCircle, MdCancel, MdSchedule, MdComputer, MdFlag, MdEdit, MdContentCopy, MdLink, MdKey, MdInfo } from 'react-icons/md'
+import { QRCodeSVG } from 'qrcode.react'
 
 interface TestAttempt {
   id: string
@@ -472,6 +473,21 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 <p className="text-sm text-blue-600 mt-2">
                   Chia sẻ link này với học sinh để họ có thể làm bài kiểm tra. Học sinh sẽ cần nhập mật khẩu để truy cập.
                 </p>
+                
+                {/* QR Code */}
+                <div className="mt-4 flex justify-center">
+                  <div className="bg-white p-4 rounded-lg border-2 border-blue-200 shadow-sm">
+                    <QRCodeSVG 
+                      value={testLink}
+                      size={180}
+                      level="H"
+                      includeMargin={true}
+                    />
+                    <p className="text-xs text-center text-gray-500 mt-2">
+                      Quét mã QR để truy cập bài kiểm tra
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Test ID */}

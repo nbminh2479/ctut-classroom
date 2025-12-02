@@ -125,6 +125,76 @@ export default function QuestionSetManager({
       })
       return
     }
+
+    // Validate all questions before continuing
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i]
+      
+      // Check question text
+      if (!q.questionText?.trim() && !q.question?.trim()) {
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Câu hỏi chưa hoàn chỉnh',
+          message: `Câu ${i + 1}: Câu hỏi không được để trống`
+        })
+        return
+      }
+
+      // Validate 1A/2A questions
+      if (q.type === '1A' || q.type === '2A') {
+        if (!q.answer || q.answer.length === 0) {
+          setModal({
+            isOpen: true,
+            type: 'warning',
+            title: 'Câu hỏi chưa hoàn chỉnh',
+            message: `Câu ${i + 1}: Phải có ít nhất 1 đáp án`
+          })
+          return
+        }
+
+        // Check if any answer is completely empty
+        const hasEmptyAnswer = q.answer.some((ans: string) => {
+          const hasImage = /<img[^>]*>/.test(ans)
+          const textOnly = ans.replace(/<img[^>]*>/g, '').trim()
+          return !hasImage && textOnly === ''
+        })
+
+        if (hasEmptyAnswer) {
+          setModal({
+            isOpen: true,
+            type: 'warning',
+            title: 'Câu hỏi chưa hoàn chỉnh',
+            message: `Câu ${i + 1}: Đáp án không được để trống`
+          })
+          return
+        }
+
+        // Check correct answer
+        const correctAnswers = Array.isArray(q.correctAnswer) ? q.correctAnswer : (q.correctAnswer ? [q.correctAnswer] : [])
+        if (correctAnswers.length === 0) {
+          setModal({
+            isOpen: true,
+            type: 'warning',
+            title: 'Câu hỏi chưa hoàn chỉnh',
+            message: `Câu ${i + 1}: Phải chọn đáp án đúng`
+          })
+          return
+        }
+      }
+
+      // Validate Form questions
+      if (q.type === 'Form' && !q.formAnswer?.trim()) {
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Câu hỏi chưa hoàn chỉnh',
+          message: `Câu ${i + 1}: Câu hỏi dạng Form phải có đáp án mẫu`
+        })
+        return
+      }
+    }
+
     setShowQuestionsList(false)
   }
 
@@ -203,6 +273,7 @@ export default function QuestionSetManager({
           title: isEditing ? 'Cập nhật thành công' : 'Tạo thành công',
           message: `${isEditing ? 'Đã cập nhật' : 'Đã tạo'} bộ câu hỏi "${title}" với ${questions.length} câu hỏi`,
           onConfirm: () => {
+            setModal({ isOpen: false, type: 'info', title: '', message: '' })
             if (onSuccess) {
               onSuccess(data.questionSetId)
             }
