@@ -65,7 +65,8 @@ export default function WordUploader({ setQuestions }: Props) {
               : dbQuestion.correctAnswer,
             formAnswer: dbQuestion.questionType === 'Form' ? dbQuestion.correctAnswer : undefined,
             image: dbQuestion.image || undefined,
-            level: 'understand'
+            level: 'understand',
+            imageMap: dbQuestion.imageMap || undefined // Pass imageMap from Word upload
           }
           
           return question

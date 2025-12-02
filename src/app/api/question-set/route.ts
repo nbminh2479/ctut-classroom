@@ -14,6 +14,13 @@ function processQuestionsForDisplay(questions: any[]): any[] {
       return q // No images to convert
     }
     
+    // Process questionText
+    let processedQuestionText = q.questionText || q.question
+    if (processedQuestionText && typeof processedQuestionText === 'string' && processedQuestionText.includes('[IMG:')) {
+      processedQuestionText = convertIdFormatToImgTag(processedQuestionText, q.imageMap)
+    }
+    
+    // Process answers
     const processedAnswers = Array.isArray(q.answer) 
       ? q.answer.map((ans: string) => 
           typeof ans === 'string' && ans.includes('[IMG:')
@@ -22,6 +29,7 @@ function processQuestionsForDisplay(questions: any[]): any[] {
         )
       : q.answer
     
+    // Process correctAnswer
     let processedCorrectAnswer = q.correctAnswer
     if (Array.isArray(q.correctAnswer)) {
       processedCorrectAnswer = q.correctAnswer.map((ans: string) =>
@@ -33,10 +41,21 @@ function processQuestionsForDisplay(questions: any[]): any[] {
       processedCorrectAnswer = convertIdFormatToImgTag(q.correctAnswer, q.imageMap)
     }
     
+    // Process formAnswer
+    let processedFormAnswer = q.formAnswer
+    if (processedFormAnswer && typeof processedFormAnswer === 'string' && processedFormAnswer.includes('[IMG:')) {
+      processedFormAnswer = convertIdFormatToImgTag(processedFormAnswer, q.imageMap)
+    }
+    
     return {
       ...q,
+      questionText: processedQuestionText,
+      question: processedQuestionText, // Keep both for compatibility
       answer: processedAnswers,
-      correctAnswer: processedCorrectAnswer
+      correctAnswer: processedCorrectAnswer,
+      formAnswer: processedFormAnswer,
+      // Keep imageMap so frontend can use it if needed
+      imageMap: q.imageMap
     }
   })
 }
@@ -328,7 +347,8 @@ async function handleJsonUpload(request: NextRequest) {
   // Chuẩn bị questions theo format MongoDB với đầy đủ các loại
   const formattedQuestions = await Promise.all(questions.map(async (q: any) => {
     // Global imageMap for this question
-    let questionImageMap: Record<string, string> = {}
+    // Initialize with existing imageMap from question (e.g., from Word upload)
+    let questionImageMap: Record<string, string> = q.imageMap ? { ...q.imageMap } : {}
     
     const baseQuestion: any = {
       _id: q._id ? new ObjectId(q._id) : new ObjectId(),

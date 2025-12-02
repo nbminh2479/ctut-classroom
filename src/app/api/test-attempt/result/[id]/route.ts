@@ -130,26 +130,6 @@ export async function GET(
 
     console.log('Converted answers array:', answersArray)
 
-    // Tính số câu đúng
-    const correctAnswers = answersArray.length > 0 ? answersArray.filter((answer: any) => {
-      const question = test.questions?.find((q: any) => q._id.toString() === answer.questionId)
-      if (!question) return false
-      
-      // So sánh đáp án
-      let correctAnswerContent = question.correctAnswer
-      if (question.correctAnswer && question.answer) {
-        if (["A", "B", "C", "D"].includes(question.correctAnswer)) {
-          const letterIndex = question.correctAnswer.charCodeAt(0) - 65
-          if (letterIndex >= 0 && letterIndex < question.answer.length) {
-            correctAnswerContent = question.answer[letterIndex]
-          }
-        }
-      }
-      
-      return answer.selectedAnswer && correctAnswerContent && 
-             String(answer.selectedAnswer).trim() === String(correctAnswerContent).trim()
-    }).length : 0
-
     // Lấy danh sách câu hỏi mà học sinh đã trả lời
     const answeredQuestionIds = answersArray.length > 0 ? answersArray.map((answer: any) => answer.questionId) : []
     const answeredQuestions = test.questions ? test.questions.filter((question: any) => 
@@ -164,13 +144,15 @@ export async function GET(
       studentName: attempt.studentName,
       score: attempt.score || 0,
       totalQuestions: test.totalQuestions || test.questions?.length || 0,
-      correctAnswers: correctAnswers,
+      correctAnswers: attempt.correctAnswers || 0, // Lấy từ database (đã được submit API tính sẵn)
       duration: test.duration || 0,
       timeTaken: timeTaken,
       status: attempt.status,
       startTime: attempt.startTime,
       endTime: attempt.endTime,
       attemptNumber: attempt.attemptNumber || 1,
+      attemptCount: attempt.attemptCount || 1, // Số lần đã làm
+      maxAttempts: test.maxAttempts ?? -1, // Giới hạn số lần làm (-1 = không giới hạn)
       warningCount: attempt.warningCount || 0,
       violations: attempt.violations || [],
       answers: answersArray,

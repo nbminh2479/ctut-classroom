@@ -207,8 +207,13 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Đáp án:</label>
               <div className="space-y-3">
                 {(editedQuestion.answer || ['']).map((answer: string, idx: number) => {
-                  const hasImage = /<img[^>]*>/.test(answer)
-                  const textOnly = answer.replace(/<img[^>]*>/g, '')
+                  // Convert [IMG:uuid] to <img> tags for display
+                  const renderedAnswer = answer.includes('[IMG:') 
+                    ? convertIdFormatToImgTag(answer, editedQuestion.imageMap || {})
+                    : answer
+                  
+                  const hasImage = /<img[^>]*>/.test(renderedAnswer)
+                  const textOnly = renderedAnswer.replace(/<img[^>]*>/g, '')
                   
                   return (
                     <div key={idx} className="border-2 border-gray-200 rounded-lg p-3 space-y-2">
@@ -242,8 +247,13 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                               const newAnswers = [...(editedQuestion.answer || [])]
                               const oldAnswer = newAnswers[idx]
                               
+                              // Re-render to get images
+                              const currentRendered = oldAnswer.includes('[IMG:')
+                                ? convertIdFormatToImgTag(oldAnswer, editedQuestion.imageMap || {})
+                                : oldAnswer
+                              
                               // Keep images, update text
-                              const imageMatches = answer.match(/<img[^>]*>/g) || []
+                              const imageMatches = currentRendered.match(/<img[^>]*>/g) || []
                               const newAnswer = e.target.value + imageMatches.join('')
                               newAnswers[idx] = newAnswer
 
@@ -275,7 +285,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                             <div className="relative mt-2">
                               <div 
                                 className="prose-sm max-w-none"
-                                dangerouslySetInnerHTML={{ __html: answer.match(/<img[^>]*>/g)?.join('') || '' }}
+                                dangerouslySetInnerHTML={{ __html: renderedAnswer.match(/<img[^>]*>/g)?.join('') || '' }}
                               />
                               <button
                                 onClick={() => handleRemoveAnswerImage(idx)}
@@ -329,6 +339,12 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                           {(editedQuestion.answer?.length || 0) > 1 && (
                             <button
                               onClick={() => {
+                                // Giới hạn tối thiểu 2 đáp án cho câu 1A và 2A
+                                if ((editedQuestion.type === '1A' || editedQuestion.type === '2A') && (editedQuestion.answer?.length || 0) <= 2) {
+                                  alert('Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án!')
+                                  return
+                                }
+                                
                                 const newAnswers = (editedQuestion.answer || []).filter((_: string, i: number) => i !== idx)
                                 const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
                                 const newCorrectAnswer = currentCorrect.filter((a: string) => a !== answer)

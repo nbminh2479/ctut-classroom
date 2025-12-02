@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import QuestionSetManager from './QuestionSetManager'
 import GlassModal from '@/app/components/common/GlassModal'
+import { convertIdFormatToImgTag } from '@/lib/answerImageId'
 
 interface QuestionSet {
   _id: string
@@ -23,6 +24,19 @@ interface QuestionSet {
 interface QuestionSetListProps {
   teacherId: string
   teacherName: string
+}
+
+// Helper to convert [IMG:uuid] to <img> tags for display
+const renderWithImages = (content: string, imageMap?: Record<string, string>) => {
+  if (!content) return ''
+  
+  // Convert [IMG:uuid] format to <img> tags
+  if (content.includes('[IMG:')) {
+    return convertIdFormatToImgTag(content, imageMap || {})
+  }
+  
+  // Already has <img> tags or plain text
+  return content
 }
 
 export default function QuestionSetList({ teacherId, teacherName }: QuestionSetListProps) {
@@ -455,14 +469,15 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
                     {/* Question Text with HTML support for embedded images */}
                     <div 
                       className="text-sm md:text-base text-gray-800 font-medium prose max-w-none"
-                      dangerouslySetInnerHTML={{ __html: q.questionText || q.question || '' }}
+                      dangerouslySetInnerHTML={{ __html: renderWithImages(q.questionText || q.question || '', q.imageMap) }}
                     />
                     {q.answer && Array.isArray(q.answer) && q.answer.length > 0 && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
                         {q.answer.map((ans: string, i: number) => {
-                          const hasImage = /<img[^>]*>/.test(ans)
-                          const textOnly = ans.replace(/<img[^>]*>/g, '').trim()
-                          const imageMatches = ans.match(/<img[^>]*>/g) || []
+                          const rendered = renderWithImages(ans, q.imageMap)
+                          const hasImage = /<img[^>]*>/.test(rendered)
+                          const textOnly = rendered.replace(/<img[^>]*>/g, '').trim()
+                          const imageMatches = rendered.match(/<img[^>]*>/g) || []
                           
                           return (
                             <div key={i} className="text-xs md:text-sm text-gray-600 flex items-start gap-2">
@@ -490,7 +505,7 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
                         <span className="font-semibold">Đáp án: </span>
                         <div 
                           className="inline prose-sm max-w-none"
-                          dangerouslySetInnerHTML={{ __html: q.formAnswer }}
+                          dangerouslySetInnerHTML={{ __html: renderWithImages(q.formAnswer, q.imageMap) }}
                         />
                       </div>
                     )}
@@ -500,9 +515,10 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
                         {Array.isArray(q.correctAnswer) ? (
                           <div className="flex flex-wrap gap-3 mt-1">
                             {q.correctAnswer.map((ans: string, idx: number) => {
-                              const hasImage = /<img[^>]*>/.test(ans)
-                              const textOnly = ans.replace(/<img[^>]*>/g, '').trim()
-                              const imageMatches = ans.match(/<img[^>]*>/g) || []
+                              const rendered = renderWithImages(ans, q.imageMap)
+                              const hasImage = /<img[^>]*>/.test(rendered)
+                              const textOnly = rendered.replace(/<img[^>]*>/g, '').trim()
+                              const imageMatches = rendered.match(/<img[^>]*>/g) || []
                               
                               return (
                                 <div key={idx} className="flex flex-col">
@@ -520,9 +536,10 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
                         ) : (
                           (() => {
                             const ans = q.correctAnswer as string
-                            const hasImage = /<img[^>]*>/.test(ans)
-                            const textOnly = ans.replace(/<img[^>]*>/g, '').trim()
-                            const imageMatches = ans.match(/<img[^>]*>/g) || []
+                            const rendered = renderWithImages(ans, q.imageMap)
+                            const hasImage = /<img[^>]*>/.test(rendered)
+                            const textOnly = rendered.replace(/<img[^>]*>/g, '').trim()
+                            const imageMatches = rendered.match(/<img[^>]*>/g) || []
                             
                             return (
                               <div className="flex flex-col mt-1">

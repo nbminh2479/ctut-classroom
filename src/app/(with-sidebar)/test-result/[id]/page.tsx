@@ -90,6 +90,8 @@ interface TestResult {
   startTime: string
   endTime: string
   attemptNumber: number
+  attemptCount: number
+  maxAttempts: number
   warningCount: number
   violations: string[]
   answers: Array<{
@@ -137,6 +139,13 @@ export default function TestResultPage() {
       
       if (response.ok) {
         const data = await response.json()
+        console.log('📊 Test result data:', {
+          maxAttempts: data.result.maxAttempts,
+          attemptCount: data.result.attemptCount,
+          attemptNumber: data.result.attemptNumber,
+          canRetake: data.result.maxAttempts === -1 || data.result.attemptCount < data.result.maxAttempts,
+          userRole: user?.role
+        })
         setResult(data.result)
       } else {
         const errorData = await response.json()
@@ -242,6 +251,24 @@ export default function TestResultPage() {
             <MdArrowBack size={20} />
             Quay lại
           </button>
+          
+          {/* Nút Làm lại - Hiển thị khi cho phép làm lại */}
+          {user?.role === 'student' && (
+            (result.maxAttempts === -1 || (result.attemptCount < result.maxAttempts)) && (
+              <button
+                onClick={() => router.push(`/take-test/${result.testId}`)}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
+              >
+                🔄 Làm lại
+                {result.maxAttempts > 0 && (
+                  <span className="text-xs bg-blue-500 px-2 py-0.5 rounded">
+                    ({result.attemptCount}/{result.maxAttempts})
+                  </span>
+                )}
+              </button>
+            )
+          )}
+          
           <div>
             <h1 className="text-2xl font-bold text-gray-800">{result.testTitle}</h1>
             <p className="text-gray-600">Chi tiết kết quả bài kiểm tra</p>
@@ -275,7 +302,7 @@ export default function TestResultPage() {
                   <MdCheckCircle className="text-green-600" size={24} />
                 </div>
                 <p className="text-sm text-gray-500">Câu đúng</p>
-                <p className="text-2xl font-bold text-gray-800">{result.correctAnswers}/{result.questions.length}</p>
+                <p className="text-2xl font-bold text-gray-800">{Math.ceil(result.correctAnswers)}/{result.questions.length}</p>
                 <p className="text-xs text-gray-400">({result.questions.length}/{result.totalQuestions} câu đã làm)</p>
               </div>
             )}
@@ -406,8 +433,17 @@ export default function TestResultPage() {
                         ) : (
                           /* Khi không có câu tự luận - hiển thị đầy đủ đáp án */
                           question.answer.map((answer, ansIndex) => {
-                            const isUserAnswer = userAnswer?.selectedAnswer === answer
-                            const isCorrectAnswer = answer === answerStatus.correctAnswer
+                            // Handle both 1A (string) and 2A (array) question types
+                            const userSelectedAnswer = userAnswer?.selectedAnswer
+                            const isUserAnswer = Array.isArray(userSelectedAnswer)
+                              ? userSelectedAnswer.includes(answer) // 2A: check if answer is in array
+                              : userSelectedAnswer === answer // 1A: direct comparison
+                            
+                            // For correctAnswer, handle both array and string
+                            const correctAnswerValue = answerStatus.correctAnswer
+                            const isCorrectAnswer = Array.isArray(correctAnswerValue)
+                              ? correctAnswerValue.includes(answer) // 2A: check if answer is in correct array
+                              : answer === correctAnswerValue // 1A: direct comparison
                             
                             return (
                               <div

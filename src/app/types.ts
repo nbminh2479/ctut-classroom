@@ -46,6 +46,7 @@ export type Question = {
   correctAnswer2?: string  // Đáp án đúng thứ 2 (cho type 2A)
   formAnswer?: string  // Đáp án mẫu cho Form type
   image?: string | File  // Hỗ trợ cả URL và File object
+  imageMap?: Record<string, string>  // Map imageId -> imageURL/base64 for [IMG:uuid] format
   level?: 'understand' | 'apply' | 'analyze'
   subject?: string
   difficulty?: 'easy' | 'medium' | 'hard'

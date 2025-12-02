@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { Question } from '../types'
 import GlassModal from './common/GlassModal'
 import { MdClose, MdDragIndicator, MdPreview, MdArrowForward, MdArrowBack } from 'react-icons/md'
+import { convertIdFormatToImgTag } from '@/lib/answerImageId'
 
 interface QuestionClassificationModalProps {
   isOpen: boolean
@@ -20,6 +21,32 @@ interface ClassifiedQuestions {
   easy: Question[]
   medium: Question[]
   hard: Question[]
+}
+
+// Helper function to render content with images
+const renderContentWithImages = (content: string, imageMap?: Record<string, string>) => {
+  if (!content) return content
+  
+  // Check if content has [IMG:uuid] markers
+  if (content.includes('[IMG:')) {
+    const htmlContent = convertIdFormatToImgTag(content, imageMap || {})
+    return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
+  }
+  
+  // Check if content already has <img> tags
+  if (content.includes('<img')) {
+    return <div dangerouslySetInnerHTML={{ __html: content }} />
+  }
+  
+  return content
+}
+
+// Helper to get text-only version (strip images) for truncated displays
+const getTextOnly = (content: string): string => {
+  if (!content) return ''
+  return content
+    .replace(/\[IMG:[^\]]+\]/g, '[Ảnh]')  // Replace [IMG:uuid] with [Ảnh]
+    .replace(/<img[^>]*>/g, '[Ảnh]')  // Replace <img> tags with [Ảnh]
 }
 
 export default function QuestionClassificationModal({
@@ -336,7 +363,7 @@ export default function QuestionClassificationModal({
                 {/* Question Content */}
                 <div className="bg-gradient-to-br from-blue-50/50 to-slate-50 rounded-lg p-4 mb-4 border border-blue-100">
                   <h4 className="font-medium text-gray-800 mb-3">
-                    {currentQuestion.question}
+                    {renderContentWithImages(currentQuestion.question, currentQuestion.imageMap)}
                   </h4>
 
                   {/* Question Image */}
@@ -369,14 +396,14 @@ export default function QuestionClassificationModal({
                                     <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
                                       {idx + 1}
                                     </span>
-                                    <strong className="text-gray-800">{ans}</strong>
+                                    <strong className="text-gray-800">{renderContentWithImages(ans, currentQuestion.imageMap)}</strong>
                                   </div>
                                 ))}
                               </div>
                             )
                           } else {
                             // Single answer
-                            return <strong className="text-purple-800">{answer}</strong>
+                            return <strong className="text-purple-800">{renderContentWithImages(String(answer || ''), currentQuestion.imageMap)}</strong>
                           }
                         })()}
                       </div>
@@ -419,10 +446,9 @@ export default function QuestionClassificationModal({
                               }`}>
                                 {letter}.
                               </span>
-                              <div 
-                                className="flex-1"
-                                dangerouslySetInnerHTML={{ __html: answer }}
-                              />
+                              <div className="flex-1">
+                                {renderContentWithImages(answer, currentQuestion.imageMap)}
+                              </div>
                               {isCorrect && (
                                 <span className="text-green-600 font-bold">✓</span>
                               )}
@@ -582,7 +608,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {question.question}
+                          {getTextOnly(question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}
@@ -611,7 +637,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {question.question}
+                          {getTextOnly(question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}
@@ -640,7 +666,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {question.question}
+                          {getTextOnly(question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}

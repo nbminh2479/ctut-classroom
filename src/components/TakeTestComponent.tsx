@@ -867,7 +867,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-blue-700 text-sm font-medium">
-                📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
+                📝 Câu hỏi nhiều đáp án đúng - Chọn tối đa {currentQuestion.answers?.length || 2} đáp án
               </span>
             </div>
             
