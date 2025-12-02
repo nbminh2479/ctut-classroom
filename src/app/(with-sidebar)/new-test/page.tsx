@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import FileUploadModal from '@/app/components/FileUploadModal'
+import QuestionClassificationModal from '@/app/components/QuestionClassificationModal'
 import BackButton from '@/app/components/layout/backButton'
 import { useAuth } from '@/app/contexts/authContext'
 import { Question, TestConfig } from '@/app/types'
@@ -25,6 +26,10 @@ function Page() {
   const [hasWritingQuestions, setHasWritingQuestions] = useState(false)
   const [showConfigSelection, setShowConfigSelection] = useState(true)
   
+  // State for classification modal when loading from question set
+  const [showClassificationFromQuestionSet, setShowClassificationFromQuestionSet] = useState(false)
+  const [questionSetData, setQuestionSetData] = useState<Question[] | null>(null)
+  
   // Classroom context
   const [classroomContext, setClassroomContext] = useState<{
     classroomId: string | null
@@ -46,6 +51,26 @@ function Page() {
       })
     }
   }, [searchParams])
+
+  // Check for selected question set from QuestionSetList
+  useEffect(() => {
+    const selectedQuestionSetJson = sessionStorage.getItem('selectedQuestionSet')
+    if (selectedQuestionSetJson) {
+      try {
+        const questionSet = JSON.parse(selectedQuestionSetJson)
+        if (questionSet.questions && Array.isArray(questionSet.questions)) {
+          // Store questions and show classification modal
+          setQuestionSetData(questionSet.questions)
+          setShowClassificationFromQuestionSet(true)
+          
+          // Clear sessionStorage after loading
+          sessionStorage.removeItem('selectedQuestionSet')
+        }
+      } catch (error) {
+        console.error('Error loading question set:', error)
+      }
+    }
+  }, [])
 
   const handleQuestionsUploaded = (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     setUploadedQuestions(questions)
@@ -71,6 +96,28 @@ function Page() {
       hasWritingQuestions,
       questions: questions.slice(0, 2) // Log first 2 questions for debugging
     })
+  }
+
+  const handleClassificationFromQuestionSet = (
+    classifiedQuestions: {
+      easy: Question[]
+      medium: Question[]
+      hard: Question[]
+    },
+    configType: 'simple' | 'advanced',
+    hasWritingQuestions: boolean
+  ) => {
+    // Combine all classified questions with difficulty levels
+    const allClassified = [
+      ...classifiedQuestions.easy.map(q => ({ ...q, difficulty: 'easy' as const })),
+      ...classifiedQuestions.medium.map(q => ({ ...q, difficulty: 'medium' as const })),
+      ...classifiedQuestions.hard.map(q => ({ ...q, difficulty: 'hard' as const }))
+    ]
+
+    // Process as if uploaded normally
+    handleQuestionsUploaded(allClassified, configType, hasWritingQuestions)
+    setShowClassificationFromQuestionSet(false)
+    setQuestionSetData(null)
   }
 
   const handleBackToUpload = () => {
@@ -420,6 +467,19 @@ function Page() {
             password={createdTest?.password || ''}
             title={createdTest?.title || ''}
           />
+
+          {/* Classification Modal for Question Set */}
+          {showClassificationFromQuestionSet && questionSetData && (
+            <QuestionClassificationModal
+              isOpen={showClassificationFromQuestionSet}
+              questions={questionSetData}
+              onClose={() => {
+                setShowClassificationFromQuestionSet(false)
+                setQuestionSetData(null)
+              }}
+              onSave={handleClassificationFromQuestionSet}
+            />
+          )}
         </main>
       </div>
     </div>

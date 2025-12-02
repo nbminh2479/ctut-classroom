@@ -14,6 +14,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
   const [isEditing, setIsEditing] = useState(false)
   const [editedQuestion, setEditedQuestion] = useState<Question>(question)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [answerImagePreviews, setAnswerImagePreviews] = useState<Record<number, string>>({})
 
   const handleSave = () => {
     // Validate based on type
@@ -49,6 +50,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
   const handleCancel = () => {
     setEditedQuestion(question)
     setImagePreview(null)
+    setAnswerImagePreviews({})
     setIsEditing(false)
   }
 
@@ -70,6 +72,43 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
   const handleRemoveImage = () => {
     setImagePreview(null)
     setEditedQuestion({ ...editedQuestion, image: undefined })
+  }
+
+  const handleAnswerImageUpload = (answerIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        const imageDataUrl = reader.result as string
+        setAnswerImagePreviews({ ...answerImagePreviews, [answerIdx]: imageDataUrl })
+        
+        // Insert image tag into answer text
+        const currentAnswer = (editedQuestion.answer || [])[answerIdx] || ''
+        const imageTag = `<img src="${imageDataUrl}" alt="Answer Image" style="max-width:200px;max-height:200px;display:inline-block;vertical-align:middle;margin:0 4px;" />`
+        const newAnswer = currentAnswer + imageTag
+        
+        const newAnswers = [...(editedQuestion.answer || [])]
+        newAnswers[answerIdx] = newAnswer
+        
+        setEditedQuestion({ ...editedQuestion, answer: newAnswers })
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const handleRemoveAnswerImage = (answerIdx: number) => {
+    // Remove all img tags from answer
+    const currentAnswer = (editedQuestion.answer || [])[answerIdx] || ''
+    const newAnswer = currentAnswer.replace(/<img[^>]*>/g, '')
+    
+    const newAnswers = [...(editedQuestion.answer || [])]
+    newAnswers[answerIdx] = newAnswer
+    
+    const newPreviews = { ...answerImagePreviews }
+    delete newPreviews[answerIdx]
+    
+    setAnswerImagePreviews(newPreviews)
+    setEditedQuestion({ ...editedQuestion, answer: newAnswers })
   }
 
   const getTypeLabel = (type: string) => {
@@ -306,85 +345,150 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
           {(editedQuestion.type === '1A' || editedQuestion.type === '2A') && (
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Đáp án:</label>
-              <div className="space-y-2">
-                {(editedQuestion.answer || ['']).map((answer: string, idx: number) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type={editedQuestion.type === '1A' ? 'radio' : 'checkbox'}
-                      name={`correct-${index}`}
-                      checked={(() => {
-                        const correctAnswers = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                        return correctAnswers.includes(answer)
-                      })()}
-                      onChange={(e) => {
-                        if (editedQuestion.type === '1A') {
-                          setEditedQuestion({ ...editedQuestion, correctAnswer: [answer] })
-                        } else {
-                          const current = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                          if (e.target.checked) {
-                            setEditedQuestion({ ...editedQuestion, correctAnswer: [...current, answer] })
-                          } else {
-                            setEditedQuestion({ ...editedQuestion, correctAnswer: current.filter((a: string) => a !== answer) })
-                          }
-                        }
-                      }}
-                      className="flex-shrink-0"
-                    />
-                    <input
-                      type="text"
-                      value={answer}
-                      onChange={(e) => {
-                        const newAnswers = [...(editedQuestion.answer || [])]
-                        const oldAnswer = newAnswers[idx]
-                        newAnswers[idx] = e.target.value
+              <div className="space-y-3">
+                {(editedQuestion.answer || ['']).map((answer: string, idx: number) => {
+                  const hasImage = /<img[^>]*>/.test(answer)
+                  const textOnly = answer.replace(/<img[^>]*>/g, '').trim()
+                  
+                  return (
+                    <div key={idx} className="border-2 border-gray-200 rounded-lg p-3 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <input
+                          type={editedQuestion.type === '1A' ? 'radio' : 'checkbox'}
+                          name={`correct-${index}`}
+                          checked={(() => {
+                            const correctAnswers = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                            return correctAnswers.includes(answer)
+                          })()}
+                          onChange={(e) => {
+                            if (editedQuestion.type === '1A') {
+                              setEditedQuestion({ ...editedQuestion, correctAnswer: [answer] })
+                            } else {
+                              const current = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                              if (e.target.checked) {
+                                setEditedQuestion({ ...editedQuestion, correctAnswer: [...current, answer] })
+                              } else {
+                                setEditedQuestion({ ...editedQuestion, correctAnswer: current.filter((a: string) => a !== answer) })
+                              }
+                            }
+                          }}
+                          className="flex-shrink-0 mt-3"
+                        />
+                        <div className="flex-1 space-y-2">
+                          <input
+                            type="text"
+                            value={textOnly}
+                            onChange={(e) => {
+                              const newAnswers = [...(editedQuestion.answer || [])]
+                              const oldAnswer = newAnswers[idx]
+                              
+                              // Keep images, update text
+                              const imageMatches = answer.match(/<img[^>]*>/g) || []
+                              const newAnswer = e.target.value + imageMatches.join('')
+                              newAnswers[idx] = newAnswer
 
-                        // Update correctAnswer if this answer was selected
-                        const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                        const newCorrectAnswer = currentCorrect.map((a: string) =>
-                          a === oldAnswer ? e.target.value : a
-                        )
+                              // Update correctAnswer if this answer was selected
+                              const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                              const newCorrectAnswer = currentCorrect.map((a: string) =>
+                                a === oldAnswer ? newAnswer : a
+                              )
 
-                        setEditedQuestion({
-                          ...editedQuestion,
-                          answer: newAnswers,
-                          correctAnswer: newCorrectAnswer,
-                        })
-                      }}
-                      className="flex-1 px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
-                      placeholder={`Đáp án ${String.fromCharCode(65 + idx)}`}
-                    />
-                    {idx === (editedQuestion.answer?.length || 0) - 1 && (
-                      <button
-                        onClick={() => {
-                          setEditedQuestion({
-                            ...editedQuestion,
-                            answer: [...(editedQuestion.answer || []), ''],
-                          })
-                        }}
-                        className="px-3 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-semibold transition-colors"
-                      >
-                        ➕
-                      </button>
-                    )}
-                    {(editedQuestion.answer?.length || 0) > 1 && (
-                      <button
-                        onClick={() => {
-                          const newAnswers = (editedQuestion.answer || []).filter((_: string, i: number) => i !== idx)
-                          const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                          const newCorrectAnswer = currentCorrect.filter((a: string) => a !== answer)
-                          setEditedQuestion({
-                            ...editedQuestion,
-                            answer: newAnswers,
-                            correctAnswer: newCorrectAnswer,
-                          })
-                        }}
-                        className="px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold transition-colors"
-                      >
-                        ➖
-                      </button>
-                    )}
-                  </div>
-                ))}
+                              setEditedQuestion({
+                                ...editedQuestion,
+                                answer: newAnswers,
+                                correctAnswer: newCorrectAnswer,
+                              })
+                            }}
+                            className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
+                            placeholder={`Đáp án ${String.fromCharCode(65 + idx)} (text)`}
+                          />
+                          
+                          {/* Display current images in answer */}
+                          {hasImage && (
+                            <div className="relative inline-block">
+                              <div 
+                                className="prose-sm max-w-none"
+                                dangerouslySetInnerHTML={{ __html: answer }}
+                              />
+                              <button
+                                onClick={() => handleRemoveAnswerImage(idx)}
+                                className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold shadow-lg"
+                                type="button"
+                                title="Xóa ảnh"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+                          
+                          {/* Image upload for answer */}
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer">
+                              🖼️ Thêm ảnh
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleAnswerImageUpload(idx, e)}
+                                className="hidden"
+                              />
+                            </label>
+                            {hasImage && (
+                              <button
+                                onClick={() => handleRemoveAnswerImage(idx)}
+                                className="px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-xs font-semibold transition-colors"
+                                type="button"
+                              >
+                                🗑️ Xóa ảnh
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="flex gap-1 flex-shrink-0">
+                          {idx === (editedQuestion.answer?.length || 0) - 1 && (editedQuestion.answer?.length || 0) < 4 && (
+                            <button
+                              onClick={() => {
+                                setEditedQuestion({
+                                  ...editedQuestion,
+                                  answer: [...(editedQuestion.answer || []), ''],
+                                })
+                              }}
+                              className="px-2 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-xs font-semibold transition-colors"
+                              type="button"
+                              title="Thêm đáp án (tối đa 4)"
+                            >
+                              ➕
+                            </button>
+                          )}
+                          {(editedQuestion.answer?.length || 0) > 1 && (
+                            <button
+                              onClick={() => {
+                                const newAnswers = (editedQuestion.answer || []).filter((_: string, i: number) => i !== idx)
+                                const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                                const newCorrectAnswer = currentCorrect.filter((a: string) => a !== answer)
+                                
+                                // Remove preview
+                                const newPreviews = { ...answerImagePreviews }
+                                delete newPreviews[idx]
+                                setAnswerImagePreviews(newPreviews)
+                                
+                                setEditedQuestion({
+                                  ...editedQuestion,
+                                  answer: newAnswers,
+                                  correctAnswer: newCorrectAnswer,
+                                })
+                              }}
+                              className="px-2 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs font-semibold transition-colors"
+                              type="button"
+                            >
+                              ➖
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}

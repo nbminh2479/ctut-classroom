@@ -75,14 +75,16 @@ export default function QuestionSetManager({
   const handleAddQuestion = () => {
     const newQuestion: Question = {
       question: '',
+      questionText: '',
       answer: ['', '', '', ''],
-      correctAnswer: '',
+      correctAnswer: [],
       type: '1A',
       level: 'understand',
       subject: subject,
       difficulty: 'medium'
     }
     setQuestions([...questions, newQuestion])
+    setShowQuestionsList(true) // Hiển thị danh sách để chỉnh sửa
   }
 
   // Xóa câu hỏi
@@ -144,7 +146,7 @@ export default function QuestionSetManager({
         isOpen: true,
         type: 'warning',
         title: 'Thiếu thông tin',
-        message: 'Vui lòng chọn môn học'
+        message: 'Vui lòng chọn hoặc nhập môn học'
       })
       return
     }
@@ -164,14 +166,24 @@ export default function QuestionSetManager({
     try {
       const payload = {
         title: title.trim(),
-        description: description.trim(),
+        description: description.trim() || undefined, // Allow empty
         subject: subject.trim(),
-        tags: tags.trim(),
+        tags: tags.trim() ? tags.trim() : undefined, // Only include if not empty
         questions: questions,
         createdBy: teacherId,
+        teacherName: teacherName,
         isPublic: isPublic,
         questionSetId: existingQuestionSet?._id // Để update nếu đang edit
       }
+
+      console.log('Saving question set with payload:', {
+        title: payload.title,
+        subject: payload.subject,
+        createdBy: payload.createdBy,
+        teacherName: payload.teacherName,
+        questionCount: payload.questions.length,
+        firstQuestion: payload.questions[0]
+      })
 
       const response = await fetch('/api/question-set', {
         method: 'POST',
@@ -182,6 +194,7 @@ export default function QuestionSetManager({
       })
 
       const data = await response.json()
+      console.log('API Response:', data)
 
       if (response.ok) {
         setModal({
@@ -234,9 +247,19 @@ export default function QuestionSetManager({
       {/* Upload Section - Chỉ hiện khi chưa có questions hoặc muốn upload lại */}
       {(questions.length === 0 || isEditing) && !showQuestionsList && (
         <div className="space-y-4">
-          <h3 className="text-xl font-semibold text-gray-800">
-            📤 {questions.length > 0 ? 'Upload lại câu hỏi' : 'Upload câu hỏi'}
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-semibold text-gray-800">
+              📤 {questions.length > 0 ? 'Upload lại câu hỏi' : 'Thêm câu hỏi'}
+            </h3>
+            {questions.length === 0 && (
+              <button
+                onClick={handleAddQuestion}
+                className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-colors text-sm"
+              >
+                ✍️ Soạn thủ công
+              </button>
+            )}
+          </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Excel Upload */}
@@ -317,29 +340,31 @@ export default function QuestionSetManager({
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Môn học <span className="text-red-500">*</span>
               </label>
-              <select
+              <input
+                list="subjects"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
+                placeholder="Chọn hoặc nhập môn học..."
                 className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="Toán">Toán</option>
-                <option value="Lý">Lý</option>
-                <option value="Hóa">Hóa</option>
-                <option value="Sinh">Sinh</option>
-                <option value="Văn">Văn</option>
-                <option value="Anh">Anh</option>
-                <option value="Sử">Sử</option>
-                <option value="Địa">Địa</option>
-                <option value="GDCD">GDCD</option>
-                <option value="Tin">Tin</option>
-                <option value="Khác">Khác</option>
-              </select>
+              />
+              <datalist id="subjects">
+                <option value="Toán" />
+                <option value="Lý" />
+                <option value="Hóa" />
+                <option value="Sinh" />
+                <option value="Văn" />
+                <option value="Anh" />
+                <option value="Sử" />
+                <option value="Địa" />
+                <option value="GDCD" />
+                <option value="Tin" />
+              </datalist>
             </div>
 
             {/* Tags */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Tags (phân cách bằng dấu phẩy)
+                Tags (tùy chọn)
               </label>
               <input
                 type="text"
@@ -353,7 +378,7 @@ export default function QuestionSetManager({
             {/* Mô tả */}
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mô tả
+                Mô tả (tùy chọn)
               </label>
               <textarea
                 value={description}

@@ -242,6 +242,7 @@ async function handleJsonUpload(request: NextRequest) {
     subject, 
     questions, 
     createdBy,
+    teacherName,
     questionSetId, // ID để update existing question set
     tags,
     isPublic
@@ -336,6 +337,7 @@ async function handleJsonUpload(request: NextRequest) {
           tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map((t: string) => t.trim()) : []),
           questions: formattedQuestions,
           isPublic: Boolean(isPublic),
+          teacherName: teacherName || 'Unknown',
           updatedAt: new Date(),
           totalQuestions: formattedQuestions.length
         }
@@ -367,6 +369,7 @@ async function handleJsonUpload(request: NextRequest) {
     isPublic: Boolean(isPublic),
     isLocked: false,
     teacherId: createdBy,
+    teacherName: teacherName || 'Unknown',
     createdBy: createdBy,
     createdAt: new Date(),
     updatedAt: new Date(),
