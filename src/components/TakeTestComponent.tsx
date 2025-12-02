@@ -1132,14 +1132,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Question navigation sidebar */}
+        {/* Question navigation sidebar - Sticky when in multiple view */}
         <div className="lg:col-span-1">
-          <div className="bg-white border rounded-lg">
+          <div className={`bg-white border rounded-lg ${viewMode === 'multiple' ? 'lg:sticky lg:top-4' : ''}`}>
             <div className="p-4 border-b">
               <h3 className="text-sm font-medium">Danh sách câu hỏi</h3>
             </div>
             <div className="p-4">
-              <div className="grid grid-cols-5 lg:grid-cols-3 gap-2">
+              <div className="grid grid-cols-5 lg:grid-cols-3 gap-2 max-h-96 overflow-y-auto">
                 {questions.map((_, index) => (
                   <button
                     key={index}
