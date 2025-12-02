@@ -55,8 +55,8 @@ function Page() {
         : 'flex-grow bg-gradient-to-br from-blue-50 via-white to-purple-50 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
       }>
         <QuestionSetList 
-          teacherId={user.id || user._id || user.userId || ''} 
-          teacherName={user.fullName || user.name || 'Unknown'}
+          teacherId={user.id} 
+          teacherName={user.fullName}
         />
       </main>
     </div>

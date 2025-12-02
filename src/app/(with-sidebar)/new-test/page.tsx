@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import FileUploadModal from '@/app/components/FileUploadModal'
 import QuestionClassificationModal from '@/app/components/QuestionClassificationModal'
@@ -12,7 +12,7 @@ import SimpleTestConfig from '@/app/components/test/simpleTestConfig'
 import AdvancedTestConfig from '@/app/components/test/advancedTestConfig'
 import TestLinkModal from '@/app/components/test/testLinkModal'
 
-function Page() {
+function NewTestContent() {
   const { user } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -486,4 +486,17 @@ function Page() {
   )
 }
 
-export default Page
+export default function Page() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Đang tải...</p>
+        </div>
+      </div>
+    }>
+      <NewTestContent />
+    </Suspense>
+  )
+}
