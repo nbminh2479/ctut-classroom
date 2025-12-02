@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../../contexts/authContext'
+import GlassModal from '../common/GlassModal'
 import { 
   Upload, 
   Video, 
@@ -55,6 +56,20 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
     description: '',
     file: null as File | null
   })
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   useEffect(() => {
     fetchVideos()
@@ -80,14 +95,24 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
       // Validate file type
       const allowedTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/wmv', 'video/webm']
       if (!allowedTypes.includes(file.type)) {
-        alert('Định dạng file không được hỗ trợ. Chỉ chấp nhận: MP4, AVI, MOV, WMV, WebM')
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Định dạng không hợp lệ',
+          message: 'Định dạng file không được hỗ trợ. Chỉ chấp nhận: MP4, AVI, MOV, WMV, WebM'
+        })
         return
       }
 
       // Check file size (max 500MB)
       const maxSize = 500 * 1024 * 1024
       if (file.size > maxSize) {
-        alert('File video quá lớn. Vui lòng chọn file nhỏ hơn 500MB')
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File quá lớn',
+          message: 'File video quá lớn. Vui lòng chọn file nhỏ hơn 500MB'
+        })
         return
       }
 
@@ -98,7 +123,12 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!uploadForm.file || !uploadForm.title.trim()) {
-      alert('Vui lòng chọn file và nhập tiêu đề')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng chọn file và nhập tiêu đề'
+      })
       return
     }
 
@@ -136,14 +166,29 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
         if (fileInputRef.current) {
           fileInputRef.current.value = ''
         }
-        alert('Upload video thành công!')
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Thành công',
+          message: 'Upload video thành công!'
+        })
       } else {
         const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error || errorData.message}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Lỗi: ${errorData.error || errorData.message}`
+        })
       }
     } catch (error) {
       console.error('Error uploading video:', error)
-      alert('Có lỗi xảy ra khi upload video')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi upload video'
+      })
     } finally {
       setUploading(false)
       setUploadProgress(0)
@@ -151,26 +196,45 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
   }
 
   const handleDeleteVideo = async (videoId: string, videoTitle: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa video "${videoTitle}"?`)) {
-      return
-    }
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: `Bạn có chắc chắn muốn xóa video "${videoTitle}"?`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/lesson/${lessonId}/videos/${videoId}`, {
+            method: 'DELETE'
+          })
 
-    try {
-      const response = await fetch(`/api/lesson/${lessonId}/videos/${videoId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        setVideos(prev => prev.filter(v => v._id !== videoId))
-        alert('Xóa video thành công!')
-      } else {
-        const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error}`)
+          if (response.ok) {
+            setVideos(prev => prev.filter(v => v._id !== videoId))
+            setModal({
+              isOpen: true,
+              type: 'success',
+              title: 'Thành công',
+              message: 'Xóa video thành công!'
+            })
+          } else {
+            const errorData = await response.json()
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: `Lỗi: ${errorData.error}`
+            })
+          }
+        } catch (error) {
+          console.error('Error deleting video:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa video'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error deleting video:', error)
-      alert('Có lỗi xảy ra khi xóa video')
-    }
+    })
   }
 
   const formatFileSize = (bytes: number) => {
@@ -412,6 +476,16 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           </div>
         </div>
       )}
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

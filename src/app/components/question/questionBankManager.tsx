@@ -6,6 +6,7 @@ import { MdCloudUpload, MdPublic, MdLock, MdDelete, MdSearch, MdFilterList, MdFi
 import { useAuth } from '../../contexts/authContext'
 import type { QuestionSet, Question } from '../../types'
 import FileUploadModal from '../FileUploadModal'
+import GlassModal from '../common/GlassModal'
 
 interface Props {
   onQuestionSetSelect?: (questionSet: QuestionSet) => void
@@ -60,7 +61,20 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
   // FileUploadModal state
   const [showFileUploadModal, setShowFileUploadModal] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
-
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
   // Handle questions from FileUploadModal
   const handleQuestionsUploaded = async (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     console.log('📝 Questions received from FileUploadModal:', {
@@ -70,14 +84,24 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
     })
     
     if (!user) {
-      alert('Vui lòng đăng nhập để tải lên câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập để tải lên câu hỏi'
+      })
       return
     }
 
     // Show modal to get metadata for creating question set
     const title = prompt('Nhập tên bộ câu hỏi:')
     if (!title || !title.trim()) {
-      alert('Tên bộ câu hỏi không được để trống')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Tên bộ câu hỏi không được để trống'
+      })
       return
     }
 
@@ -125,12 +149,22 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         throw new Error(errorData.message || 'Lỗi khi tạo bộ câu hỏi')
       }
 
-      alert('Tạo bộ câu hỏi thành công!')
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Tạo bộ câu hỏi thành công!'
+      })
       fetchQuestionSets() // Refresh the list
       setShowFileUploadModal(false)
     } catch (error: any) {
       console.error('Error creating question set:', error)
-      alert(error.message || 'Không thể tạo bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: error.message || 'Không thể tạo bộ câu hỏi'
+      })
     }
   }
 
@@ -199,7 +233,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
       setQuestionSets(convertedData)
     } catch (error) {
       console.error('Error fetching question sets:', error)
-      alert('Không thể tải danh sách bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi tải dữ liệu',
+        message: 'Không thể tải danh sách bộ câu hỏi'
+      })
     } finally {
       setLoading(false)
     }
@@ -248,7 +287,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
 
   const handleUploadQuestionSet = async () => {
     if (!user || !selectedFile || !newQuestionSet.title.trim()) {
-      alert('Vui lòng điền đầy đủ thông tin và chọn file')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng điền đầy đủ thông tin và chọn file'
+      })
       return
     }
 
@@ -283,34 +327,62 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         isPublic: false
       })
       fetchQuestionSets()
-      alert('Tải lên bộ câu hỏi thành công!')
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Tải lên bộ câu hỏi thành công!'
+      })
     } catch (error: any) {
       console.error('Error uploading question set:', error)
-      alert(error.message || 'Không thể tải lên bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi tải file',
+        message: error.message || 'Không thể tải lên bộ câu hỏi'
+      })
     } finally {
       setUploading(false)
     }
   }
 
   const handleDeleteQuestionSet = async (id: string) => {
-    if (!user || !confirm('Bạn có chắc chắn muốn xóa bộ câu hỏi này?')) return
+    if (!user) return
 
-    try {
-      const response = await fetch(`/api/question-set/${id}?teacherId=${user.id}`, {
-        method: 'DELETE'
-      })
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc chắn muốn xóa bộ câu hỏi này?',
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/question-set/${id}?teacherId=${user.id}`, {
+            method: 'DELETE'
+          })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'Lỗi khi xóa bộ câu hỏi')
+          if (!response.ok) {
+            const errorData = await response.json()
+            throw new Error(errorData.message || 'Lỗi khi xóa bộ câu hỏi')
+          }
+
+          fetchQuestionSets()
+          setModal({
+            isOpen: true,
+            type: 'success',
+            title: 'Thành công',
+            message: 'Xóa bộ câu hỏi thành công!'
+          })
+        } catch (error: any) {
+          console.error('Error deleting question set:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi xóa',
+            message: error.message || 'Không thể xóa bộ câu hỏi'
+          })
+        }
       }
-
-      fetchQuestionSets()
-      alert('Xóa bộ câu hỏi thành công!')
-    } catch (error: any) {
-      console.error('Error deleting question set:', error)
-      alert(error.message || 'Không thể xóa bộ câu hỏi')
-    }
+    })
   }
 
   const handleTogglePublic = async (id: string, currentIsPublic: boolean) => {
@@ -336,7 +408,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
       fetchQuestionSets()
     } catch (error: any) {
       console.error('Error updating question set:', error)
-      alert(error.message || 'Không thể cập nhật bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi cập nhật',
+        message: error.message || 'Không thể cập nhật bộ câu hỏi'
+      })
     }
   }
 
@@ -348,13 +425,23 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
     // Kiểm tra định dạng file
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
-      alert('Chỉ chấp nhận file ảnh định dạng JPG, PNG, GIF, WEBP')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Định dạng không hợp lệ',
+        message: 'Chỉ chấp nhận file ảnh định dạng JPG, PNG, GIF, WEBP'
+      })
       return
     }
 
     // Kiểm tra kích thước file (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('Kích thước file không được vượt quá 5MB')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'File quá lớn',
+        message: 'Kích thước file không được vượt quá 5MB'
+      })
       return
     }
 
@@ -410,7 +497,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
       
     } catch (error: any) {
       console.error('Error uploading image:', error)
-      alert(error.message || 'Không thể upload ảnh')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi upload ảnh',
+        message: error.message || 'Không thể upload ảnh'
+      })
     } finally {
       setUploadingImages(prev => ({ ...prev, [questionId]: false }))
     }
@@ -648,11 +740,21 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                     setSelectedQuestionSet(fullQuestionSet)
                                     setShowDetailsModal(true)
                                   } else {
-                                    alert('Không thể tải chi tiết bộ câu hỏi')
+                                    setModal({
+                                      isOpen: true,
+                                      type: 'error',
+                                      title: 'Lỗi tải dữ liệu',
+                                      message: 'Không thể tải chi tiết bộ câu hỏi'
+                                    })
                                   }
                                 } catch (error) {
                                   console.error('Error fetching question set details:', error)
-                                  alert('Có lỗi xảy ra khi tải chi tiết bộ câu hỏi')
+                                  setModal({
+                                    isOpen: true,
+                                    type: 'error',
+                                    title: 'Lỗi',
+                                    message: 'Có lỗi xảy ra khi tải chi tiết bộ câu hỏi'
+                                  })
                                 } finally {
                                   setLoadingDetails(prev => ({ ...prev, [questionSet.id]: false }))
                                 }
@@ -1332,13 +1434,28 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   setSelectedQuestionSet(prev => prev ? { ...prev, ...updatedData } : null)
                                   // Refresh question sets list
                                   fetchQuestionSets()
-                                  alert('Cập nhật thành công!')
+                                  setModal({
+                                    isOpen: true,
+                                    type: 'success',
+                                    title: 'Thành công',
+                                    message: 'Cập nhật thành công!'
+                                  })
                                 } else {
-                                  alert('Có lỗi xảy ra khi cập nhật')
+                                  setModal({
+                                    isOpen: true,
+                                    type: 'error',
+                                    title: 'Lỗi cập nhật',
+                                    message: 'Có lỗi xảy ra khi cập nhật'
+                                  })
                                 }
                               } catch (error) {
                                 console.error('Error updating question set:', error)
-                                alert('Có lỗi xảy ra khi cập nhật')
+                                setModal({
+                                  isOpen: true,
+                                  type: 'error',
+                                  title: 'Lỗi',
+                                  message: 'Có lỗi xảy ra khi cập nhật'
+                                })
                               } finally {
                                 setIsSaving(false)
                               }
@@ -1620,13 +1737,28 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                               }
                                             }
                                             
-                                            alert('Cập nhật câu hỏi thành công!')
+                                            setModal({
+                                              isOpen: true,
+                                              type: 'success',
+                                              title: 'Thành công',
+                                              message: 'Cập nhật câu hỏi thành công!'
+                                            })
                                           } else {
-                                            alert('Có lỗi xảy ra khi cập nhật câu hỏi')
+                                            setModal({
+                                              isOpen: true,
+                                              type: 'error',
+                                              title: 'Lỗi cập nhật',
+                                              message: 'Có lỗi xảy ra khi cập nhật câu hỏi'
+                                            })
                                           }
                                         } catch (error) {
                                           console.error('Error updating question:', error)
-                                          alert('Có lỗi xảy ra khi cập nhật câu hỏi')
+                                          setModal({
+                                            isOpen: true,
+                                            type: 'error',
+                                            title: 'Lỗi',
+                                            message: 'Có lỗi xảy ra khi cập nhật câu hỏi'
+                                          })
                                         } finally {
                                           setSavingQuestions(prev => ({ ...prev, [questionId]: false }))
                                         }
@@ -1733,6 +1865,15 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         isOpen={showFileUploadModal}
         onClose={() => setShowFileUploadModal(false)}
         onQuestionsUploaded={handleQuestionsUploaded}
+      />
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
       />
     </div>
   )

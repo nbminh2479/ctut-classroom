@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { useAuth } from '../../contexts/authContext'
+import GlassModal from '../common/GlassModal'
 import { 
   Upload, 
   File, 
@@ -47,6 +48,20 @@ export default function ClassroomMaterialManager({
   const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({})
   const [uploadQueue, setUploadQueue] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   const handleFileSelect = async (files: FileList) => {
     const filesArray = Array.from(files)
@@ -63,13 +78,23 @@ export default function ClassroomMaterialManager({
       ]
       
       if (!allowedTypes.includes(file.type)) {
-        alert(`File ${file.name}: Chỉ chấp nhận PDF, DOC, DOCX, JPG, PNG, GIF`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File không hợp lệ',
+          message: `File ${file.name}: Chỉ chấp nhận PDF, DOC, DOCX, JPG, PNG, GIF`
+        })
         continue
       }
 
       // Validate file size - 50MB limit
       if (file.size > 50 * 1024 * 1024) {
-        alert(`File ${file.name} quá lớn. Kích thước tối đa là 50MB.`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File quá lớn',
+          message: `File ${file.name} quá lớn. Kích thước tối đa là 50MB.`
+        })
         continue
       }
       
@@ -119,13 +144,23 @@ export default function ClassroomMaterialManager({
           onMaterialsUpdate()
         } else {
           const error = JSON.parse(xhr.responseText)
-          alert(`Lỗi upload ${file.name}: ${error.message}`)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi upload',
+            message: `Lỗi upload ${file.name}: ${error.message}`
+          })
           setUploadQueue(prev => prev.filter(id => id !== fileId))
         }
       })
 
       xhr.addEventListener('error', () => {
-        alert(`Lỗi upload ${file.name}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi upload',
+          message: `Lỗi upload ${file.name}`
+        })
         setUploadQueue(prev => prev.filter(id => id !== fileId))
       })
 
@@ -133,7 +168,12 @@ export default function ClassroomMaterialManager({
       xhr.send(formData)
     } catch (error: any) {
       console.error('Upload error:', error)
-      alert(`Lỗi upload ${file.name}`)
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi upload',
+        message: `Lỗi upload ${file.name}`
+      })
       setUploadQueue(prev => prev.filter(id => id !== fileId))
     } finally {
       setIsUploading(uploadQueue.length > 1)
@@ -141,25 +181,45 @@ export default function ClassroomMaterialManager({
   }
 
   const handleDelete = async (materialId: string, materialTitle: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa tài liệu "${materialTitle}"?`)) {
-      return
-    }
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: `Bạn có chắc chắn muốn xóa tài liệu "${materialTitle}"?`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/classroom/${classroomId}/materials?materialId=${materialId}`, {
+            method: 'DELETE'
+          })
 
-    try {
-      const response = await fetch(`/api/classroom/${classroomId}/materials?materialId=${materialId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        onMaterialsUpdate()
-      } else {
-        const error = await response.json()
-        alert(`Lỗi xóa tài liệu: ${error.message}`)
+          if (response.ok) {
+            setModal({
+              isOpen: true,
+              type: 'success',
+              title: 'Thành công',
+              message: 'Đã xóa tài liệu thành công!'
+            })
+            onMaterialsUpdate()
+          } else {
+            const error = await response.json()
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: `Lỗi xóa tài liệu: ${error.message}`
+            })
+          }
+        } catch (error) {
+          console.error('Delete error:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Lỗi xóa tài liệu'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Delete error:', error)
-      alert('Lỗi xóa tài liệu')
-    }
+    })
   }
 
   const getFileIcon = (fileType: string) => {
@@ -315,6 +375,16 @@ export default function ClassroomMaterialManager({
           </div>
         )}
       </div>
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

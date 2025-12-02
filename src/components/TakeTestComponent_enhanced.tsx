@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import GlassModal from '../app/components/common/GlassModal'
 
 interface TakeTestProps {
   testId: string
@@ -32,6 +33,20 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
   const [uploadedFiles, setUploadedFiles] = useState<{[key: number]: File[]}>({}) // Store uploaded files
   const [writingTexts, setWritingTexts] = useState<{[key: number]: string}>({}) // Store essay texts
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
   
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
@@ -146,14 +161,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       
       // Check file type
       if (!allowedTypes.includes(file.type)) {
-        alert(`File "${file.name}" không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, PDF, DOC, DOCX`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Định dạng không hợp lệ',
+          message: `File "${file.name}" không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, PDF, DOC, DOCX`
+        })
         continue
       }
       
       // Check size
       totalSize += file.size
       if (totalSize > maxSize) {
-        alert(`Tổng dung lượng file vượt quá 5MB. Vui lòng chọn file khác.`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File quá lớn',
+          message: 'Tổng dung lượng file vượt quá 5MB. Vui lòng chọn file khác.'
+        })
         return
       }
       
@@ -230,14 +255,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       if (result.success) {
-        alert('⏰ Hết thời gian! Bài làm đã được nộp tự động.')
-        router.push(`/test-result/${result.resultId || 'auto'}`)
+        setModal({
+          isOpen: true,
+          type: 'info',
+          title: 'Hết thời gian',
+          message: '⏰ Hết thời gian! Bài làm đã được nộp tự động.',
+          onConfirm: () => router.push(`/test-result/${result.resultId || 'auto'}`)
+        })
       } else {
         throw new Error(result.message || 'Lỗi tự động nộp bài')
       }
     } catch (error) {
       console.error('Auto submit error:', error)
-      alert('Lỗi khi tự động nộp bài. Vui lòng liên hệ giám thị.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi nộp bài',
+        message: 'Lỗi khi tự động nộp bài. Vui lòng liên hệ giám thị.'
+      })
     }
   }, [isSubmitting, sessionData, testId, router])
 
@@ -264,14 +299,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       if (result.success) {
-        alert(`✅ Nộp bài thành công!\\nĐiểm: ${result.result.score}/10\\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`)
-        router.push(`/test-result/${result.result.attemptId}`)
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Nộp bài thành công',
+          message: `✅ Nộp bài thành công!\nĐiểm: ${result.result.score}/10\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`,
+          onConfirm: () => router.push(`/test-result/${result.result.attemptId}`)
+        })
       } else {
         throw new Error(result.message || 'Lỗi khi nộp bài')
       }
     } catch (error) {
       console.error('Submit error:', error)
-      alert('Lỗi khi nộp bài. Vui lòng thử lại.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi nộp bài',
+        message: 'Lỗi khi nộp bài. Vui lòng thử lại.'
+      })
       setIsSubmitting(false)
     }
   }, [isSubmitting, selectedAnswers, sessionData, testId, router])
@@ -637,6 +682,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           </div>
         </div>
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

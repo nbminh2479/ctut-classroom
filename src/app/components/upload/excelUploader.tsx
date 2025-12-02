@@ -20,7 +20,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
 
   // Parse correct answers với [#] separator
   const parseCorrectAnswers = (correctAnswerRaw: string, questionType: string): string | string[] => {
-    if (!correctAnswerRaw) return ''
+    if (!correctAnswerRaw) return questionType === 'Writing' ? '' : (questionType === '2A' ? [] : '')
     
     // Split by [#] để lấy multiple answers
     const answers = correctAnswerRaw.split('[#]').map(ans => ans.trim()).filter(ans => ans !== '')
@@ -29,8 +29,11 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
       // 2A type - return array of correct answers
       return answers.length > 1 ? answers : [answers[0] || '']
     } else if (questionType === 'Form') {
-      // Form type - return array for fill-in-the-blank
-      return answers.length > 1 ? answers : [answers[0] || '']
+      // Form type - return string with comma separator (formAnswer format)
+      return answers.join(', ')
+    } else if (questionType === 'Writing') {
+      // Writing type - no correct answer
+      return ''
     } else {
       // 1A type - return single answer
       return answers[0] || ''
@@ -39,20 +42,31 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
 
   // Determine question type từ data
   const determineQuestionType = (row: Record<string, unknown>): string => {
-    const typeFromColumn = String(row['Type'] || '').trim()
-    if (typeFromColumn) return typeFromColumn
+    const typeFromColumn = String(row['Type'] || '').trim().toUpperCase()
+    
+    // Explicit type từ cột Type
+    if (typeFromColumn === '1A' || typeFromColumn === 'SINGLE') return '1A'
+    if (typeFromColumn === '2A' || typeFromColumn === 'MULTIPLE') return '2A'
+    if (typeFromColumn === 'FORM' || typeFromColumn === 'FILL' || typeFromColumn === 'BLANK') return 'Form'
+    if (typeFromColumn === 'WRITING' || typeFromColumn === 'ESSAY') return 'Writing'
 
+    // Auto-detect nếu không có Type column
+    const hasAnswerColumns = row['Answer1'] || row['Answer2'] || row['Answer3'] || row['Answer4']
     const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
     
-    // Check if có multiple answers (có [#] separator)
+    // Nếu không có answer columns => Form hoặc Writing
+    if (!hasAnswerColumns) {
+      // Nếu không có correctAnswer => Writing (tự luận)
+      if (!correctAnswerRaw) return 'Writing'
+      // Nếu có correctAnswer => Form (điền khuyết)
+      return 'Form'
+    }
+    
+    // Có answer columns, check multiple answers
     if (correctAnswerRaw.includes('[#]')) {
       const answers = correctAnswerRaw.split('[#]').filter(ans => ans.trim() !== '')
       if (answers.length > 1) return '2A'
     }
-
-    // Check if có Answer columns
-    const hasAnswerColumns = row['Answer1'] || row['Answer2'] || row['Answer3'] || row['Answer4']
-    if (!hasAnswerColumns) return 'Form'
 
     return '1A'
   }
@@ -85,14 +99,22 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
 
         const questionType = determineQuestionType(row)
         const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
+        const image = String(row['Image'] || '').trim() || undefined
         
         let answers: string[] = []
         let correctAnswer: string | string[]
+        let formAnswer: string | undefined
 
         if (questionType === 'Form') {
-          // Form type - no answer options needed
+          // Form type - no answer options, formAnswer with comma separator
           answers = []
-          correctAnswer = parseCorrectAnswers(correctAnswerRaw, questionType)
+          formAnswer = parseCorrectAnswers(correctAnswerRaw, questionType) as string
+          correctAnswer = ''
+        } else if (questionType === 'Writing') {
+          // Writing type - no answer options, no correct answer
+          answers = []
+          correctAnswer = ''
+          formAnswer = undefined
         } else {
           // 1A or 2A type - need answer options
           answers = [
@@ -102,21 +124,21 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
             String(row['Answer4'] || '').trim()
           ].filter(Boolean)
 
-          if (answers.length === 0) {
+          if (answers.length === 0 && questionType !== 'Writing') {
             console.warn(`Câu hỏi "${question}" thiếu đáp án, bỏ qua.`)
             continue
           }
 
           correctAnswer = parseCorrectAnswers(correctAnswerRaw, questionType)
+          formAnswer = undefined
         }
-
-        const image = String(row['Image'] || '').trim() || undefined
 
         result.push({
           question,
-          answer: questionType === 'Form' ? [] : answers,
+          answer: answers,
           correctAnswer: correctAnswer,
-          questionType: questionType as '1A' | '2A' | 'Form',
+          formAnswer: formAnswer,
+          questionType: questionType as '1A' | '2A' | 'Form' | 'Writing',
           image: image
         })
       }
@@ -140,6 +162,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
       console.log(`   - 1A: ${result.filter(q => q.questionType === '1A').length} câu`)
       console.log(`   - 2A: ${result.filter(q => q.questionType === '2A').length} câu`)
       console.log(`   - Form: ${result.filter(q => q.questionType === 'Form').length} câu`)
+      console.log(`   - Writing: ${result.filter(q => q.questionType === 'Writing').length} câu`)
       
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -213,12 +236,12 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
             Hướng dẫn định dạng Excel
           </h3>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* 1A Format */}
           <div className="bg-orange-50 rounded-lg p-4 border border-orange-200">
             <div className="flex items-center mb-3">
               <span className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">1A</span>
-              <h4 className="font-semibold text-orange-800">Một đáp án đúng</h4>
+              <h4 className="font-semibold text-orange-800">Một đáp án</h4>
             </div>
             <ul className="text-sm text-orange-700 space-y-1">
               <li>• Answer1-4: Các lựa chọn</li>
@@ -231,11 +254,11 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
           <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
             <div className="flex items-center mb-3">
               <span className="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">2A</span>
-              <h4 className="font-semibold text-purple-800">Nhiều đáp án đúng</h4>
+              <h4 className="font-semibold text-purple-800">Nhiều đáp án</h4>
             </div>
             <ul className="text-sm text-purple-700 space-y-1">
               <li>• Answer1-4: Các lựa chọn</li>
-              <li>• CorrectAnswer: Phân tách bằng [#]</li>
+              <li>• CorrectAnswer: Phân tách [#]</li>
               <li className="font-medium">VD: "2+8[#]6+4"</li>
             </ul>
           </div>
@@ -248,8 +271,21 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
             </div>
             <ul className="text-sm text-green-700 space-y-1">
               <li>• Không cần Answer1-4</li>
-              <li>• CorrectAnswer: Phân tách bằng [#]</li>
-              <li className="font-medium">VD: "34[#]Ba mười bốn"</li>
+              <li>• CorrectAnswer: Phân tách [#]</li>
+              <li className="font-medium">VD: "8[#]tám[#]Tám"</li>
+            </ul>
+          </div>
+
+          {/* Writing Format */}
+          <div className="bg-pink-50 rounded-lg p-4 border border-pink-200">
+            <div className="flex items-center mb-3">
+              <span className="w-8 h-8 bg-pink-500 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-3">Writing</span>
+              <h4 className="font-semibold text-pink-800">Tự luận</h4>
+            </div>
+            <ul className="text-sm text-pink-700 space-y-1">
+              <li>• Không cần Answer1-4</li>
+              <li>• Không cần CorrectAnswer</li>
+              <li className="font-medium">Chấm thủ công</li>
             </ul>
           </div>
         </div>
@@ -257,7 +293,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
         <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-sm text-blue-800">
             <strong>💡 Mẹo:</strong> Tự động phát hiện loại câu hỏi dựa trên dữ liệu. 
-            Sử dụng cột "Type" để chỉ định rõ ràng (1A/2A/Form).
+            Sử dụng cột "Type" để chỉ định rõ ràng (1A/2A/Form/Writing).
           </p>
         </div>
         </div>

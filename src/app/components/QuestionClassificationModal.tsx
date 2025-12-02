@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { Question } from '../types'
+import GlassModal from './common/GlassModal'
 import { MdClose, MdDragIndicator, MdPreview, MdArrowForward, MdArrowBack } from 'react-icons/md'
 
 interface QuestionClassificationModalProps {
@@ -38,6 +39,20 @@ export default function QuestionClassificationModal({
   const [currentSearchQuery, setCurrentSearchQuery] = useState('')
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   // Initialize questions when modal opens
   useEffect(() => {
@@ -155,17 +170,25 @@ export default function QuestionClassificationModal({
   }
 
   const handleDeleteQuestion = () => {
-    if (currentQuestion && window.confirm('Bạn có chắc muốn xóa câu hỏi này?')) {
-      const updatedQuestions = allQuestions.filter((_, index) => index !== currentQuestionIndex)
-      setAllQuestions(updatedQuestions)
-      
-      // Adjust current index
-      if (updatedQuestions.length === 0) {
-        setCurrentQuestionIndex(0)
-      } else if (currentQuestionIndex >= updatedQuestions.length) {
-        setCurrentQuestionIndex(updatedQuestions.length - 1)
+    if (!currentQuestion) return
+    
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc muốn xóa câu hỏi này?',
+      onConfirm: () => {
+        const updatedQuestions = allQuestions.filter((_, index) => index !== currentQuestionIndex)
+        setAllQuestions(updatedQuestions)
+        
+        // Adjust current index
+        if (updatedQuestions.length === 0) {
+          setCurrentQuestionIndex(0)
+        } else if (currentQuestionIndex >= updatedQuestions.length) {
+          setCurrentQuestionIndex(updatedQuestions.length - 1)
+        }
       }
-    }
+    })
   }
 
   // Filter questions based on search
@@ -698,6 +721,15 @@ export default function QuestionClassificationModal({
           initialQuestion={editingQuestion}
         />
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }
@@ -726,6 +758,19 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
     formAnswer: '',
     image: ''
   })
+  
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   useEffect(() => {
     if (initialQuestion) {
@@ -751,7 +796,12 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
 
   const handleSave = () => {
     if (!formData.question?.trim()) {
-      alert('Vui lòng nhập nội dung câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng nhập nội dung câu hỏi'
+      })
       return
     }
 
@@ -765,7 +815,12 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
       } as Question)
     } else if (formData.type === 'Form') {
       if (!formData.formAnswer?.trim()) {
-        alert('Vui lòng nhập đáp án cho câu hỏi điền khuyết')
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Thiếu thông tin',
+          message: 'Vui lòng nhập đáp án cho câu hỏi điền khuyết'
+        })
         return
       }
       onSave({
@@ -777,11 +832,21 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
       // Multiple choice questions
       const validAnswers = (formData.answer || []).filter(ans => ans.trim() !== '')
       if (validAnswers.length < 2) {
-        alert('Vui lòng nhập ít nhất 2 lựa chọn cho câu hỏi trắc nghiệm')
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Thiếu thông tin',
+          message: 'Vui lòng nhập ít nhất 2 lựa chọn cho câu hỏi trắc nghiệm'
+        })
         return
       }
       if (!formData.correctAnswer || (typeof formData.correctAnswer === 'string' && !formData.correctAnswer.trim())) {
-        alert('Vui lòng chọn đáp án đúng')
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Thiếu thông tin',
+          message: 'Vui lòng chọn đáp án đúng'
+        })
         return
       }
       onSave({
@@ -870,7 +935,12 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                       if (file) {
                         // Validate file size (max 5MB)
                         if (file.size > 5 * 1024 * 1024) {
-                          alert('Kích thước file không được vượt quá 5MB')
+                          setModal({
+                            isOpen: true,
+                            type: 'warning',
+                            title: 'File quá lớn',
+                            message: 'Kích thước file không được vượt quá 5MB'
+                          })
                           return
                         }
                         
@@ -1070,6 +1140,15 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
           </div>
         </div>
       </div>
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

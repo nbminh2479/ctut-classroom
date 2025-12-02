@@ -12,6 +12,7 @@ import TestLinkModal from '../test/testLinkModal'
 import type { Question, TestConfig, QuestionSet } from '../../types'
 import { useAuth } from '../../contexts/authContext'
 import AuthModal from '../auth/authModal'
+import GlassModal from '../common/GlassModal'
 
 interface Props {
 }
@@ -91,7 +92,12 @@ function ExcelReaderContent() {
         
         if (transformedQuestions.length === 0) {
           console.error('No valid questions found after transformation!')
-          alert('Bộ câu hỏi không có câu hỏi hợp lệ nào. Vui lòng kiểm tra dữ liệu.')
+          setModal({
+            isOpen: true,
+            type: 'warning',
+            title: 'Không có câu hỏi',
+            message: 'Bộ câu hỏi không có câu hỏi hợp lệ nào. Vui lòng kiểm tra dữ liệu.'
+          })
           return
         }
         
@@ -102,11 +108,21 @@ function ExcelReaderContent() {
         setShowQuestionBank(false)
       } else {
         console.error('Failed to fetch question set, status:', response.status)
-        alert('Không thể tải bộ câu hỏi. Vui lòng thử lại.')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi tải dữ liệu',
+          message: 'Không thể tải bộ câu hỏi. Vui lòng thử lại.'
+        })
       }
     } catch (error) {
       console.error('Error fetching question set:', error)
-      alert('Có lỗi xảy ra khi tải bộ câu hỏi.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tải bộ câu hỏi.'
+      })
     }
   }
   
@@ -132,6 +148,20 @@ function ExcelReaderContent() {
   
   // *** NEW: Track sourceQuestionSetId khi import từ QuestionSet ***
   const [sourceQuestionSetId, setSourceQuestionSetId] = useState<string | null>(null)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   // Function to reset all state when going back to upload
   const resetToUpload = () => {
@@ -187,7 +217,12 @@ function ExcelReaderContent() {
       }).filter((q: Question) => q.question && q.answer && q.answer.length > 0);
       
       if (transformedQuestions.length === 0) {
-        alert('Bộ câu hỏi không có câu hỏi hợp lệ nào.');
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Không có câu hỏi',
+          message: 'Bộ câu hỏi không có câu hỏi hợp lệ nào.'
+        })
         return;
       }
       
@@ -200,7 +235,12 @@ function ExcelReaderContent() {
       
     } catch (error) {
       console.error('Error importing question set:', error)
-      alert('Có lỗi xảy ra khi import bộ câu hỏi.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi import',
+        message: 'Có lỗi xảy ra khi import bộ câu hỏi.'
+      })
     }
   }
 
@@ -329,7 +369,12 @@ function ExcelReaderContent() {
 
   const handleSimpleConfigSave = async (config: TestConfig, selectedQuestions: Question[]) => {
     if (!user) {
-      alert('Vui lòng đăng nhập để tạo bài kiểm tra')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập để tạo bài kiểm tra'
+      })
       return
     }
     
@@ -337,7 +382,12 @@ function ExcelReaderContent() {
     const userId = user.id || (user as any)._id?.toString()
     
     if (!userId) {
-      alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi người dùng',
+        message: 'Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.'
+      })
       return
     }
     console.log('Test config:', config)
@@ -444,17 +494,32 @@ function ExcelReaderContent() {
         setCurrentStep('upload')
       } else {
         console.error('Server error (simple config):', result)
-        alert(`Lỗi tạo bài kiểm tra: ${result.message}${result.details ? '\nChi tiết: ' + JSON.stringify(result.details, null, 2) : ''}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi tạo bài kiểm tra',
+          message: `Lỗi tạo bài kiểm tra: ${result.message}${result.details ? '\nChi tiết: ' + JSON.stringify(result.details, null, 2) : ''}`
+        })
       }
     } catch (error) {
       console.error('Error saving test:', error)
-      alert('Có lỗi xảy ra khi tạo bài kiểm tra')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tạo bài kiểm tra'
+      })
     }
   }
 
   const handleAdvancedConfigSave = async (config: TestConfig, classifiedQuestions: Question[]) => {
     if (!user) {
-      alert('Vui lòng đăng nhập để tạo bài kiểm tra')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập để tạo bài kiểm tra'
+      })
       return
     }
     
@@ -462,7 +527,12 @@ function ExcelReaderContent() {
     const userId = user.id || (user as any)._id?.toString()
     
     if (!userId) {
-      alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi người dùng',
+        message: 'Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.'
+      })
       return
     }
     console.log('Classified questions:', classifiedQuestions)
@@ -562,11 +632,21 @@ function ExcelReaderContent() {
         setCurrentStep('upload')
       } else {
         console.error('Server error (advanced config):', result)
-        alert(`Lỗi tạo bài kiểm tra: ${result.message}${result.details ? '\nChi tiết: ' + JSON.stringify(result.details, null, 2) : ''}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi tạo bài kiểm tra',
+          message: `Lỗi tạo bài kiểm tra: ${result.message}${result.details ? '\nChi tiết: ' + JSON.stringify(result.details, null, 2) : ''}`
+        })
       }
     } catch (error) {
       console.error('Error saving test:', error)
-      alert('Có lỗi xảy ra khi tạo bài kiểm tra')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tạo bài kiểm tra'
+      })
     }
   }
 
@@ -916,6 +996,15 @@ function ExcelReaderContent() {
           title={createdTest.title}
         />
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

@@ -4,10 +4,10 @@ import { downloadFileFromGridFS } from '@/lib/gridfs'
 // GET - Stream image from GridFS for inline display
 export async function GET(
   request: NextRequest,
-  { params }: { params: { imageId: string } }
+  { params }: { params: Promise<{ imageId: string }> }
 ) {
   try {
-    const imageId = params.imageId
+    const { imageId } = await params
 
     if (!imageId) {
       return NextResponse.json({

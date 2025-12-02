@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '../../contexts/authContext'
+import GlassModal from '../../components/common/GlassModal'
 import ClassroomManager from '../../components/classroom/ClassroomManager'
 import StudentClassroomManager from '../../components/classroom/StudentClassroomManager'
 import StudentClassroomGrid from '../../components/classroom/StudentClassroomGrid'
@@ -170,6 +171,20 @@ export default function OnlineClassroomContent() {
     isActive: boolean
   }>>([])
   const [loadingAcademicPeriods, setLoadingAcademicPeriods] = useState(false)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   // Search states
   const [searchTerm, setSearchTerm] = useState('')
@@ -523,7 +538,12 @@ export default function OnlineClassroomContent() {
     if (!user) return
 
     if (!classroomForm.academicYear || !classroomForm.semester) {
-      alert('Vui lòng chọn năm học và học kỳ')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng chọn năm học và học kỳ'
+      })
       return
     }
 
@@ -620,11 +640,21 @@ export default function OnlineClassroomContent() {
         handleBackToClassrooms()
         fetchClassrooms() // Refresh classroom list
       } else {
-        alert('Có lỗi xảy ra khi xóa lớp học')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: 'Có lỗi xảy ra khi xóa lớp học'
+        })
       }
     } catch (error) {
       console.error('Error deleting classroom:', error)
-      alert('Có lỗi xảy ra khi xóa lớp học')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi xóa lớp học'
+      })
     }
   }
 
@@ -667,14 +697,29 @@ export default function OnlineClassroomContent() {
         setEditingLesson(null)
         fetchLessons() // Refresh lessons list
         setLessonForm({ title: '', description: '', order: 1 })
-        alert('Cập nhật bài học thành công!')
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Thành công',
+          message: 'Cập nhật bài học thành công!'
+        })
       } else {
         const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error || 'Không thể cập nhật bài học'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Lỗi: ${errorData.error || 'Không thể cập nhật bài học'}`
+        })
       }
     } catch (error) {
       console.error('Error updating lesson:', error)
-      alert('Có lỗi xảy ra khi cập nhật bài học')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi cập nhật bài học'
+      })
     }
   }
 
@@ -699,11 +744,21 @@ export default function OnlineClassroomContent() {
         setShowSuccessModal(true)
       } else {
         const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error || 'Không thể xóa bài học'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Lỗi: ${errorData.error || 'Không thể xóa bài học'}`
+        })
       }
     } catch (error) {
       console.error('Error deleting lesson:', error)
-      alert('Có lỗi xảy ra khi xóa bài học')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi xóa bài học'
+      })
     }
   }
 
@@ -728,11 +783,21 @@ export default function OnlineClassroomContent() {
         setAnnouncementForm({ title: '', content: '', priority: 'medium' })
         fetchAnnouncements()
       } else {
-        alert('Có lỗi xảy ra khi tạo thông báo')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: 'Có lỗi xảy ra khi tạo thông báo'
+        })
       }
     } catch (error) {
       console.error('Error creating announcement:', error)
-      alert('Có lỗi xảy ra khi tạo thông báo')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tạo thông báo'
+      })
     }
   }
 
@@ -764,31 +829,57 @@ export default function OnlineClassroomContent() {
         setAnnouncementForm({ title: '', content: '', priority: 'medium' })
         fetchAnnouncements()
       } else {
-        alert('Có lỗi xảy ra khi cập nhật thông báo')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: 'Có lỗi xảy ra khi cập nhật thông báo'
+        })
       }
     } catch (error) {
       console.error('Error updating announcement:', error)
-      alert('Có lỗi xảy ra khi cập nhật thông báo')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi cập nhật thông báo'
+      })
     }
   }
 
   const handleDeleteAnnouncement = async (announcementId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa thông báo này?')) return
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc chắn muốn xóa thông báo này?',
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/classroom/${selectedClassroom?._id}/announcements/${announcementId}`, {
+            method: 'DELETE',
+          })
 
-    try {
-      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/announcements/${announcementId}`, {
-        method: 'DELETE',
-      })
-
-      if (response.ok) {
-        fetchAnnouncements()
-      } else {
-        alert('Có lỗi xảy ra khi xóa thông báo')
+          if (response.ok) {
+            fetchAnnouncements()
+          } else {
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: 'Có lỗi xảy ra khi xóa thông báo'
+            })
+          }
+        } catch (error) {
+          console.error('Error deleting announcement:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa thông báo'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error deleting announcement:', error)
-      alert('Có lỗi xảy ra khi xóa thông báo')
-    }
+    })
   }
 
   const handleCreateTest = () => {
@@ -809,25 +900,41 @@ export default function OnlineClassroomContent() {
   }
 
   const handleDeleteTest = async (testId: string, testTitle: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa bài kiểm tra "${testTitle}"?`)) return
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: `Bạn có chắc chắn muốn xóa bài kiểm tra "${testTitle}"?`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/test/${testId}`, {
+            method: 'DELETE',
+          })
 
-    try {
-      const response = await fetch(`/api/test/${testId}`, {
-        method: 'DELETE',
-      })
-
-      if (response.ok) {
-        setSuccessMessage('Xóa bài kiểm tra thành công!')
-        setShowSuccessModal(true)
-        fetchTests() // Refresh tests list
-      } else {
-        const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error || 'Không thể xóa bài kiểm tra'}`)
+          if (response.ok) {
+            setSuccessMessage('Xóa bài kiểm tra thành công!')
+            setShowSuccessModal(true)
+            fetchTests() // Refresh tests list
+          } else {
+            const errorData = await response.json()
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: `Lỗi: ${errorData.error || 'Không thể xóa bài kiểm tra'}`
+            })
+          }
+        } catch (error) {
+          console.error('Error deleting test:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa bài kiểm tra'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error deleting test:', error)
-      alert('Có lỗi xảy ra khi xóa bài kiểm tra')
-    }
+    })
   }
 
   const handleToggleTestStatus = async (testId: string, currentStatus: boolean) => {
@@ -846,11 +953,21 @@ export default function OnlineClassroomContent() {
         fetchTests() // Refresh tests list
       } else {
         const errorData = await response.json()
-        alert(`Lỗi: ${errorData.error || 'Không thể cập nhật trạng thái bài kiểm tra'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Lỗi: ${errorData.error || 'Không thể cập nhật trạng thái bài kiểm tra'}`
+        })
       }
     } catch (error) {
       console.error('Error toggling test status:', error)
-      alert('Có lỗi xảy ra khi cập nhật trạng thái bài kiểm tra')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi cập nhật trạng thái bài kiểm tra'
+      })
     }
   }
 
@@ -877,11 +994,21 @@ export default function OnlineClassroomContent() {
       } else {
         const errorData = await response.json()
         console.error('Error response:', errorData)
-        alert(`Có lỗi xảy ra khi tạo phòng họp: ${errorData.message || 'Unknown error'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Có lỗi xảy ra khi tạo phòng họp: ${errorData.message || 'Unknown error'}`
+        })
       }
     } catch (error) {
       console.error('Error creating meeting:', error)
-      alert('Có lỗi xảy ra khi tạo phòng họp')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tạo phòng họp'
+      })
     }
   }
 
@@ -916,31 +1043,57 @@ export default function OnlineClassroomContent() {
       } else {
         const errorData = await response.json()
         console.error('Error response:', errorData)
-        alert(`Có lỗi xảy ra khi cập nhật phòng họp: ${errorData.message || 'Unknown error'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Có lỗi xảy ra khi cập nhật phòng họp: ${errorData.message || 'Unknown error'}`
+        })
       }
     } catch (error) {
       console.error('Error updating meeting:', error)
-      alert('Có lỗi xảy ra khi cập nhật phòng họp')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi cập nhật phòng họp'
+      })
     }
   }
 
   const handleDeleteMeeting = async (meetingId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa phòng họp này?')) return
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc chắn muốn xóa phòng họp này?',
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${meetingId}`, {
+            method: 'DELETE',
+          })
 
-    try {
-      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${meetingId}`, {
-        method: 'DELETE',
-      })
-
-      if (response.ok) {
-        fetchMeetings()
-      } else {
-        alert('Có lỗi xảy ra khi xóa phòng họp')
+          if (response.ok) {
+            fetchMeetings()
+          } else {
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: 'Có lỗi xảy ra khi xóa phòng họp'
+            })
+          }
+        } catch (error) {
+          console.error('Error deleting meeting:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa phòng họp'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error deleting meeting:', error)
-      alert('Có lỗi xảy ra khi xóa phòng họp')
-    }
+    })
   }
 
   // Student handlers
@@ -963,11 +1116,21 @@ export default function OnlineClassroomContent() {
         fetchStudents()
       } else {
         const data = await response.json()
-        alert(data.message || 'Có lỗi xảy ra khi thêm học sinh')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: data.message || 'Có lỗi xảy ra khi thêm học sinh'
+        })
       }
     } catch (error) {
       console.error('Error adding student:', error)
-      alert('Có lỗi xảy ra khi thêm học sinh')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi thêm học sinh'
+      })
     }
   }
 
@@ -997,35 +1160,66 @@ export default function OnlineClassroomContent() {
         let message = `Đã thêm ${added} học sinh thành công.`
         if (skipped > 0) message += `\n${skipped} học sinh đã có trong lớp.`
         if (errors > 0) message += `\n${errors} học sinh lỗi (email không tồn tại).`
-        alert(message)
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Import thành công',
+          message
+        })
       } else {
-        alert(data.message || 'Có lỗi xảy ra khi import học sinh')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: data.message || 'Có lỗi xảy ra khi import học sinh'
+        })
       }
     } catch (error) {
       console.error('Error importing students:', error)
-      alert('Có lỗi xảy ra khi import học sinh')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi import học sinh'
+      })
     } finally {
       setIsUploadingExcel(false)
     }
   }
 
   const handleRemoveStudent = async (studentId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa học sinh này khỏi lớp?')) return
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc chắn muốn xóa học sinh này khỏi lớp?',
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/classroom/${selectedClassroom?._id}/students/${studentId}`, {
+            method: 'DELETE',
+          })
 
-    try {
-      const response = await fetch(`/api/classroom/${selectedClassroom?._id}/students/${studentId}`, {
-        method: 'DELETE',
-      })
-
-      if (response.ok) {
-        fetchStudents()
-      } else {
-        alert('Có lỗi xảy ra khi xóa học sinh')
+          if (response.ok) {
+            fetchStudents()
+          } else {
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: 'Có lỗi xảy ra khi xóa học sinh'
+            })
+          }
+        } catch (error) {
+          console.error('Error removing student:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa học sinh'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error removing student:', error)
-      alert('Có lỗi xảy ra khi xóa học sinh')
-    }
+    })
   }
 
   if (!user) {
@@ -2920,6 +3114,16 @@ export default function OnlineClassroomContent() {
           </div>
         </div>
       )}
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

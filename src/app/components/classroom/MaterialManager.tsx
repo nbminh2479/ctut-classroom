@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../../contexts/authContext'
+import GlassModal from '../common/GlassModal'
 import { 
   Upload, 
   File, 
@@ -66,6 +67,20 @@ export default function MaterialManager({
   const [abortControllers, setAbortControllers] = useState<{ [key: string]: AbortController }>({})
   const [processingProgress, setProcessingProgress] = useState<{ [materialId: string]: number }>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   // Auto-refresh materials when there are processing items
   useEffect(() => {
@@ -140,13 +155,23 @@ export default function MaterialManager({
     for (const file of filesArray) {
       // Validate file type
       if (file.type !== 'application/pdf') {
-        alert(`File ${file.name}: Chỉ chấp nhận file PDF.`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File không hợp lệ',
+          message: `File ${file.name}: Chỉ chấp nhận file PDF.`
+        })
         continue
       }
 
       // Validate file size - 10MB limit
       if (file.size > 10 * 1024 * 1024) {
-        alert(`File ${file.name} quá lớn. Kích thước tối đa là 10MB.\n\nĐề xuất: Nén file PDF hoặc chia thành nhiều file nhỏ hơn.`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File quá lớn',
+          message: `File ${file.name} quá lớn. Kích thước tối đa là 10MB.\n\nĐề xuất: Nén file PDF hoặc chia thành nhiều file nhỏ hơn.`
+        })
         continue
       }
       
@@ -203,7 +228,12 @@ export default function MaterialManager({
         onMaterialsUpdate()
       } else {
         const error = await response.json()
-        alert(`Lỗi upload ${file.name}: ${error.message}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi upload',
+          message: `Lỗi upload ${file.name}: ${error.message}`
+        })
         setUploadQueue(prev => prev.filter(id => id !== fileId))
       }
     } catch (error: any) {
@@ -211,7 +241,12 @@ export default function MaterialManager({
         console.log('Upload cancelled:', file.name)
       } else {
         console.error('Upload error:', error)
-        alert(`Lỗi upload ${file.name}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi upload',
+          message: `Lỗi upload ${file.name}`
+        })
       }
       setUploadQueue(prev => prev.filter(id => id !== fileId))
     } finally {
@@ -243,31 +278,51 @@ export default function MaterialManager({
       ? `Tài liệu "${materialTitle}" đang được xử lý. Bạn có chắc chắn muốn xóa?`
       : `Bạn có chắc chắn muốn xóa tài liệu "${materialTitle}"?`
     
-    if (!confirm(confirmMessage)) {
-      return
-    }
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: confirmMessage,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/material/${materialId}`, {
+            method: 'DELETE'
+          })
 
-    try {
-      const response = await fetch(`/api/material/${materialId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        // Clear processing progress if exists
-        setProcessingProgress(prev => {
-          const newProgress = { ...prev }
-          delete newProgress[materialId]
-          return newProgress
-        })
-        onMaterialsUpdate()
-      } else {
-        const error = await response.json()
-        alert(`Lỗi xóa tài liệu: ${error.message}`)
+          if (response.ok) {
+            // Clear processing progress if exists
+            setProcessingProgress(prev => {
+              const newProgress = { ...prev }
+              delete newProgress[materialId]
+              return newProgress
+            })
+            setModal({
+              isOpen: true,
+              type: 'success',
+              title: 'Thành công',
+              message: 'Đã xóa tài liệu thành công!'
+            })
+            onMaterialsUpdate()
+          } else {
+            const error = await response.json()
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: `Lỗi xóa tài liệu: ${error.message}`
+            })
+          }
+        } catch (error) {
+          console.error('Delete error:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Lỗi xóa tài liệu'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Delete error:', error)
-      alert('Lỗi xóa tài liệu')
-    }
+    })
   }
 
   const handleReprocess = async (materialId: string) => {
@@ -281,15 +336,30 @@ export default function MaterialManager({
       })
 
       if (response.ok) {
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Thành công',
+          message: 'Đã bắt đầu xử lý lại tài liệu'
+        })
         onMaterialsUpdate()
-        alert('Đã bắt đầu xử lý lại tài liệu')
       } else {
         const error = await response.json()
-        alert(`Lỗi xử lý lại: ${error.message}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: `Lỗi xử lý lại: ${error.message}`
+        })
       }
     } catch (error) {
       console.error('Reprocess error:', error)
-      alert('Lỗi xử lý lại tài liệu')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Lỗi xử lý lại tài liệu'
+      })
     }
   }
 
@@ -559,6 +629,16 @@ export default function MaterialManager({
           </div>
         )}
       </div>
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

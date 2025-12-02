@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { MdFileDownload, MdDescription, MdTableChart } from 'react-icons/md'
 import * as XLSX from 'xlsx'
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, AlignmentType, TextRun } from 'docx'
+import GlassModal from '../common/GlassModal'
 
 interface ExportDataItem {
   stt: number
@@ -37,6 +38,19 @@ interface Props {
 export default function ExportScoreComponent({ testId, teacherId, testTitle, onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [exportData, setExportData] = useState<ExportData | null>(null)
+  
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   const fetchExportData = async () => {
     if (exportData) return exportData
@@ -56,12 +70,22 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
       } else {
         const errorText = await response.text()
         console.error('Export API error:', errorText)
-        alert(`Không thể tải dữ liệu xuất khẩu: ${response.status} - ${errorText}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi tải dữ liệu',
+          message: `Không thể tải dữ liệu xuất khẩu: ${response.status} - ${errorText}`
+        })
         return null
       }
     } catch (error) {
       console.error('Error fetching export data:', error)
-      alert('Có lỗi xảy ra khi tải dữ liệu: ' + (error as Error).message)
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tải dữ liệu: ' + (error as Error).message
+      })
       return null
     } finally {
       setLoading(false)
@@ -143,10 +167,20 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
       // Export file
       XLSX.writeFile(workbook, filename)
 
-      alert('Xuất file Excel thành công!')
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Xuất file Excel thành công!'
+      })
     } catch (error) {
       console.error('Error exporting to Excel:', error)
-      alert('Có lỗi xảy ra khi xuất file Excel')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi xuất file',
+        message: 'Có lỗi xảy ra khi xuất file Excel'
+      })
     }
   }
 
@@ -328,10 +362,20 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
 
-      alert('Xuất file Word thành công!')
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Xuất file Word thành công!'
+      })
     } catch (error) {
       console.error('Error exporting to Word:', error)
-      alert('Có lỗi xảy ra khi xuất file Word')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi xuất file',
+        message: 'Có lỗi xảy ra khi xuất file Word'
+      })
     }
   }
 
@@ -404,6 +448,15 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
           </div>
         </div>
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

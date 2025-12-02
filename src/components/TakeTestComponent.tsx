@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import MathEditor from './MathEditor'
+import GlassModal from '../app/components/common/GlassModal'
 
 // 🖼️ Utility function to render HTML content with images (GridFS + Base64 support)
 const renderHTMLContent = (content: string) => {
@@ -123,6 +124,20 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const [viewMode, setViewMode] = useState<'single' | 'multiple'>('single') // View mode toggle
   const [questionsPerPage] = useState(5) // Number of questions in multiple view
   const [currentPageIndex, setCurrentPageIndex] = useState(0) // For multiple view pagination
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
   
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
@@ -292,14 +307,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       
       // Check file type
       if (!allowedTypes.includes(file.type)) {
-        alert(`File "${file.name}" không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, PDF, DOC, DOCX`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'Định dạng không hợp lệ',
+          message: `File "${file.name}" không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, PDF, DOC, DOCX`
+        })
         continue
       }
       
       // Check size
       totalSize += file.size
       if (totalSize > maxSize) {
-        alert(`Tổng dung lượng file vượt quá 5MB. Vui lòng chọn file khác.`)
+        setModal({
+          isOpen: true,
+          type: 'warning',
+          title: 'File quá lớn',
+          message: 'Tổng dung lượng file vượt quá 5MB. Vui lòng chọn file khác.'
+        })
         return
       }
       
@@ -361,7 +386,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         
       } catch (error) {
         console.error('❌ Error uploading files:', error)
-        alert(`Lỗi upload file: ${error instanceof Error ? error.message : 'Lỗi không xác định'}`)
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi upload',
+          message: `Lỗi upload file: ${error instanceof Error ? error.message : 'Lỗi không xác định'}`
+        })
       }
     }
   }, [currentQuestionIndex, handleAnswerSelect])
@@ -675,7 +705,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       }
     } catch (error) {
       console.error('Auto submit error:', error)
-      alert('Lỗi khi tự động nộp bài. Vui lòng liên hệ giám thị.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi nộp bài',
+        message: 'Lỗi khi tự động nộp bài. Vui lòng liên hệ giám thị.'
+      })
     }
   }, [isSubmitting, sessionData, testId, router])
 
@@ -714,7 +749,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       }
     } catch (error) {
       console.error('Submit error:', error)
-      alert('Lỗi khi nộp bài. Vui lòng thử lại.')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi nộp bài',
+        message: 'Lỗi khi nộp bài. Vui lòng thử lại.'
+      })
       setIsSubmitting(false)
     }
   }, [isSubmitting, selectedAnswers, sessionData, testId, router])
@@ -1368,6 +1408,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           </div>
         </div>
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

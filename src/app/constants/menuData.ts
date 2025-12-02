@@ -21,6 +21,7 @@ export interface MenuItem {
 export const adminMenuItems = [
   { icon: MdHome, label: 'Trang chủ', path: '/admin' },
   { icon: MdPeople, label: 'Quản lý tài khoản', path: '/admin/account-management' },
+  { icon: MdSchool, label: 'Quản lý lớp học', path: '/admin/classrooms' },
   { icon: MdLibraryBooks, label: 'Ngân hàng câu hỏi', path: '/admin/question-bank' },
 ]
 

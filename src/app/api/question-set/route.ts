@@ -236,7 +236,16 @@ async function handleFormDataUpload(request: NextRequest) {
 // Xử lý upload từ JSON data (từ uploadButton.tsx)
 async function handleJsonUpload(request: NextRequest) {
   const body = await request.json()
-  const { title, description, subject, questions, createdBy } = body
+  const { 
+    title, 
+    description, 
+    subject, 
+    questions, 
+    createdBy,
+    questionSetId, // ID để update existing question set
+    tags,
+    isPublic
+  } = body
 
   // Validation
   if (!title || !subject || !createdBy || !questions || !Array.isArray(questions)) {
@@ -246,43 +255,130 @@ async function handleJsonUpload(request: NextRequest) {
     )
   }
 
-  // Create question set object với isLocked mặc định
+  const db = await connectDB()
+  const questionSetsCollection = db.collection('questionSet')
+
+  // Chuẩn bị questions theo format MongoDB với đầy đủ các loại
+  const formattedQuestions = questions.map((q: any) => {
+    const baseQuestion: any = {
+      _id: q._id ? new ObjectId(q._id) : new ObjectId(),
+      questionText: q.question || q.questionText,
+      type: q.type || q.questionType || '1A',
+      level: q.level || 'understand',
+      subject: q.subject || subject,
+      difficulty: q.difficulty || 'medium',
+      image: q.image || null
+    }
+
+    // Xử lý theo từng loại câu hỏi (theo hình ảnh bạn cung cấp)
+    switch (baseQuestion.type) {
+      case '1A':
+        // Hình 1: Single choice - answer: Array(4), correctAnswer: string
+        baseQuestion.answer = Array.isArray(q.answer) ? q.answer : [
+          q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
+        ]
+        baseQuestion.correctAnswer = typeof q.correctAnswer === 'string' 
+          ? q.correctAnswer 
+          : (Array.isArray(q.correctAnswer) ? q.correctAnswer[0] : '')
+        break
+
+      case '2A':
+        // Hình 2: Multiple choice - answer: Array(4), correctAnswer: Array(2)
+        baseQuestion.answer = Array.isArray(q.answer) ? q.answer : [
+          q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
+        ]
+        if (Array.isArray(q.correctAnswer)) {
+          baseQuestion.correctAnswer = q.correctAnswer
+        } else if (q.correctAnswer2) {
+          baseQuestion.correctAnswer = [q.correctAnswer, q.correctAnswer2]
+        } else {
+          baseQuestion.correctAnswer = [q.correctAnswer]
+        }
+        break
+
+      case 'Form':
+        // Hình 4: Fill-in-blank - answer: Array(empty), formAnswer: "8, tám, Tám, TÁM"
+        baseQuestion.answer = []
+        baseQuestion.formAnswer = q.formAnswer || q.correctAnswer || ''
+        baseQuestion.correctAnswer = ''
+        break
+
+      case 'Writing':
+        // Hình 5: Essay - answer: Array(empty), correctAnswer: ""
+        baseQuestion.answer = []
+        baseQuestion.correctAnswer = ''
+        baseQuestion.formAnswer = ''
+        break
+
+      default:
+        // Default to 1A
+        baseQuestion.answer = Array.isArray(q.answer) ? q.answer : [
+          q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
+        ]
+        baseQuestion.correctAnswer = q.correctAnswer || ''
+    }
+
+    return baseQuestion
+  })
+
+  // Check if updating existing question set
+  if (questionSetId) {
+    const updateResult = await questionSetsCollection.updateOne(
+      { 
+        _id: new ObjectId(questionSetId),
+        teacherId: createdBy
+      },
+      {
+        $set: {
+          title: title.trim(),
+          description: (description || '').trim(),
+          subject: subject.trim(),
+          tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map((t: string) => t.trim()) : []),
+          questions: formattedQuestions,
+          isPublic: Boolean(isPublic),
+          updatedAt: new Date(),
+          totalQuestions: formattedQuestions.length
+        }
+      }
+    )
+
+    if (updateResult.matchedCount === 0) {
+      return NextResponse.json(
+        { message: 'Không tìm thấy bộ câu hỏi hoặc bạn không có quyền chỉnh sửa' },
+        { status: 404 }
+      )
+    }
+
+    return NextResponse.json({
+      message: 'Cập nhật bộ câu hỏi thành công',
+      questionSetId: questionSetId,
+      totalQuestions: formattedQuestions.length,
+      updated: true
+    }, { status: 200 })
+  }
+
+  // Create new question set
   const questionSet = {
     title: title.trim(),
     description: (description || '').trim(),
     subject: subject.trim(),
-    tags: [], // Default empty tags for JSON upload
-    questions: questions.map((q: any) => ({
-      _id: new ObjectId(),
-      questionText: q.questionText,
-      questionType: q.questionType || '1A', // Support question types from Word
-      answer1: q.answer1 || '',
-      answer2: q.answer2 || '',
-      answer3: q.answer3 || '',
-      answer4: q.answer4 || '',
-      correctAnswer: q.correctAnswerText || q.correctAnswer,
-      correctAnswer2: q.correctAnswer2 || '', // Support second correct answer
-      level: q.level || 'understand',
-      subject: q.subject || subject,
-      difficulty: q.difficulty || 'medium',
-      image: q.image || '' // Support images from Word
-    })),
-    isPublic: body.isPublic || false,
-    isLocked: false, // *** THÊM TRƯỜNG isLocked VỚI GIÁ TRỊ MẶC ĐỊNH LÀ false ***
+    tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map((t: string) => t.trim()) : []),
+    questions: formattedQuestions,
+    isPublic: Boolean(isPublic),
+    isLocked: false,
     teacherId: createdBy,
+    createdBy: createdBy,
     createdAt: new Date(),
     updatedAt: new Date(),
-    totalQuestions: questions.length
+    totalQuestions: formattedQuestions.length
   }
 
-  // Save to database
-  const db = await connectDB()
-  const questionSetsCollection = db.collection('questionSet')
   const result = await questionSetsCollection.insertOne(questionSet)
 
   return NextResponse.json({
     message: 'Tạo bộ câu hỏi thành công',
     questionSetId: result.insertedId,
-    totalQuestions: questions.length
+    totalQuestions: formattedQuestions.length,
+    created: true
   }, { status: 201 })
 }

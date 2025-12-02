@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { connectDB } from '@/lib/mongodb'
+import { ObjectId } from 'mongodb'
+
+// PATCH - Toggle public/private status
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json()
+    const { teacherId } = body
+
+    if (!teacherId) {
+      return NextResponse.json(
+        { message: 'Thiếu thông tin giáo viên' },
+        { status: 400 }
+      )
+    }
+
+    const db = await connectDB()
+    const questionSetsCollection = db.collection('questionSet')
+
+    // Get current state
+    const questionSet = await questionSetsCollection.findOne({
+      _id: new ObjectId(params.id),
+      teacherId: teacherId
+    })
+
+    if (!questionSet) {
+      return NextResponse.json(
+        { message: 'Không tìm thấy bộ câu hỏi hoặc bạn không có quyền chỉnh sửa' },
+        { status: 404 }
+      )
+    }
+
+    // Toggle isPublic
+    const result = await questionSetsCollection.updateOne(
+      { _id: new ObjectId(params.id), teacherId: teacherId },
+      { 
+        $set: { 
+          isPublic: !questionSet.isPublic,
+          updatedAt: new Date()
+        } 
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json(
+        { message: 'Không thể cập nhật trạng thái' },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json({
+      message: 'Cập nhật trạng thái thành công',
+      isPublic: !questionSet.isPublic
+    }, { status: 200 })
+
+  } catch (error) {
+    console.error('Error toggling public status:', error)
+    return NextResponse.json(
+      { message: 'Lỗi server khi cập nhật trạng thái' },
+      { status: 500 }
+    )
+  }
+}

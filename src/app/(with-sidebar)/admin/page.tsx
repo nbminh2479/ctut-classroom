@@ -5,6 +5,7 @@ import { useAuth } from '@/app/contexts/authContext'
 import { MdDashboard, MdPeople, MdBook, MdExitToApp, MdAdminPanelSettings, MdAssignment, MdStorage } from 'react-icons/md'
 import Link from 'next/link'
 import LogoutModal from '@/app/components/auth/logoutModal'
+import GlassModal from '@/app/components/common/GlassModal'
 
 interface AdminMenuItem {
   icon: React.ReactElement
@@ -315,11 +316,30 @@ export default function AdminDashboardPage() {
 function AcademicPeriodsManager() {
   const [periods, setPeriods] = useState<AcademicPeriod[]>([])
   const [showCreateForm, setShowCreateForm] = useState(false)
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [isNewYear, setIsNewYear] = useState(false)
   const [newPeriod, setNewPeriod] = useState({
     academicYear: '',
     semester: '1'
   })
+  
+  // Modal states
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
+
+  // Get unique academic years from existing periods
+  const existingYears = [...new Set(periods.map(p => p.academicYear))].sort()
 
   useEffect(() => {
     fetchPeriods()
@@ -344,7 +364,28 @@ function AcademicPeriodsManager() {
     e.preventDefault()
     
     if (!newPeriod.academicYear.trim()) {
-      alert('Vui lòng nhập năm học')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng chọn hoặc nhập năm học'
+      })
+      return
+    }
+
+    // Check if this combination already exists
+    const exists = periods.some(p => 
+      p.academicYear === newPeriod.academicYear && 
+      p.semester === newPeriod.semester
+    )
+
+    if (exists) {
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Trùng lặp',
+        message: `Năm học ${newPeriod.academicYear} - Học kỳ ${newPeriod.semester} đã tồn tại!`
+      })
       return
     }
 
@@ -358,40 +399,70 @@ function AcademicPeriodsManager() {
       const data = await response.json()
 
       if (response.ok) {
-        alert('Tạo năm học và học kỳ thành công!')
         setNewPeriod({ academicYear: '', semester: '1' })
+        setIsNewYear(false)
         setShowCreateForm(false)
+        setShowSuccessModal(true)
         fetchPeriods()
       } else {
-        alert(data.message || 'Có lỗi xảy ra')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: data.message || 'Có lỗi xảy ra'
+        })
       }
     } catch (error) {
       console.error('Error creating period:', error)
-      alert('Có lỗi xảy ra khi tạo năm học và học kỳ')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tạo năm học và học kỳ'
+      })
     }
   }
 
   const handleDeletePeriod = async (id: string, academicYear: string, semester: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa năm học ${academicYear} - học kỳ ${semester}?`)) {
-      return
-    }
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận xóa',
+      message: `Bạn có chắc chắn muốn xóa năm học ${academicYear} - học kỳ ${semester}?`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/admin/academic-periods?id=${id}`, {
+            method: 'DELETE'
+          })
 
-    try {
-      const response = await fetch(`/api/admin/academic-periods?id=${id}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        alert('Xóa thành công!')
-        fetchPeriods()
-      } else {
-        const data = await response.json()
-        alert(data.message || 'Có lỗi xảy ra')
+          if (response.ok) {
+            setModal({
+              isOpen: true,
+              type: 'success',
+              title: 'Thành công',
+              message: 'Xóa thành công!'
+            })
+            fetchPeriods()
+          } else {
+            const data = await response.json()
+            setModal({
+              isOpen: true,
+              type: 'error',
+              title: 'Lỗi',
+              message: data.message || 'Có lỗi xảy ra'
+            })
+          }
+        } catch (error) {
+          console.error('Error deleting period:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Có lỗi xảy ra khi xóa'
+          })
+        }
       }
-    } catch (error) {
-      console.error('Error deleting period:', error)
-      alert('Có lỗi xảy ra khi xóa')
-    }
+    })
   }
 
   return (
@@ -455,59 +526,172 @@ function AcademicPeriodsManager() {
 
       {/* Create Form Modal */}
       {showCreateForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-md p-6">
-            <h3 className="text-xl font-bold text-gray-900 mb-4">Thêm năm học và học kỳ mới</h3>
-            <form onSubmit={handleCreatePeriod} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Năm học *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newPeriod.academicYear}
-                  onChange={(e) => setNewPeriod({ ...newPeriod, academicYear: e.target.value })}
-                  placeholder="Ví dụ: 2025-2026"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Học kỳ *
-                </label>
-                <select
-                  value={newPeriod.semester}
-                  onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="1">Học kỳ 1</option>
-                  <option value="2">Học kỳ 2</option>
-                  <option value="3">Học kỳ 3</option>
-                </select>
-              </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateForm(false)
-                    setNewPeriod({ academicYear: '', semester: '1' })
-                  }}
-                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  Tạo
-                </button>
-              </div>
-            </form>
+        <div className="fixed inset-0 backdrop-blur-md bg-gradient-to-br from-white/20 via-blue-500/10 to-purple-500/10 flex items-center justify-center z-50 p-4">
+          {/* Glassmorphism floating elements */}
+          <div className="absolute top-20 left-20 w-32 h-32 bg-white/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute bottom-20 right-20 w-40 h-40 bg-blue-400/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+          <div className="absolute top-1/2 left-1/3 w-24 h-24 bg-purple-400/20 rounded-full blur-2xl animate-pulse delay-500"></div>
+          
+          <div className="relative bg-white/90 backdrop-blur-xl rounded-2xl w-full max-w-md p-8 shadow-2xl border border-white/30 transform transition-all">
+            {/* Glass shine effects */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
+            <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
+            <div className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-white/60 via-white/20 to-transparent"></div>
+            
+            <div className="relative z-10">
+              <h3 className="text-2xl font-bold mb-6 text-center bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                Thêm năm học và học kỳ mới
+              </h3>
+              <form onSubmit={handleCreatePeriod} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Năm học *
+                  </label>
+                  
+                  {/* Toggle between existing year and new year */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNewYear(false)
+                        setNewPeriod({ ...newPeriod, academicYear: existingYears[0] || '' })
+                      }}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                        !isNewYear 
+                          ? 'bg-blue-600 text-white shadow-md' 
+                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                      }`}
+                    >
+                      Chọn có sẵn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNewYear(true)
+                        setNewPeriod({ ...newPeriod, academicYear: '' })
+                      }}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                        isNewYear 
+                          ? 'bg-green-600 text-white shadow-md' 
+                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                      }`}
+                    >
+                      Tạo mới
+                    </button>
+                  </div>
+
+                  {isNewYear ? (
+                    <input
+                      type="text"
+                      required
+                      value={newPeriod.academicYear}
+                      onChange={(e) => setNewPeriod({ ...newPeriod, academicYear: e.target.value })}
+                      placeholder="Ví dụ: 2025 - 2026"
+                      className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 placeholder-gray-500"
+                    />
+                  ) : existingYears.length > 0 ? (
+                    <select
+                      required
+                      value={newPeriod.academicYear}
+                      onChange={(e) => setNewPeriod({ ...newPeriod, academicYear: e.target.value })}
+                      className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900"
+                    >
+                      <option value="">-- Chọn năm học --</option>
+                      {existingYears.map(year => (
+                        <option key={year} value={year}>{year}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                      Chưa có năm học nào. Vui lòng chọn "Tạo mới" để thêm năm học đầu tiên.
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Học kỳ *
+                  </label>
+                  <select
+                    value={newPeriod.semester}
+                    onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900"
+                  >
+                    <option value="1">Học kỳ 1</option>
+                    <option value="2">Học kỳ 2</option>
+                  </select>
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCreateForm(false)
+                      setNewPeriod({ academicYear: '', semester: '1' })
+                      setIsNewYear(false)
+                    }}
+                    className="flex-1 px-5 py-3 bg-white/60 backdrop-blur-sm border border-white/40 text-gray-700 font-medium rounded-xl hover:bg-white/80 transition-all"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-medium px-5 py-3 rounded-xl hover:from-blue-700 hover:to-purple-700 transition-all shadow-lg shadow-blue-500/30"
+                  >
+                    Tạo
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 backdrop-blur-md bg-gradient-to-br from-white/20 via-green-500/10 to-blue-500/10 flex items-center justify-center z-50 p-4">
+          {/* Glassmorphism floating elements */}
+          <div className="absolute top-20 left-20 w-32 h-32 bg-green-400/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute bottom-20 right-20 w-40 h-40 bg-blue-400/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+          
+          <div className="relative bg-white/90 backdrop-blur-xl rounded-2xl w-full max-w-md p-8 shadow-2xl border border-white/30 transform transition-all animate-scale-in">
+            {/* Glass shine effects */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
+            <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
+            
+            <div className="relative z-10 text-center">
+              {/* Success Icon */}
+              <div className="mx-auto w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-green-500/30 animate-bounce-in">
+                <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              
+              <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                Tạo năm học và học kỳ thành công!
+              </h3>
+              <p className="text-gray-600 mb-6">
+                Năm học và học kỳ đã được thêm vào hệ thống
+              </p>
+              
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="w-full bg-gradient-to-r from-green-600 to-blue-600 text-white font-medium px-6 py-3 rounded-xl hover:from-green-700 hover:to-blue-700 transition-all shadow-lg shadow-green-500/30"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

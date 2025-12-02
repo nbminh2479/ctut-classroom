@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
+import GlassModal from '@/app/components/common/GlassModal'
 import { MdBook, MdSearch, MdVisibility, MdPublic, MdLock, MdLockOpen, MdSchool, MdClose, MdAdd, MdCloudUpload, MdFileUpload, MdEdit } from 'react-icons/md'
 import { useMediaQuery } from '@mui/material'
 
@@ -71,6 +72,20 @@ export default function AdminQuestionBankPage() {
     subject: '',
     tags: '',
     isPublic: false
+  })
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
   })
 
   // Fetch all question sets from database (metadata only for performance)
@@ -148,7 +163,12 @@ export default function AdminQuestionBankPage() {
       
     } catch (error) {
       console.error('Error fetching question set details:', error)
-      alert('Không thể tải chi tiết bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Không thể tải chi tiết bộ câu hỏi'
+      })
     } finally {
       setLoadingDetailsState(prev => ({ ...prev, [questionSet._id]: false }))
     }
@@ -169,7 +189,12 @@ export default function AdminQuestionBankPage() {
       setShowQuestionSetModal(true)
     } catch (error) {
       console.error('Error fetching question set detail:', error)
-      alert('Không thể tải chi tiết bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Không thể tải chi tiết bộ câu hỏi'
+      })
     } finally {
       setLoadingQuestionSetId(null)
     }
@@ -190,7 +215,12 @@ export default function AdminQuestionBankPage() {
 
   const handleUploadQuestionSet = async () => {
     if (!user || !selectedFile || !newQuestionSet.title.trim()) {
-      alert('Vui lòng điền đầy đủ thông tin và chọn file')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng điền đầy đủ thông tin và chọn file'
+      })
       return
     }
 
@@ -225,10 +255,20 @@ export default function AdminQuestionBankPage() {
         isPublic: false
       })
       fetchQuestionSets()
-      alert('Tải lên bộ câu hỏi thành công!')
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Tải lên bộ câu hỏi thành công!'
+      })
     } catch (error: any) {
       console.error('Error uploading question set:', error)
-      alert(error.message || 'Không thể tải lên bộ câu hỏi')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: error.message || 'Không thể tải lên bộ câu hỏi'
+      })
     } finally {
       setUploading(false)
     }
@@ -258,10 +298,20 @@ export default function AdminQuestionBankPage() {
       // Update local state
       setSelectedQuestionSetDetail(prev => prev ? { ...prev, isPublic: !currentIsPublic } : null)
       fetchQuestionSets()
-      alert(`Đã ${!currentIsPublic ? 'công khai' : 'chuyển thành riêng tư'} bộ câu hỏi!`)
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: `Đã ${!currentIsPublic ? 'công khai' : 'chuyển thành riêng tư'} bộ câu hỏi!`
+      })
     } catch (error: any) {
       console.error('Error toggling public status:', error)
-      alert(error.message || 'Không thể cập nhật quyền truy cập')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: error.message || 'Không thể cập nhật quyền truy cập'
+      })
     }
   }
 
@@ -290,10 +340,20 @@ export default function AdminQuestionBankPage() {
       setQuestionSets(prev => prev.map(qs => 
         qs._id === questionSetId ? { ...qs, isLocked: !currentIsLocked } : qs
       ))
-      alert(`Đã ${!currentIsLocked ? 'khóa' : 'mở khóa'} bộ câu hỏi!`)
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: `Đã ${!currentIsLocked ? 'khóa' : 'mở khóa'} bộ câu hỏi!`
+      })
     } catch (error: any) {
       console.error('Error toggling lock status:', error)
-      alert(error.message || 'Không thể cập nhật trạng thái khóa')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: error.message || 'Không thể cập nhật trạng thái khóa'
+      })
     }
   }
 
@@ -331,9 +391,9 @@ export default function AdminQuestionBankPage() {
   const subjects = [...new Set(questionSets.map(qs => qs.subject))]
 
   const filteredQuestionSets = questionSets.filter(qs => {
-    const matchesSearch = qs.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         qs.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         qs.teacherName.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesSearch = qs.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         qs.subject?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         qs.teacherName?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesSubject = subjectFilter === 'all' || qs.subject === subjectFilter
     
     // Logic filter cho quyền truy cập
@@ -1090,6 +1150,16 @@ export default function AdminQuestionBankPage() {
           </div>
         </div>
       )}
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }

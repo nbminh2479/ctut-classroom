@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../contexts/authContext'
 import { useRouter } from 'next/navigation'
+import GlassModal from '../common/GlassModal'
 import { 
   Plus, 
   BookOpen, 
@@ -66,6 +67,20 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
   // Pagination states  
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage] = useState(9) // 3x3 grid
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   // Filter classrooms based on search criteria
   const filteredClassrooms = useMemo(() => {
@@ -153,7 +168,12 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
       const verifyData = await verifyRes.json()
 
       if (!verifyRes.ok) {
-        alert(verifyData.message || 'Mã lớp học không đúng')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Mã lớp không đúng',
+          message: verifyData.message || 'Mã lớp học không đúng'
+        })
         return
       }
 
@@ -172,38 +192,67 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
       if (joinRes.ok) {
         setShowJoinClassroom(false)
         fetchStudentClassrooms()
-        alert('Tham gia lớp học thành công!')
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Thành công',
+          message: 'Tham gia lớp học thành công!'
+        })
       } else {
-        alert(joinData.message || 'Không thể tham gia lớp học')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi tham gia',
+          message: joinData.message || 'Không thể tham gia lớp học'
+        })
       }
     } catch (error) {
       console.error('Error joining classroom:', error)
-      alert('Lỗi kết nối: Không thể tham gia lớp học')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi kết nối',
+        message: 'Lỗi kết nối: Không thể tham gia lớp học'
+      })
     }
   }
 
   const handleLeaveClassroom = async (classroomId: string) => {
-    if (!confirm('Bạn có chắc muốn rời khỏi lớp học này?')) {
-      return
-    }
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận rời lớp',
+      message: 'Bạn có chắc muốn rời khỏi lớp học này?',
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/classroom/${classroomId}/students/${user?.id}`, {
+            method: 'DELETE'
+          })
 
-    try {
-      const response = await fetch(`/api/classroom/${classroomId}/students/${user?.id}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        fetchStudentClassrooms()
-        if (selectedClassroom?._id === classroomId) {
-          setSelectedClassroom(null)
-          setLessons([])
+          if (response.ok) {
+            fetchStudentClassrooms()
+            if (selectedClassroom?._id === classroomId) {
+              setSelectedClassroom(null)
+              setLessons([])
+            }
+            setModal({
+              isOpen: true,
+              type: 'success',
+              title: 'Thành công',
+              message: 'Đã rời khỏi lớp học'
+            })
+          }
+        } catch (error) {
+          console.error('Error leaving classroom:', error)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi',
+            message: 'Lỗi khi rời khỏi lớp học'
+          })
         }
-        alert('Đã rời khỏi lớp học')
       }
-    } catch (error) {
-      console.error('Error leaving classroom:', error)
-      alert('Lỗi khi rời khỏi lớp học')
-    }
+    })
   }
 
   if (loading) {
@@ -487,6 +536,15 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
           onClose={() => setShowJoinClassroom(false)}
         />
       )}
+
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onConfirm={modal.onConfirm}
+      />
     </div>
   )
 }

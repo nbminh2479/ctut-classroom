@@ -99,7 +99,7 @@ function Page() {
 
   const filteredTests = tests
     .filter(test => {
-      const matchesSearch = test.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      const matchesSearch = test.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                            test.description?.toLowerCase().includes(searchTerm.toLowerCase())
       
       if (!matchesSearch) return false

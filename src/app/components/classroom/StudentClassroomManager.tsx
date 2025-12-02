@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/authContext'
+import GlassModal from '../common/GlassModal'
 import { 
   Plus, 
   BookOpen, 
@@ -53,6 +54,20 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [showJoinClassroom, setShowJoinClassroom] = useState(false)
   const [loading, setLoading] = useState(true)
+  
+  // Modal state
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+    onConfirm?: () => void
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   useEffect(() => {
     if (user) {
@@ -107,7 +122,12 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
       const verifyData = await verifyRes.json()
 
       if (!verifyRes.ok) {
-        alert(verifyData.message || 'Mã lớp học không đúng')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: verifyData.message || 'Mã lớp học không đúng'
+        })
         return
       }
 
@@ -126,13 +146,28 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
       if (joinRes.ok) {
         setShowJoinClassroom(false)
         fetchStudentClassrooms()
-        alert('Tham gia lớp học thành công!')
+        setModal({
+          isOpen: true,
+          type: 'success',
+          title: 'Thành công',
+          message: 'Tham gia lớp học thành công!'
+        })
       } else {
-        alert(joinData.message || 'Không thể tham gia lớp học')
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: joinData.message || 'Không thể tham gia lớp học'
+        })
       }
     } catch (error) {
       console.error('Error joining classroom:', error)
-      alert('Lỗi kết nối: Không thể tham gia lớp học')
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Lỗi kết nối: Không thể tham gia lớp học'
+      })
     }
   }
 
@@ -303,6 +338,16 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
           onSubmit={handleJoinClassroom}
         />
       )}
+
+      {/* Glass Modal */}
+      <GlassModal
+        isOpen={modal.isOpen}
+        onClose={() => setModal({ ...modal, isOpen: false })}
+        onConfirm={modal.onConfirm}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+      />
     </div>
   )
 }
@@ -315,11 +360,28 @@ function JoinClassroomModal({ onClose, onSubmit }: {
   const [formData, setFormData] = useState({
     classCode: ''
   })
+  
+  const [modal, setModal] = useState<{
+    isOpen: boolean
+    type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
+    title: string
+    message: string
+  }>({
+    isOpen: false,
+    type: 'info',
+    title: '',
+    message: ''
+  })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!formData.classCode.trim()) {
-      alert('Vui lòng nhập mã lớp học')
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Vui lòng nhập mã lớp học'
+      })
       return
     }
     onSubmit(formData)
@@ -366,6 +428,15 @@ function JoinClassroomModal({ onClose, onSubmit }: {
             </button>
           </div>
         </form>
+        
+        {/* Glass Modal */}
+        <GlassModal
+          isOpen={modal.isOpen}
+          onClose={() => setModal({ ...modal, isOpen: false })}
+          title={modal.title}
+          message={modal.message}
+          type={modal.type}
+        />
       </div>
     </div>
   )
