@@ -613,7 +613,7 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
           </div>
           <button
             onClick={() => setShowCreateForm(true)}
-            className="px-5 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg font-semibold transition-all shadow-md text-base whitespace-nowrap"
+            className="px-5 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg font-semibold transition-all shadow-md text-base whitespace-nowrap"
           >
             ➕ Tạo mới
           </button>
@@ -734,7 +734,7 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
                 className="bg-white rounded-lg shadow-md hover:shadow-2xl transition-all duration-300 border border-gray-200 overflow-hidden flex flex-col group hover:-translate-y-1"
               >
                 {/* Header */}
-                <div className="p-4 border-b bg-gradient-to-r from-blue-500 to-blue-600 border-blue-600">
+                <div className="p-4 border-b bg-gradient-to-r from-blue-600 to-blue-700 border-blue-600">
                   <h3 className="font-semibold text-white text-base mb-2 line-clamp-2 min-h-[2.5rem]">
                     {qs.title}
                   </h3>

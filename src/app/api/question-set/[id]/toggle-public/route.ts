@@ -5,9 +5,10 @@ import { ObjectId } from 'mongodb'
 // PATCH - Toggle public/private status
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params
     const body = await request.json()
     const { teacherId } = body
 
@@ -23,7 +24,7 @@ export async function PATCH(
 
     // Get current state
     const questionSet = await questionSetsCollection.findOne({
-      _id: new ObjectId(params.id),
+      _id: new ObjectId(id),
       teacherId: teacherId
     })
 
@@ -36,7 +37,7 @@ export async function PATCH(
 
     // Toggle isPublic
     const result = await questionSetsCollection.updateOne(
-      { _id: new ObjectId(params.id), teacherId: teacherId },
+      { _id: new ObjectId(id), teacherId: teacherId },
       { 
         $set: { 
           isPublic: !questionSet.isPublic,
