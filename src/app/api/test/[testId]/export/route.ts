@@ -15,7 +15,7 @@ async function getMongoClient() {
 // GET - Xuất kết quả bài kiểm tra ra Excel
 export async function GET(
   request: NextRequest,
-  { params }: { params: { testId: string } }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
     const { testId } = await params

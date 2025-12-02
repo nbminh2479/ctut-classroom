@@ -15,7 +15,7 @@ async function getMongoClient() {
 // PUT - Toggle test active status
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { testId: string } }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
     const { isActive } = await request.json()

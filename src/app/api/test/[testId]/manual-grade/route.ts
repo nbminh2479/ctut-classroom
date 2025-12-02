@@ -14,7 +14,7 @@ async function getMongoClient() {
 // POST - Chấm điểm thủ công cho câu tự luận
 export async function POST(
   request: NextRequest,
-  { params }: { params: { testId: string } }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
     const { testId } = await params

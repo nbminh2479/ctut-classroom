@@ -68,7 +68,7 @@ function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAn
 // POST - Chấm điểm tự động cho một bài làm
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id: attemptId } = await params
