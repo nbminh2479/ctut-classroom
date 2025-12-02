@@ -464,7 +464,7 @@ export async function POST(
 
         return {
           _id: question._id || `temp_${index}`,
-          question: question.question || 'Câu hỏi không xác định',
+          question: question.questionText || question.question || 'Câu hỏi không xác định',
           type: question.type || '1A',
           answers: shuffledAnswers, // 🎲 Shuffled answers with GridFS images
           correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Giữ nguyên correct answer ***

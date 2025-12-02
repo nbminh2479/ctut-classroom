@@ -66,6 +66,7 @@ export default function QuestionClassificationModal({
   const [currentSearchQuery, setCurrentSearchQuery] = useState('')
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
+  const [deletedQuestions, setDeletedQuestions] = useState<Question[]>([])
   
   // Modal state
   const [modal, setModal] = useState<{
@@ -203,8 +204,11 @@ export default function QuestionClassificationModal({
       isOpen: true,
       type: 'confirm',
       title: 'Xác nhận xóa',
-      message: 'Bạn có chắc muốn xóa câu hỏi này?',
+      message: 'Bạn có chắc muốn xóa câu hỏi này? (Có thể khôi phục sau)',
       onConfirm: () => {
+        // Add to deleted questions
+        setDeletedQuestions([...deletedQuestions, currentQuestion])
+        
         const updatedQuestions = allQuestions.filter((_, index) => index !== currentQuestionIndex)
         setAllQuestions(updatedQuestions)
         
@@ -216,6 +220,13 @@ export default function QuestionClassificationModal({
         }
       }
     })
+  }
+  
+  // Restore deleted question
+  const handleRestoreQuestion = (questionIndex: number) => {
+    const questionToRestore = deletedQuestions[questionIndex]
+    setAllQuestions([...allQuestions, questionToRestore])
+    setDeletedQuestions(deletedQuestions.filter((_, index) => index !== questionIndex))
   }
 
   // Filter questions based on search
@@ -270,7 +281,7 @@ export default function QuestionClassificationModal({
       {/* Full Screen Modal */}
       <div className="relative bg-white w-full h-full flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-blue-200 bg-gradient-to-r from-blue-600 to-indigo-600">
+        <div className="flex items-center justify-between p-6 border-b bg-gradient-to-r from-blue-600 to-indigo-600">
           <div>
             <h2 className="text-2xl font-semibold text-white">Phân loại câu hỏi theo mức độ</h2>
             <p className="text-blue-100 mt-1">
@@ -286,9 +297,9 @@ export default function QuestionClassificationModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 flex overflow-hidden bg-gradient-to-br from-slate-50 to-blue-50">
+        <div className="flex-1 flex overflow-hidden bg-blue-50">
           {/* Left: Current Question */}
-          <div className="w-1/2 p-6 border-r border-blue-200 flex flex-col bg-white/90 backdrop-blur-sm">
+          <div className="w-1/2 p-6 border-r border-blue-200 flex flex-col bg-white">
             <div className="mb-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-semibold text-gray-800">
@@ -331,14 +342,14 @@ export default function QuestionClassificationModal({
                 <button 
                   onClick={handleEditQuestion}
                   disabled={!currentQuestion}
-                  className="px-3 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
+                  className="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
                 >
                   Sửa
                 </button>
                 <button 
                   onClick={handleDeleteQuestion}
                   disabled={!currentQuestion}
-                  className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
+                  className="px-3 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
                 >
                   Xóa
                 </button>
@@ -361,9 +372,9 @@ export default function QuestionClassificationModal({
                 </div>
 
                 {/* Question Content */}
-                <div className="bg-gradient-to-br from-blue-50/50 to-slate-50 rounded-lg p-4 mb-4 border border-blue-100">
+                <div className="bg-blue-50 rounded-lg p-4 mb-4 border border-blue-100">
                   <h4 className="font-medium text-gray-800 mb-3">
-                    {renderContentWithImages(currentQuestion.question, currentQuestion.imageMap)}
+                    {renderContentWithImages(currentQuestion.questionText || currentQuestion.question, currentQuestion.imageMap)}
                   </h4>
 
                   {/* Question Image */}
@@ -466,19 +477,19 @@ export default function QuestionClassificationModal({
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       onClick={() => addQuestionToLevel('easy')}
-                      className="p-3 bg-green-500 hover:bg-green-600 text-white rounded font-medium transition"
+                      className="p-3 bg-blue-700 hover:bg-blue-500 text-white rounded font-medium transition shadow-sm"
                     >
                       Dễ
                     </button>
                     <button
                       onClick={() => addQuestionToLevel('medium')}
-                      className="p-3 bg-yellow-500 hover:bg-yellow-600 text-white rounded font-medium transition"
+                      className="p-3 bg-blue-700 hover:bg-blue-600 text-white rounded font-medium transition shadow-sm"
                     >
                       Trung bình
                     </button>
                     <button
                       onClick={() => addQuestionToLevel('hard')}
-                      className="p-3 bg-red-500 hover:bg-red-600 text-white rounded font-medium transition"
+                      className="p-3 bg-blue-700 hover:bg-blue-800 text-white rounded font-medium transition shadow-sm"
                     >
                       Khó
                     </button>
@@ -508,7 +519,7 @@ export default function QuestionClassificationModal({
                             const count = parseInt(input?.value || '1')
                             if (count > 0) addMultipleToLevel('easy', count)
                           }}
-                          className="w-full px-2 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 transition"
+                          className="w-full px-2 py-1 bg-blue-700 text-white rounded text-sm hover:bg-blue-500 transition"
                         >
                           → Dễ
                         </button>
@@ -533,7 +544,7 @@ export default function QuestionClassificationModal({
                             const count = parseInt(inputs[1]?.value || '1')
                             if (count > 0) addMultipleToLevel('medium', count)
                           }}
-                          className="w-full px-2 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600 transition"
+                          className="w-full px-2 py-1 bg-blue-700 text-white rounded text-sm hover:bg-blue-600 transition"
                         >
                           → TB
                         </button>
@@ -558,7 +569,7 @@ export default function QuestionClassificationModal({
                             const count = parseInt(inputs[2]?.value || '1')
                             if (count > 0) addMultipleToLevel('hard', count)
                           }}
-                          className="w-full px-2 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 transition"
+                          className="w-full px-2 py-1 bg-blue-700 text-white rounded text-sm hover:bg-blue-800 transition"
                         >
                           → Khó
                         </button>
@@ -583,7 +594,7 @@ export default function QuestionClassificationModal({
           </div>
 
           {/* Right: Classified Questions */}
-          <div className="w-1/2 p-6 flex flex-col bg-white/90 backdrop-blur-sm">
+          <div className="w-1/2 p-6 flex flex-col bg-white">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-800">Câu hỏi đã phân loại</h3>
               <input
@@ -595,11 +606,11 @@ export default function QuestionClassificationModal({
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-6">
+            <div className="flex-1 overflow-y-auto space-y-4">
               {/* Easy Questions */}
-              <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+              <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-green-800">
+                  <h4 className="font-medium text-blue-700">
                     Dễ ({classifiedQuestions.easy.length})
                   </h4>
                 </div>
@@ -608,7 +619,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {getTextOnly(question.question)}
+                          {getTextOnly(question.questionText || question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}
@@ -616,7 +627,7 @@ export default function QuestionClassificationModal({
                       </div>
                       <button
                         onClick={() => removeFromLevel('easy', index)}
-                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                        className="ml-2 text-slate-400 hover:text-slate-600 text-xs"
                       >
                         ✕
                       </button>
@@ -626,9 +637,9 @@ export default function QuestionClassificationModal({
               </div>
 
               {/* Medium Questions */}
-              <div className="bg-yellow-50 rounded-lg p-4 border border-yellow-200">
+              <div className="bg-blue-100 rounded-lg p-4 border border-blue-300">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-yellow-800">
+                  <h4 className="font-medium text-blue-800">
                     Trung bình ({classifiedQuestions.medium.length})
                   </h4>
                 </div>
@@ -637,7 +648,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {getTextOnly(question.question)}
+                          {getTextOnly(question.questionText || question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}
@@ -645,7 +656,7 @@ export default function QuestionClassificationModal({
                       </div>
                       <button
                         onClick={() => removeFromLevel('medium', index)}
-                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                        className="ml-2 text-slate-400 hover:text-slate-600 text-xs"
                       >
                         ✕
                       </button>
@@ -655,9 +666,9 @@ export default function QuestionClassificationModal({
               </div>
 
               {/* Hard Questions */}
-              <div className="bg-red-50 rounded-lg p-4 border border-red-200">
+              <div className="bg-blue-200 rounded-lg p-4 border border-blue-400">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-red-800">
+                  <h4 className="font-medium text-blue-900">
                     Khó ({classifiedQuestions.hard.length})
                   </h4>
                 </div>
@@ -666,7 +677,7 @@ export default function QuestionClassificationModal({
                     <div key={index} className="bg-white p-2 rounded border flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800 truncate">
-                          {getTextOnly(question.question)}
+                          {getTextOnly(question.questionText || question.question)}
                         </p>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
                           {getQuestionTypeDisplay(question).label}
@@ -674,7 +685,7 @@ export default function QuestionClassificationModal({
                       </div>
                       <button
                         onClick={() => removeFromLevel('hard', index)}
-                        className="ml-2 text-red-500 hover:text-red-700 text-xs"
+                        className="ml-2 text-slate-400 hover:text-slate-600 text-xs"
                       >
                         ✕
                       </button>
@@ -682,15 +693,52 @@ export default function QuestionClassificationModal({
                   ))}
                 </div>
               </div>
+
+              {/* Deleted Questions */}
+              {deletedQuestions.length > 0 && (
+                <div className="bg-slate-100 rounded-lg p-4 border border-slate-300">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="font-medium text-slate-700">
+                      🗑️ Đã xóa ({deletedQuestions.length})
+                    </h4>
+                  </div>
+                  <div className="space-y-2 max-h-32 overflow-y-auto">
+                    {deletedQuestions.map((question, index) => (
+                      <div key={index} className="bg-white p-2 rounded border border-slate-200 flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-gray-600 truncate line-through">
+                            {getTextOnly(question.questionText || question.question)}
+                          </p>
+                          <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs ${getQuestionTypeDisplay(question).color}`}>
+                            {getQuestionTypeDisplay(question).label}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => handleRestoreQuestion(index)}
+                          className="ml-2 text-blue-500 hover:text-blue-700 text-xs font-medium"
+                          title="Khôi phục"
+                        >
+                          ↺
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-blue-200 bg-gradient-to-r from-slate-100 to-blue-100">
+        <div className="p-4 border-t border-blue-200 bg-blue-50">
           <div className="flex items-center justify-between">
             <div className="text-sm text-gray-600">
               Tiến độ: {classifiedCount}/{totalQuestions} câu hỏi đã phân loại
+              {deletedQuestions.length > 0 && (
+                <span className="ml-3 text-gray-500">
+                  | {deletedQuestions.length} đã xóa
+                </span>
+              )}
             </div>
             
             <div className="flex gap-3">
@@ -709,7 +757,7 @@ export default function QuestionClassificationModal({
               <button
                 onClick={handleSave}
                 disabled={classifiedCount === 0}
-                className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
               >
                 Lưu phân loại ({classifiedCount})
               </button>

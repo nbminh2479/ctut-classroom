@@ -131,21 +131,31 @@ export default function TakeTestPage() {
           }
         }
 
-        // Pre-fill form nếu có thông tin trong localStorage
-        if (savedStudentName) {
+        // Auto-fill tên người dùng từ auth context
+        if (user?.fullName) {
+          setStudentName(user.fullName)
+          console.log('📝 Auto-filled from auth:', user.fullName)
+        } else if (savedStudentName) {
           setStudentName(savedStudentName)
+          console.log('📝 Pre-filled student name:', savedStudentName)
         }
         
         // Thử lấy password từ localStorage nếu có
         const savedPassword = localStorage.getItem('testPassword')
         if (savedPassword) {
           setPassword(savedPassword)
-        }
-
-        // Pre-fill form nếu có thông tin cũ
-        if (savedStudentName) {
-          setStudentName(savedStudentName)
-          console.log('📝 Pre-filled student name:', savedStudentName)
+          
+          // Nếu có đầy đủ thông tin (user + password), tự động bắt đầu
+          if (user?.fullName || savedStudentName) {
+            console.log('⚡ Auto-starting test with saved credentials')
+            // Tự động submit form
+            setTimeout(() => {
+              const form = document.querySelector('form')
+              if (form) {
+                form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+              }
+            }, 500)
+          }
         }
 
         // Không có session backup, hiển thị form đăng nhập

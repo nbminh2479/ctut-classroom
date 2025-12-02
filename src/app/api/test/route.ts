@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
         // Đảm bảo hình ảnh được lưu dưới dạng chuỗi (base64 hoặc URL)
         image: q.image ? (typeof q.image === 'string' ? q.image : q.image.toString()) : null,
         // Đảm bảo các trường cần thiết tồn tại
-        question: q.question || '',
+        questionText: q.questionText || q.question || '',
         type: q.type || '1A',
         answer: Array.isArray(q.answer) ? q.answer : [],
         correctAnswer: q.correctAnswer || '',

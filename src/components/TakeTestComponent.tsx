@@ -94,7 +94,8 @@ interface TakeTestProps {
 }
 
 interface Question {
-  question: string
+  question: string // Keep for backward compatibility
+  questionText?: string // Primary field from database
   answers: string[]
   correctAnswer: string | string[] // Support multiple correct answers
   type: string // '1A' = single choice, '2A' = multiple choice, 'FORM' = fill-in, 'WRITING' = essay
@@ -231,13 +232,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   }, [sessionData, testId])
 
   // 📝 Handle different types of answer selection
-  const handleAnswerSelect = useCallback((answerValue: any, questionType: string = '1A') => {
+  const handleAnswerSelect = useCallback((answerValue: any, questionType: string = '1A', targetQuestionIndex?: number) => {
     const normalizedType = questionType.toUpperCase() // Normalize case
+    const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     let finalAnswer = answerValue
 
     if (normalizedType === '2A') {
       // Multiple choice - toggle selection (ensure clean array)
-      let currentAnswers = selectedAnswers[currentQuestionIndex] || []
+      let currentAnswers = selectedAnswers[questionIndex] || []
       
       console.log('🔄 Multiple choice DEBUG - Before processing:', {
         currentAnswers,
@@ -261,13 +263,20 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const answerArray = Array.isArray(currentAnswers) ? currentAnswers : []
       
       if (answerArray.includes(answerValue)) {
+        // Uncheck - remove from array
         finalAnswer = answerArray.filter(a => a !== answerValue)
       } else {
+        // Check - add to array (max 2 answers for 2A)
+        if (answerArray.length >= 2) {
+          // Already have 2 answers, don't add more
+          console.log('⚠️ Maximum 2 answers reached for 2A question')
+          return // Don't update if already at max
+        }
         finalAnswer = [...answerArray, answerValue]
       }
       
       console.log('🔄 Multiple choice update:', {
-        questionIndex: currentQuestionIndex,
+        questionIndex: questionIndex,
         answerValue,
         currentAnswers: answerArray,
         finalAnswer,
@@ -276,26 +285,27 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
     } else if (normalizedType === 'FORM') {
       // Form fields - merge with existing form data
-      const currentForm = selectedAnswers[currentQuestionIndex] || {}
+      const currentForm = selectedAnswers[questionIndex] || {}
       finalAnswer = { ...currentForm, ...answerValue }
     } else if (normalizedType === 'WRITING') {
       // Writing - combine text and files
-      const currentWriting = selectedAnswers[currentQuestionIndex] || {}
+      const currentWriting = selectedAnswers[questionIndex] || {}
       finalAnswer = { ...currentWriting, ...answerValue }
     }
 
     // Cập nhật local state
     setSelectedAnswers(prev => ({
       ...prev,
-      [currentQuestionIndex]: finalAnswer
+      [questionIndex]: finalAnswer
     }))
 
     // Lưu real-time lên server
-    saveAnswerToServer(currentQuestionIndex, finalAnswer)
+    saveAnswerToServer(questionIndex, finalAnswer)
   }, [currentQuestionIndex, selectedAnswers, saveAnswerToServer])
 
   // 🗂️ Handle file upload for WRITING questions
-  const handleFileUpload = useCallback(async (files: FileList) => {
+  const handleFileUpload = useCallback(async (files: FileList, targetQuestionIndex?: number) => {
+    const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     const maxSize = 5 * 1024 * 1024 // 5MB in bytes
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
     
@@ -342,7 +352,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             formData.append('file', file)
             formData.append('studentId', sessionData.studentId)
             formData.append('testId', testId)
-            formData.append('questionIndex', currentQuestionIndex.toString())
+            formData.append('questionIndex', questionIndex.toString())
             formData.append('sessionId', sessionData.sessionId)
 
             const response = await fetch('/api/upload/file', {
@@ -370,16 +380,17 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         )
 
         // Update answer with GridFS file references instead of Base64
+        const question = questions[questionIndex]
         handleAnswerSelect({ 
           files: uploadedFileData,
           totalFiles: uploadedFileData.length,
           totalSize: validFiles.reduce((sum, file) => sum + file.size, 0)
-        }, currentQuestion.type || 'WRITING')
+        }, question?.type || 'WRITING', questionIndex)
 
         // Update local file state for UI display
         setUploadedFiles(prev => ({
           ...prev,
-          [currentQuestionIndex]: validFiles
+          [questionIndex]: validFiles
         }))
 
         console.log('🎯 All files uploaded successfully:', uploadedFileData.length)
@@ -394,18 +405,20 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         })
       }
     }
-  }, [currentQuestionIndex, handleAnswerSelect])
+  }, [currentQuestionIndex, handleAnswerSelect, questions, sessionData, testId])
 
   // ✏️ Handle writing text change
-  const handleWritingTextChange = useCallback((text: string) => {
+  const handleWritingTextChange = useCallback((text: string, targetQuestionIndex?: number) => {
+    const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     setWritingTexts(prev => ({
       ...prev,
-      [currentQuestionIndex]: text
+      [questionIndex]: text
     }))
 
     // Update answer with text using normalized type
-    handleAnswerSelect({ text }, currentQuestion.type || 'WRITING')
-  }, [currentQuestionIndex, handleAnswerSelect, currentQuestion.type])
+    const question = questions[questionIndex]
+    handleAnswerSelect({ text }, question?.type || 'WRITING', questionIndex)
+  }, [currentQuestionIndex, handleAnswerSelect, questions])
 
   // 🔄 Navigation between questions
   const goToQuestion = (index: number) => {
@@ -482,10 +495,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   value={answerIndex}
                   checked={currentAnswer === question.answers[answerIndex]}
                   onChange={() => {
-                    const oldIndex = currentQuestionIndex;
-                    setCurrentQuestionIndex(questionIndex);
-                    handleAnswerSelect(question.answers[answerIndex], question.type || '1A');
-                    setCurrentQuestionIndex(oldIndex);
+                    handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex);
                   }}
                   className="mt-1"
                 />
@@ -536,10 +546,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   value={answerIndex}
                   checked={Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])}
                   onChange={() => {
-                    const oldIndex = currentQuestionIndex;
-                    setCurrentQuestionIndex(questionIndex);
-                    handleAnswerSelect(question.answers[answerIndex], question.type || '2A');
-                    setCurrentQuestionIndex(oldIndex);
+                    handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex);
                   }}
                   className="mt-1"
                 />
@@ -581,10 +588,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 placeholder="Nhập câu trả lời..."
                 value={currentAnswer || ''}
                 onChange={(e) => {
-                  const oldIndex = currentQuestionIndex;
-                  setCurrentQuestionIndex(questionIndex);
-                  handleAnswerSelect(e.target.value, question.type || 'FORM');
-                  setCurrentQuestionIndex(oldIndex);
+                  handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
                 }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
               />
@@ -619,10 +623,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <MathEditor
                 value={writingTexts[questionIndex] || currentAnswer?.text || ''}
                 onChange={(value) => {
-                  const oldIndex = currentQuestionIndex;
-                  setCurrentQuestionIndex(questionIndex);
-                  handleWritingTextChange(value);
-                  setCurrentQuestionIndex(oldIndex);
+                  handleWritingTextChange(value, questionIndex);
                 }}
                 placeholder="Nhập nội dung bài làm... Sử dụng $công thức$ cho toán học"
               />
@@ -637,10 +638,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx"
                 onChange={(e) => {
                   if (e.target.files) {
-                    const oldIndex = currentQuestionIndex;
-                    setCurrentQuestionIndex(questionIndex);
-                    handleFileUpload(e.target.files);
-                    setCurrentQuestionIndex(oldIndex);
+                    handleFileUpload(e.target.files, questionIndex);
                   }
                 }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
@@ -867,7 +865,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-blue-700 text-sm font-medium">
-                📝 Câu hỏi nhiều đáp án đúng - Chọn tối đa {currentQuestion.answers?.length || 2} đáp án
+                📝 Câu hỏi nhiều đáp án đúng - Chọn tối đa 2 đáp án
               </span>
             </div>
             

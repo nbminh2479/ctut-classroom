@@ -252,23 +252,6 @@ export default function TestResultPage() {
             Quay lại
           </button>
           
-          {/* Nút Làm lại - Hiển thị khi cho phép làm lại */}
-          {user?.role === 'student' && (
-            (result.maxAttempts === -1 || (result.attemptCount < result.maxAttempts)) && (
-              <button
-                onClick={() => router.push(`/take-test/${result.testId}`)}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
-              >
-                🔄 Làm lại
-                {result.maxAttempts > 0 && (
-                  <span className="text-xs bg-blue-500 px-2 py-0.5 rounded">
-                    ({result.attemptCount}/{result.maxAttempts})
-                  </span>
-                )}
-              </button>
-            )
-          )}
-          
           <div>
             <h1 className="text-2xl font-bold text-gray-800">{result.testTitle}</h1>
             <p className="text-gray-600">Chi tiết kết quả bài kiểm tra</p>
@@ -346,8 +329,28 @@ export default function TestResultPage() {
                 <div>{formatDate(result.endTime)}</div>
               </div>
               <div>
-                <span className="font-medium">Lần làm thứ:</span>
-                <div>{result.attemptNumber}</div>
+                <div className="flex items-center gap-3">
+                  <div>
+                    <span className="font-medium">Lần làm thứ:</span>
+                    <div>{result.attemptNumber}</div>
+                  </div>
+                  <button
+                    onClick={() => router.push(`/take-test/${result.testId}`)}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium shadow-md"
+                  >
+                    Làm lại lần
+                    {result.maxAttempts > 0 && (
+                      <span className="bg-blue-500 px-2 py-1 rounded">
+                        {result.attemptCount}/{result.maxAttempts}
+                      </span>
+                    )}
+                    {result.maxAttempts === -1 && (
+                      <span className="bg-blue-500 px-2 py-1 rounded">
+                        ∞
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
