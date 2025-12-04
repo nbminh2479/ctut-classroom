@@ -25,15 +25,6 @@ export async function POST(
       }, { status: 400 })
     }
 
-    console.log('🚀 Start test API called:', {
-      testId,
-      studentId,
-      studentName,
-      testPassword: testPassword ? '[PROVIDED]' : '[EMPTY]',
-      forceNewSession,
-      timestamp: new Date().toISOString()
-    })
-
     await client.connect()
     const db = client.db('CTUT-TEST')
     
@@ -42,18 +33,7 @@ export async function POST(
       studentId,
       testId
     }).toArray()
-    
-    console.log('🔍 Existing sessions for this student:', {
-      studentId,
-      testId,
-      sessionsCount: allSessionsForStudent.length,
-      sessions: allSessionsForStudent.map((s: any) => ({
-        sessionId: s.sessionId,
-        status: s.status,
-        createdAt: s.startTime,
-        answersCount: Object.keys(s.selectedAnswers || {}).length
-      }))
-    })
+
     
     // 1. Lấy thông tin bài test từ collection "test"
     const testConfig = await db.collection('test').findOne({ _id: new ObjectId(testId) })
@@ -64,12 +44,6 @@ export async function POST(
       }, { status: 404 })
     }
 
-    console.log('📋 Found test config:', {
-      title: testConfig.title,
-      totalQuestions: testConfig.totalQuestions,
-      duration: testConfig.duration,
-      questionsCount: testConfig.questions?.length
-    })
 
     // 1.5. Kiểm tra mật khẩu bài kiểm tra (nếu có password và được cung cấp)
     if (testConfig.password && testConfig.password.trim() !== '') {
@@ -131,28 +105,9 @@ export async function POST(
       isSubmitted: true
     })
 
-    console.log('🔍 Session restoration check:', {
-      studentId,
-      testId,
-      hasActiveSession: !!activeSession,
-      hasSubmittedBefore: !!hasSubmittedBefore,
-      sessionId: activeSession?.sessionId,
-      sessionStatus: activeSession?.status,
-      sessionQuestionCount: activeSession?.shuffledQuestions?.length,
-      cleanupCount: cleanupResult.deletedCount,
-      decision: activeSession ? 'RESTORE existing session' : hasSubmittedBefore ? 'CREATE new session (retake)' : 'CREATE new session (first time)'
-    })
+  
 
     if (activeSession) {
-      console.log('🔄 Found active session for student:', {
-        studentId,
-        testId,
-        sessionId: activeSession.sessionId,
-        questionsCount: activeSession.shuffledQuestions?.length || 0,
-        selectedAnswersCount: Object.keys(activeSession.selectedAnswers || {}).length,
-        status: activeSession.status
-      })
-      
       // Cập nhật thời gian truy cập
       await db.collection('test_restore').updateOne(
         { _id: activeSession._id },
@@ -455,12 +410,7 @@ export async function POST(
           originalAnswers.indexOf(shuffledAnswer)
         )
         
-        console.log(`🔄 Question ${index + 1} answer shuffle:`, {
-          original: originalAnswers,
-          shuffled: shuffledAnswers,
-          mapping: answerMapping,
-          correctAnswer: question.correctAnswer
-        })
+      
 
         return {
           _id: question._id || `temp_${index}`,
@@ -602,11 +552,7 @@ function shuffleArrayRandom<T>(array: T[]): T[] {
     }
   }
   
-  console.log('🎲 TRUE RANDOM shuffle applied:', {
-    originalLength: array.length,
-    shuffledLength: shuffled.length,
-    entropy: 'Max randomness - different every attempt'
-  })
+
   
   return shuffled
 }

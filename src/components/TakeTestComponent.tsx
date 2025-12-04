@@ -1277,28 +1277,42 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 {renderQuestionContent()}
 
                 {/* Navigation buttons - Single question view with mobile responsive */}
-                <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mt-6 pt-6 border-t border-blue-100">
-                  <button
-                    onClick={() => goToQuestion(currentQuestionIndex - 1)}
-                    disabled={currentQuestionIndex === 0}
-                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
-                      currentQuestionIndex === 0
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
-                    }`}
-                  >
-                    <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
-                  </button>
+                <div className="flex flex-col gap-3 mt-6 pt-6 border-t border-blue-100">
+                  <div className="flex justify-between items-center gap-2">
+                    <button
+                      onClick={() => goToQuestion(currentQuestionIndex - 1)}
+                      disabled={currentQuestionIndex === 0}
+                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
+                        currentQuestionIndex === 0
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                      }`}
+                    >
+                      <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
+                    </button>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
-                    <span className="text-xs sm:text-sm font-medium text-gray-600 bg-white px-3 py-2 rounded-lg shadow-sm text-center">
+                    <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
                       {currentQuestionIndex + 1} / {totalQuestions}
                     </span>
-                    
+
+                    <button
+                      onClick={() => goToQuestion(currentQuestionIndex + 1)}
+                      disabled={currentQuestionIndex === totalQuestions - 1}
+                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
+                        currentQuestionIndex === totalQuestions - 1
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center">
                     <button
                       onClick={() => setShowSubmitConfirm(true)}
                       disabled={isSubmitting}
-                      className={`px-4 sm:px-6 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
+                      className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
                         isSubmitting
                           ? 'bg-gray-400 cursor-not-allowed'
                           : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
@@ -1307,18 +1321,6 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       📤 Nộp bài
                     </button>
                   </div>
-
-                  <button
-                    onClick={() => goToQuestion(currentQuestionIndex + 1)}
-                    disabled={currentQuestionIndex === totalQuestions - 1}
-                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
-                      currentQuestionIndex === totalQuestions - 1
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
-                    }`}
-                  >
-                    <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -1348,28 +1350,43 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               
               {/* Page navigation and submit - Multiple questions view with mobile responsive */}
               <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-lg">
-                <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-                  <button
-                    onClick={() => goToPage(currentPageIndex - 1)}
-                    disabled={currentPageIndex === 0}
-                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
-                      currentPageIndex === 0
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
-                    }`}
-                  >
-                    <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
-                  </button>
-                  
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
-                    <span className="text-xs sm:text-sm font-medium text-gray-600 bg-white px-3 py-2 rounded-lg shadow-sm text-center">
+                <div className="flex flex-col gap-3">
+                  <div className="flex justify-between items-center gap-2">
+                    <button
+                      onClick={() => goToPage(currentPageIndex - 1)}
+                      disabled={currentPageIndex === 0}
+                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
+                        currentPageIndex === 0
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                      }`}
+                    >
+                      <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
+                    </button>
+
+                    <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
                       Trang {currentPageIndex + 1}/{Math.ceil(totalQuestions / questionsPerPage)}
                     </span>
                     
                     <button
+                      onClick={() => goToPage(currentPageIndex + 1)}
+                      disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
+                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
+                        currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">Trang sau</span>
+                      <span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center">
+                    <button
                       onClick={() => setShowSubmitConfirm(true)}
                       disabled={isSubmitting}
-                      className={`px-4 sm:px-6 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
+                      className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
                         isSubmitting
                           ? 'bg-gray-400 cursor-not-allowed'
                           : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
@@ -1378,19 +1395,6 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       📤 Nộp bài
                     </button>
                   </div>
-                  
-                  <button
-                    onClick={() => goToPage(currentPageIndex + 1)}
-                    disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
-                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
-                      currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
-                    }`}
-                  >
-                    <span className="hidden sm:inline">Trang sau</span>
-                    <span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
-                  </button>
                 </div>
               </div>
             </div>

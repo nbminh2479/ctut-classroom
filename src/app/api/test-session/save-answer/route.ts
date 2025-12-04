@@ -25,12 +25,7 @@ export async function POST(request: NextRequest) {
       currentQuestionIndex 
     } = await request.json()
 
-    // 🖼️ Process images in answer content first - convert base64 to GridFS
-    console.log('🖼️ Processing answer for images:', {
-      selectedAnswer: typeof selectedAnswer === 'string' ? selectedAnswer.substring(0, 100) + '...' : selectedAnswer,
-      hasBase64: typeof selectedAnswer === 'string' && selectedAnswer.includes('data:image/')
-    })
-
+   
     const processedAnswer = await processAnswerImages(selectedAnswer, {
       studentId,
       testId,
