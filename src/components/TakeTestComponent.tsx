@@ -483,12 +483,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
-                className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
                   currentAnswer === question.answers[answerIndex]
-                    ? 'bg-blue-50 border-blue-300'
-                    : 'border-gray-200'
+                    ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-400 shadow-md'
+                    : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/30'
                 }`}
               >
+                <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                  currentAnswer === question.answers[answerIndex]
+                    ? 'border-blue-500 bg-blue-500'
+                    : 'border-gray-300'
+                }`}>
+                  {currentAnswer === question.answers[answerIndex] && (
+                    <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                  )}
+                </div>
                 <input
                   type="radio"
                   name={`question-${questionIndex}`}
@@ -497,10 +506,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   onChange={() => {
                     handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex);
                   }}
-                  className="mt-1"
+                  className="hidden"
                 />
-                <div className="flex-1 text-gray-800 select-none">
-                  {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(question.answers[answerIndex])}
+                <div className="flex-1 text-gray-800 select-none font-medium">
+                  <span className="inline-flex items-center justify-center w-6 h-6 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg text-xs font-bold mr-2">
+                    {String.fromCharCode(65 + answerIndex)}
+                  </span>
+                  {renderHTMLContent(question.answers[answerIndex])}
                 </div>
               </label>
             ))}
@@ -523,10 +535,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               </div>
             )}
             
-            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <span className="text-blue-700 text-sm font-medium">
-                📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
-              </span>
+            <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-xl shadow-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">📋</span>
+                <span className="text-blue-700 text-sm font-bold">
+                  Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án (tối đa 2)
+                </span>
+              </div>
             </div>
             
             <div className="space-y-3">
@@ -535,12 +550,23 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
-                className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
                   Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
-                    ? 'bg-green-50 border-green-300'
-                    : 'border-gray-200'
+                    ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-400 shadow-md'
+                    : 'border-gray-200 hover:border-green-300 hover:bg-green-50/30'
                 }`}
               >
+                <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                  Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                    ? 'border-green-500 bg-green-500'
+                    : 'border-gray-300'
+                }`}>
+                  {Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex]) && (
+                    <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
+                      <path d="M5 13l4 4L19 7"></path>
+                    </svg>
+                  )}
+                </div>
                 <input
                   type="checkbox"
                   value={answerIndex}
@@ -548,10 +574,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   onChange={() => {
                     handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex);
                   }}
-                  className="mt-1"
+                  className="hidden"
                 />
-                <div className="flex-1 text-gray-800 select-none">
-                  {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(question.answers[answerIndex])}
+                <div className="flex-1 text-gray-800 select-none font-medium">
+                  <span className="inline-flex items-center justify-center w-6 h-6 bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-lg text-xs font-bold mr-2">
+                    {String.fromCharCode(65 + answerIndex)}
+                  </span>
+                  {renderHTMLContent(question.answers[answerIndex])}
                 </div>
               </label>
             ))}
@@ -574,13 +603,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               </div>
             )}
             
-            <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <span className="text-green-700 text-sm font-medium">
-                📝 Câu hỏi điền form - Vui lòng điền thông tin
-              </span>
+            <div className="mb-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl shadow-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">📝</span>
+                <span className="text-green-700 text-sm font-bold">
+                  Câu hỏi điền form - Vui lòng điền thông tin
+                </span>
+              </div>
             </div>
             <div className="space-y-2">
-              <label className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-semibold text-gray-700">
                 Câu trả lời của bạn:
               </label>
               <input
@@ -590,7 +622,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 onChange={(e) => {
                   handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 bg-white shadow-sm"
               />
             </div>
           </div>
@@ -1060,12 +1092,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6">
       {/* Header với thông tin timer và progress */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-blue-100">
         <div className="flex items-center gap-4">
-          <h1 className="text-xl font-bold text-gray-800">{sessionData.testTitle}</h1>
-          <span className="px-2 py-1 text-sm border rounded">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-md">
+              📝
+            </div>
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{sessionData.testTitle}</h1>
+              <span className="text-xs text-gray-500">Bài kiểm tra trực tuyến</span>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 text-sm bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-lg shadow-sm font-medium">
             {viewMode === 'single' 
               ? `Câu ${currentQuestionIndex + 1}/${totalQuestions}`
               : `Trang ${currentPageIndex + 1}/${Math.ceil(totalQuestions / questionsPerPage)}`
@@ -1073,23 +1114,35 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           </span>
           
           {/* 🎨 View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-white rounded-lg p-1 shadow-sm border">
+          <div className="flex items-center gap-1 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl p-1 shadow-md border border-gray-200">
             <button
-              onClick={() => setViewMode('single')}
-              className={`px-3 py-1 rounded text-sm font-medium transition-all duration-200 ${
+              onClick={() => {
+                setViewMode('single')
+                // Giữ nguyên vị trí câu hiện tại
+              }}
+              className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${
                 viewMode === 'single' 
-                  ? 'bg-blue-500 text-white shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
               }`}
             >
               📄 1 câu
             </button>
             <button
-              onClick={() => setViewMode('multiple')}
-              className={`px-3 py-1 rounded text-sm font-medium transition-all duration-200 ${
+              onClick={() => {
+                setViewMode('multiple')
+                // Scroll đến câu hiện tại sau khi chuyển mode
+                setTimeout(() => {
+                  const currentQuestionElement = document.getElementById(`question-${currentQuestionIndex}`)
+                  if (currentQuestionElement) {
+                    currentQuestionElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }
+                }, 100)
+              }}
+              className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${
                 viewMode === 'multiple' 
-                  ? 'bg-blue-500 text-white shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
               }`}
             >
               📋 5 câu
@@ -1099,57 +1152,84 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         
         <div className="flex items-center gap-4">
           {/* Progress */}
-          <div className="text-sm text-gray-600">
-            {answeredCount}/{totalQuestions} câu đã làm ({progressPercent}%)
+          <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
+            <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-sm">
+              {progressPercent}%
+            </div>
+            <div className="text-xs sm:text-sm font-medium text-gray-700">
+              <div>{answeredCount}/{totalQuestions} câu</div>
+            </div>
           </div>
           
           {/* Timer */}
-          <div className={`px-3 py-1 rounded-lg font-mono text-lg ${
-            timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+          <div className={`px-4 py-2 rounded-xl font-mono text-base sm:text-lg font-bold shadow-lg border-2 ${
+            timeRemaining <= 300 
+              ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-red-300 animate-pulse' 
+              : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white border-green-300'
           }`}>
             ⏰ {formatTime(timeRemaining)}
           </div>
         </div>
       </div>
 
-      {/* Save status indicators */}
-      {lastSaved && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-          <div className="flex items-center gap-2 text-green-700">
-            <span>✅</span>
-            <span>Đã lưu lúc {lastSaved.toLocaleTimeString('vi-VN')}</span>
-          </div>
-        </div>
-      )}
+    
 
       {saveError && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <div className="flex items-center gap-2 text-red-700">
-            <span>⚠️</span>
-            <span>Lỗi lưu đáp án: {saveError}. Hệ thống đang thử lại...</span>
+        <div className="mb-4 p-4 bg-gradient-to-r from-red-50 to-pink-50 border border-red-300 rounded-xl shadow-md">
+          <div className="flex items-center gap-3 text-red-700">
+            <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white text-lg animate-bounce">⚠</div>
+            <span className="font-medium">Lỗi lưu đáp án: {saveError}. Hệ thống đang thử lại...</span>
           </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Question navigation sidebar - Sticky when in multiple view */}
+        {/* Question navigation sidebar - Sticky on all screen sizes */}
         <div className="lg:col-span-1">
-          <div className={`bg-white border rounded-lg ${viewMode === 'multiple' ? 'lg:sticky lg:top-4' : ''}`}>
-            <div className="p-4 border-b">
-              <h3 className="text-sm font-medium">Danh sách câu hỏi</h3>
-            </div>
-            <div className="p-4">
-              <div className="grid grid-cols-5 lg:grid-cols-3 gap-2 max-h-96 overflow-y-auto">
+          <div className="sticky top-2 z-10 bg-white/90 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg">
+            {/* Collapsible header for mobile */}
+            <button
+              onClick={() => {
+                const sidebar = document.getElementById('question-sidebar-content');
+                if (sidebar) {
+                  sidebar.classList.toggle('hidden');
+                }
+              }}
+              className="w-full p-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-2xl lg:cursor-default"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                  <span className="text-lg">📋</span>
+                  Danh sách câu hỏi
+                </h3>
+                <span className="lg:hidden text-gray-600">
+                  <svg className="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </span>
+              </div>
+            </button>
+            <div id="question-sidebar-content" className="hidden lg:block p-4">
+              <div className="grid grid-cols-5 lg:grid-cols-3 gap-3 max-h-[50vh] lg:max-h-96 overflow-y-auto p-1">
                 {questions.map((_, index) => (
                   <button
                     key={index}
-                    onClick={() => goToQuestion(index)}
-                    className={`w-8 h-8 rounded text-sm font-medium transition-colors ${
+                    onClick={() => {
+                      goToQuestion(index);
+                      // Auto collapse on mobile after selection
+                      if (window.innerWidth < 1024) {
+                        const sidebar = document.getElementById('question-sidebar-content');
+                        if (sidebar) {
+                          sidebar.classList.add('hidden');
+                        }
+                      }
+                    }}
+                    className={`w-11 h-11 rounded-lg text-sm font-bold transition-all duration-300 transform hover:scale-105 shadow-sm flex items-center justify-center ${
                       index === currentQuestionIndex
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg ring-2 ring-blue-300 scale-105'
                         : selectedAnswers[index]
-                        ? 'bg-green-100 text-green-700 border border-green-300'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        ? 'bg-gradient-to-br from-green-400 to-emerald-500 text-white shadow-md'
+                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600 hover:from-gray-200 hover:to-gray-300'
                     }`}
                   >
                     {index + 1}
@@ -1157,18 +1237,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 ))}
               </div>
               
-              <div className="mt-4 space-y-2 text-xs text-gray-600">
+              <div className="mt-4 p-3 space-y-2.5 text-xs bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl border border-blue-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-blue-600 rounded"></div>
-                  <span>Câu hiện tại</span>
+                  <div className="w-5 h-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg shadow-sm"></div>
+                  <span className="font-medium text-gray-700">Câu hiện tại</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-green-100 border border-green-300 rounded"></div>
-                  <span>Đã làm</span>
+                  <div className="w-5 h-5 bg-gradient-to-br from-green-400 to-emerald-500 rounded-lg shadow-sm"></div>
+                  <span className="font-medium text-gray-700">Đã làm</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-gray-100 rounded"></div>
-                  <span>Chưa làm</span>
+                  <div className="w-5 h-5 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg shadow-sm"></div>
+                  <span className="font-medium text-gray-700">Chưa làm</span>
                 </div>
               </div>
             </div>
@@ -1179,40 +1259,50 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         <div className="lg:col-span-3">
           {viewMode === 'single' ? (
             /* Single Question View */
-            <div className="bg-white border rounded-lg">
-              <div className="p-4 border-b">
-                <h3 className="text-lg font-medium mb-3">
-                  Câu {currentQuestionIndex + 1}: 
-                </h3>
-                <div className="text-gray-800">
+            <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                    {currentQuestionIndex + 1}
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                    Câu {currentQuestionIndex + 1}
+                  </h3>
+                </div>
+                <div className="text-gray-800 text-base leading-relaxed">
                   {renderHTMLContent(currentQuestion.question)}
                 </div>
               </div>
-              <div className="p-4">
+              <div className="p-5 sm:p-6 bg-gradient-to-br from-white to-blue-50/30">
                 {renderQuestionContent()}
 
-                {/* Navigation buttons */}
-                <div className="flex justify-between items-center mt-6 pt-4 border-t">
+                {/* Navigation buttons - Single question view with mobile responsive */}
+                <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mt-6 pt-6 border-t border-blue-100">
                   <button
                     onClick={() => goToQuestion(currentQuestionIndex - 1)}
                     disabled={currentQuestionIndex === 0}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
                       currentQuestionIndex === 0
-                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
                     }`}
                   >
-                    ← Câu trước
+                    <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
                   </button>
 
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
+                    <span className="text-xs sm:text-sm font-medium text-gray-600 bg-white px-3 py-2 rounded-lg shadow-sm text-center">
                       {currentQuestionIndex + 1} / {totalQuestions}
                     </span>
                     
                     <button
                       onClick={() => setShowSubmitConfirm(true)}
-                      className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 shadow-md transition-all duration-200"
+                      disabled={isSubmitting}
+                      className={`px-4 sm:px-6 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
+                        isSubmitting
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                      }`}
                     >
                       📤 Nộp bài
                     </button>
@@ -1221,13 +1311,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <button
                     onClick={() => goToQuestion(currentQuestionIndex + 1)}
                     disabled={currentQuestionIndex === totalQuestions - 1}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
                       currentQuestionIndex === totalQuestions - 1
-                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
                     }`}
                   >
-                    Câu sau →
+                    <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
                   </button>
                 </div>
               </div>
@@ -1236,44 +1326,54 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             /* Multiple Questions View */
             <div className="space-y-6">
               {getCurrentPageQuestions().map((question) => (
-                <div key={question.absoluteIndex} className="bg-white border rounded-lg shadow-sm">
-                  <div className="p-4 border-b bg-gray-50">
-                    <h3 className="text-lg font-medium mb-3">
-                      Câu {question.absoluteIndex + 1}: 
-                    </h3>
-                    <div className="text-gray-800">
+                <div key={question.absoluteIndex} id={`question-${question.absoluteIndex}`} className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                  <div className="p-4 sm:p-5 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-md text-sm">
+                        {question.absoluteIndex + 1}
+                      </div>
+                      <h3 className="text-base sm:text-lg font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                        Câu {question.absoluteIndex + 1}
+                      </h3>
+                    </div>
+                    <div className="text-sm sm:text-base text-gray-800 leading-relaxed">
                       {renderHTMLContent(question.question)}
                     </div>
                   </div>
-                  <div className="p-4">
+                  <div className="p-4 sm:p-5 bg-gradient-to-br from-white to-blue-50/30">
                     {renderQuestionContentForIndex(question.absoluteIndex)}
                   </div>
                 </div>
               ))}
               
-              {/* Page navigation and submit */}
-              <div className="bg-white border rounded-lg p-4">
-                <div className="flex justify-between items-center">
+              {/* Page navigation and submit - Multiple questions view with mobile responsive */}
+              <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-lg">
+                <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
                   <button
                     onClick={() => goToPage(currentPageIndex - 1)}
                     disabled={currentPageIndex === 0}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
                       currentPageIndex === 0
-                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
                     }`}
                   >
-                    ← Trang trước
+                    <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
                   </button>
                   
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
+                    <span className="text-xs sm:text-sm font-medium text-gray-600 bg-white px-3 py-2 rounded-lg shadow-sm text-center">
                       Trang {currentPageIndex + 1}/{Math.ceil(totalQuestions / questionsPerPage)}
                     </span>
                     
                     <button
                       onClick={() => setShowSubmitConfirm(true)}
-                      className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 shadow-md transition-all duration-200"
+                      disabled={isSubmitting}
+                      className={`px-4 sm:px-6 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
+                        isSubmitting
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                      }`}
                     >
                       📤 Nộp bài
                     </button>
@@ -1282,13 +1382,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <button
                     onClick={() => goToPage(currentPageIndex + 1)}
                     disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${
+                    className={`flex-1 sm:flex-none px-4 sm:px-5 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-md ${
                       currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
-                        ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
                     }`}
                   >
-                    Trang sau →
+                    <span className="hidden sm:inline">Trang sau</span>
+                    <span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
                   </button>
                 </div>
               </div>
@@ -1302,23 +1403,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Glassmorphism background overlay */}
           <div 
-            className="absolute inset-0 bg-gradient-to-br from-blue-400/30 via-purple-500/20 to-pink-500/30 backdrop-blur-md"
+            className="absolute inset-0 bg-gradient-to-br from-slate-500/30 via-blue-500/20 to-indigo-500/30 backdrop-blur-md"
             onClick={() => setShowSubmitConfirm(false)}
           />
           
           {/* Modal content with glassmorphism */}
-          <div className="relative bg-white/20 backdrop-blur-xl border border-white/30 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+          <div className="relative bg-white/90 backdrop-blur-xl border border-blue-200/50 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
             {/* Gradient background overlay */}
-            <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/40 via-indigo-50/20 to-transparent" />
             
             {/* Content */}
             <div className="relative z-10">
               {/* Header with gradient */}
-              <div className="p-6 border-b border-white/20 bg-gradient-to-r from-blue-500/10 to-purple-500/10">
+              <div className="p-6 border-b border-blue-200/30 bg-gradient-to-r from-blue-500/10 to-indigo-500/10">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-green-500/20 rounded-full">
-                    <span className="text-2xl">📤</span>
-                  </div>
+                  
                   <h3 className="text-xl font-bold text-gray-800">
                     Xác nhận nộp bài
                   </h3>
@@ -1328,7 +1427,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {/* Body */}
               <div className="p-6">
                 {/* Stats card */}
-                <div className="mb-6 p-4 bg-white/30 backdrop-blur-sm rounded-xl border border-white/20">
+                <div className="mb-6 p-4 bg-white/50 backdrop-blur-sm rounded-xl border border-blue-200/30">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className="text-2xl">📊</span>
@@ -1378,7 +1477,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <div className="flex gap-3">
                   <button
                     onClick={() => setShowSubmitConfirm(false)}
-                    className="flex-1 px-6 py-3 bg-white/30 backdrop-blur-sm border border-white/40 text-gray-700 rounded-xl hover:bg-white/40 transition-all duration-200 font-medium"
+                    className="flex-1 px-6 py-3 bg-white/60 backdrop-blur-sm border border-blue-200/40 text-gray-700 rounded-xl hover:bg-white/70 transition-all duration-200 font-medium"
                   >
                     ❌ Hủy
                   </button>
@@ -1415,6 +1514,22 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         message={modal.message}
         onConfirm={modal.onConfirm}
       />
+
+      {/* Loading overlay when submitting */}
+      {isSubmitting && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl p-8 shadow-2xl max-w-md mx-4 text-center">
+            <div className="mb-4 flex justify-center">
+              <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+            </div>
+            <h3 className="text-xl font-bold text-gray-800 mb-2">Đang nộp bài...</h3>
+            <p className="text-gray-600 text-sm">
+              Vui lòng đợi trong giây lát. Không tắt trang này.
+            </p>
+          </div>
+        </div>
+      )}
+      </div>
     </div>
   )
 }

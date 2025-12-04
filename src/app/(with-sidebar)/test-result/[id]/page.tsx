@@ -33,15 +33,15 @@ const renderContentWithImages = (content: string | any) => {
         }
       }
 
-      // Add the image
+      // Add the image with responsive sizing
       const imgSrc = match[1]
       parts.push(
         <img
           key={`img-${match.index}`}
           src={imgSrc}
           alt="Answer Image"
-          className="inline-block max-w-full h-auto rounded border shadow-sm my-1 mr-2"
-          style={{ maxHeight: '150px' }}
+          className="inline-block max-w-full sm:max-w-xs h-auto rounded border shadow-sm my-1 mr-2"
+          style={{ maxHeight: '120px' }}
           onError={(e) => {
             console.error('Failed to load image:', imgSrc)
             ;(e.target as HTMLImageElement).style.display = 'none'
@@ -69,11 +69,13 @@ const renderContentWithImages = (content: string | any) => {
 
 interface Question {
   _id: string
-  questionText: string
-  question: string
-  answer: string[]
-  correctAnswer: string
+  questionText?: string
+  question?: string
+  answers?: string[] // Từ shuffledQuestions
+  answer?: string[] // Fallback
+  correctAnswer: string | string[]
   type: string
+  image?: string
 }
 
 interface TestResult {
@@ -109,6 +111,8 @@ export default function TestResultPage() {
   const [result, setResult] = useState<TestResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const questionsPerPage = 10
 
   useEffect(() => {
     console.log('🔍 Test result page - User info:', {
@@ -144,8 +148,16 @@ export default function TestResultPage() {
           attemptCount: data.result.attemptCount,
           attemptNumber: data.result.attemptNumber,
           canRetake: data.result.maxAttempts === -1 || data.result.attemptCount < data.result.maxAttempts,
-          userRole: user?.role
+          userRole: user?.role,
+          questionsCount: data.result.questions?.length || 0
         })
+        
+        // *** Đảm bảo questions luôn là array ***
+        if (data.result) {
+          data.result.questions = data.result.questions || []
+          data.result.answers = data.result.answers || []
+        }
+        
         setResult(data.result)
       } else {
         const errorData = await response.json()
@@ -175,16 +187,8 @@ export default function TestResultPage() {
   ) || false
 
   const getAnswerStatus = (question: Question, userAnswer: string) => {
-    // Lấy đáp án đúng
-    let correctAnswerContent = question.correctAnswer
-    if (question.correctAnswer && question.answer) {
-      if (["A", "B", "C", "D"].includes(question.correctAnswer)) {
-        const letterIndex = question.correctAnswer.charCodeAt(0) - 65
-        if (letterIndex >= 0 && letterIndex < question.answer.length) {
-          correctAnswerContent = question.answer[letterIndex]
-        }
-      }
-    }
+    // Lấy đáp án đúng - đã có sẵn trong shuffledQuestions
+    const correctAnswerContent = question.correctAnswer
 
     return {
       isCorrect: userAnswer && correctAnswerContent && 
@@ -358,22 +362,31 @@ export default function TestResultPage() {
 
         {/* Questions Review */}
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <h2 className="text-xl font-semibold text-gray-800">Chi tiết từng câu hỏi</h2>
-            <div className="text-sm text-gray-600 bg-blue-50 px-3 py-1 rounded-lg">
-              Hiển thị {result.questions.length} câu đã trả lời / {result.totalQuestions} câu tổng cộng
+            <div className="flex items-center gap-3">
+              <div className="text-sm text-gray-600 bg-blue-50 px-3 py-1 rounded-lg">
+                Trang {currentPage} / {Math.ceil((result.questions?.length || 0) / questionsPerPage)}
+              </div>
+              <div className="text-sm text-gray-600 bg-blue-50 px-3 py-1 rounded-lg">
+                {result.questions?.length || 0} / {result.totalQuestions} câu
+              </div>
             </div>
           </div>
           
-          {result.questions.length === 0 ? (
+          {(!result.questions || result.questions.length === 0) ? (
             <div className="bg-white rounded-4xl shadow-md border border-gray-200 p-12 text-center">
               <MdWarning size={48} className="mx-auto text-yellow-500 mb-4" />
               <h3 className="text-lg font-medium text-gray-800 mb-2">Chưa có câu trả lời</h3>
               <p className="text-gray-600">Bạn chưa trả lời câu hỏi nào trong bài kiểm tra này.</p>
             </div>
           ) : (
-            result.questions.map((question, index) => {
-              const userAnswer = result.answers.find(a => a.questionId === question._id)
+            <>
+            {(result.questions || [])
+              .slice((currentPage - 1) * questionsPerPage, currentPage * questionsPerPage)
+              .map((question, idx) => {
+              const index = (currentPage - 1) * questionsPerPage + idx
+              const userAnswer = result.answers?.find(a => a.questionId === question._id)
               const answerStatus = getAnswerStatus(question, userAnswer?.selectedAnswer || '')
               const isEssayQuestion = question.type?.toUpperCase() === 'WRITING'
               
@@ -416,9 +429,14 @@ export default function TestResultPage() {
                           </div>
                         </div>
                       ) : (
-                        /* Hiển thị cho câu trắc nghiệm - chỉ hiển thị đáp án nếu không có câu tự luận */
+                        /* Hiển thị cho câu trắc nghiệm */
                         <div className="space-y-2">
-                        {hasEssayQuestions ? (
+                        {!userAnswer ? (
+                          /* Chưa trả lời */
+                          <div className="p-4 bg-yellow-50 border-2 border-yellow-300 rounded-lg">
+                            <p className="text-yellow-700 font-medium">⚠️ Bạn chưa trả lời câu này</p>
+                          </div>
+                        ) : hasEssayQuestions ? (
                           /* Khi có câu tự luận - chỉ hiển thị đáp án đã chọn */
                           <div className="space-y-2">
                             <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
@@ -435,7 +453,7 @@ export default function TestResultPage() {
                           </div>
                         ) : (
                           /* Khi không có câu tự luận - hiển thị đầy đủ đáp án */
-                          question.answer.map((answer, ansIndex) => {
+                          (question.answers || question.answer || []).map((answer, ansIndex) => {
                             // Handle both 1A (string) and 2A (array) question types
                             const userSelectedAnswer = userAnswer?.selectedAnswer
                             const isUserAnswer = Array.isArray(userSelectedAnswer)
@@ -451,7 +469,7 @@ export default function TestResultPage() {
                             return (
                               <div
                                 key={ansIndex}
-                                className={`p-3 rounded-lg border-2 transition-colors ${
+                                className={`px-3 py-2.5 rounded-lg border-2 transition-colors ${
                                   isCorrectAnswer
                                     ? 'bg-green-50 border-green-200 text-green-800'
                                     : isUserAnswer && !isCorrectAnswer
@@ -459,42 +477,92 @@ export default function TestResultPage() {
                                     : 'bg-gray-50 border-gray-200 text-gray-700'
                                 }`}
                               >
-                                <div className="flex items-center gap-3">
-                                  <span className="font-medium">
-                                    {String.fromCharCode(65 + ansIndex)}.
-                                  </span>
-                                  <div className="flex-1">{renderContentWithImages(answer)}</div>
-                                  
-                                  {isCorrectAnswer && (
-                                    <MdCheckCircle className="text-green-600" size={20} />
-                                  )}
-                                  {isUserAnswer && !isCorrectAnswer && (
-                                    <MdCancel className="text-red-600" size={20} />
-                                  )}
-                                  {isUserAnswer && (
-                                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                                      Bạn chọn
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-start gap-2 flex-1 min-w-0">
+                                    <span className="font-medium flex-shrink-0">
+                                      {String.fromCharCode(65 + ansIndex)}.
                                     </span>
-                                  )}
+                                    <div className="flex-1">{renderContentWithImages(answer)}</div>
+                                  </div>
+                                  
+                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                    {isCorrectAnswer && (
+                                      <MdCheckCircle className="text-green-600" size={20} />
+                                    )}
+                                    {isUserAnswer && !isCorrectAnswer && (
+                                      <MdCancel className="text-red-600" size={20} />
+                                    )}
+                                    {isUserAnswer && (
+                                      <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded whitespace-nowrap">
+                                        Bạn chọn
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                             )
                           })
                         )}
-                        
-                        {!hasEssayQuestions && !userAnswer?.selectedAnswer && (
-                          <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <p className="text-yellow-800 text-sm">Bạn chưa trả lời câu này</p>
-                          </div>
-                        )}
-                      </div>
+                        </div>
                       )}
                     </div>
                   </div>
                 </div>
               )
             })
+          }
+          
+          {/* Pagination */}
+          {result.questions && result.questions.length > questionsPerPage && (
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-2 sm:gap-3 mt-8">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-full sm:w-auto px-3 sm:px-4 py-2 text-sm sm:text-base bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+              >
+                ← <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
+              </button>
+              
+              <div className="flex gap-1 flex-wrap justify-center">
+                {Array.from({ length: Math.ceil(result.questions.length / questionsPerPage) }, (_, i) => i + 1)
+                  .filter(page => {
+                    const totalPages = Math.ceil(result.questions!.length / questionsPerPage)
+                    if (totalPages <= 7) return true
+                    if (page === 1 || page === totalPages) return true
+                    if (page >= currentPage - 1 && page <= currentPage + 1) return true
+                    return false
+                  })
+                  .map((page, idx, arr) => (
+                    <React.Fragment key={page}>
+                      {idx > 0 && arr[idx - 1] !== page - 1 && (
+                        <span className="px-1 sm:px-2 py-2 text-gray-400 text-sm">...</span>
+                      )}
+                      <button
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-2 sm:px-3 py-1.5 sm:py-2 text-sm rounded-lg transition ${
+                          currentPage === page
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    </React.Fragment>
+                  ))}
+              </div>
+              
+              <button
+                onClick={() => setCurrentPage(p => Math.min(Math.ceil(result.questions!.length / questionsPerPage), p + 1))}
+                disabled={currentPage === Math.ceil(result.questions!.length / questionsPerPage)}
+                className="w-full sm:w-auto px-3 sm:px-4 py-2 text-sm sm:text-base bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+              >
+                <span className="hidden sm:inline">Trang sau</span><span className="sm:hidden">Sau</span> →
+              </button>
+            </div>
           )}
+          </>
+          )
+        }
         </div>
       </main>
     </div>

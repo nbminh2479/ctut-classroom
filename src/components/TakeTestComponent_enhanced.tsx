@@ -528,16 +528,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         </div>
       </div>
 
-      {/* Save status indicators */}
-      {lastSaved && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-          <div className="flex items-center gap-2 text-green-700">
-            <span>✅</span>
-            <span>Đã lưu lúc {lastSaved.toLocaleTimeString('vi-VN')}</span>
-          </div>
-        </div>
-      )}
-
+     
+  
       {saveError && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
           <div className="flex items-center gap-2 text-red-700">

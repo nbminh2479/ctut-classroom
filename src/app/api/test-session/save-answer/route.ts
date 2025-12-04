@@ -75,18 +75,7 @@ export async function POST(request: NextRequest) {
       return data
     }
 
-    console.log('💾 Saving answer real-time:', {
-      sessionId,
-      studentId,
-      testId,
-      questionIndex,
-      selectedAnswer: safeLog(serializedAnswer),
-      originalAnswer: safeLog(selectedAnswer),
-      currentQuestionIndex,
-      hasFiles: selectedAnswer?.files?.length > 0,
-      isArray: Array.isArray(selectedAnswer),
-      arrayLength: Array.isArray(selectedAnswer) ? selectedAnswer.length : 'N/A'
-    })
+  
 
     if (!sessionId || !studentId || !testId || questionIndex === undefined) {
       return NextResponse.json({
@@ -159,12 +148,7 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
-    console.log('✅ Answer saved successfully:', {
-      sessionId,
-      questionIndex,
-      selectedAnswer: safeLog(serializedAnswer),
-      remainingTime: newRemainingTime
-    })
+   
 
     // Return safe response without large base64 content
     const safeResponse = typeof serializedAnswer === 'string' && serializedAnswer.includes('data:image/') 

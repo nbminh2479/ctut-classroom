@@ -16,13 +16,7 @@ export async function POST(request: NextRequest) {
       submissionType = 'manual' // 'manual' hoặc 'auto' (hết thời gian)
     } = await request.json()
 
-    console.log('📤 Submitting test:', {
-      sessionId,
-      studentId,
-      testId,
-      submissionType,
-      answersCount: Object.keys(finalAnswers || {}).length
-    })
+
 
     if (!sessionId || !studentId || !testId) {
       return NextResponse.json({
@@ -84,17 +78,20 @@ export async function POST(request: NextRequest) {
     }
 
     // 3.5. 🖼️ Process all answers to convert images to UUID format for comparison
-    console.log('🖼️ Pre-checking final answers for images (base64 or img tags)...')
-    
-    // Fast check: See if any answers contain images
-    const stringifiedAnswers = JSON.stringify(finalAnswers)
-    const hasBase64Images = stringifiedAnswers.includes('data:image/')
-    const hasImgTags = stringifiedAnswers.includes('<img')
-    
+    // *** TỐI ƯU: Kiểm tra nhanh xem có image không mà không stringify toàn bộ ***
     let processedFinalAnswers: any = {}
+    let hasImages = false
     
-    if (hasBase64Images || hasImgTags) {
-      console.log(`🖼️ Images detected - base64: ${hasBase64Images}, img tags: ${hasImgTags}`)
+    // Quick check: just check first few answers
+    for (const [key, answer] of Object.entries(finalAnswers || {}).slice(0, 10)) {
+      if (typeof answer === 'string' && (answer.includes('data:image/') || answer.includes('<img'))) {
+        hasImages = true
+        break
+      }
+    }
+    
+    if (hasImages) {
+      console.log(`🖼️ Images detected - processing answers...`)
       
       for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
         try {
@@ -112,14 +109,8 @@ export async function POST(request: NextRequest) {
           
           // Then, convert <img> tags to [IMG:uuid] format for comparison
           if (typeof processedAnswer === 'string' && processedAnswer.includes('<img')) {
-            const originalAnswer = processedAnswer
-            const { formatted, imageMap } = convertAnswerToIdFormat(processedAnswer)
+            const { formatted } = convertAnswerToIdFormat(processedAnswer)
             processedAnswer = formatted
-            console.log(`🔄 Converted img tags to UUID format for question ${questionIndex}:`, {
-              before: originalAnswer.substring(0, 100),
-              after: formatted.substring(0, 100),
-              imageMapSize: Object.keys(imageMap).length
-            })
           }
           
           // Handle arrays (for 2A questions)
@@ -139,9 +130,8 @@ export async function POST(request: NextRequest) {
           processedFinalAnswers[questionIndex] = answer // Fallback to original
         }
       }
-      console.log('✅ Final answers processed for UUID format')
+      console.log('✅ Image processing complete')
     } else {
-      console.log('⚡ No images detected - skipping image processing for performance')
       processedFinalAnswers = finalAnswers
     }
 
@@ -154,14 +144,6 @@ export async function POST(request: NextRequest) {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const questionType = question.type || '1A'
-      
-      console.log(`\n🔍 Grading question ${index}:`, {
-        questionType,
-        studentAnswer: typeof studentAnswer === 'string' ? studentAnswer.substring(0, 150) : studentAnswer,
-        correctAnswer: typeof correctAnswer === 'string' ? correctAnswer.substring(0, 150) : correctAnswer,
-        studentHasImg: typeof studentAnswer === 'string' && studentAnswer.includes('<img'),
-        correctHasImg: typeof correctAnswer === 'string' && (correctAnswer.includes('<img') || correctAnswer.includes('[IMG:')),
-      })
       
       let isCorrect = false
       let partialScore = 0
@@ -179,20 +161,16 @@ export async function POST(request: NextRequest) {
         isCorrect = compareAnswers(studentAnswer, correctAnswer)
         partialScore = isCorrect ? 1 : 0
         
-        console.log(`  Result: ${isCorrect ? '✅ CORRECT' : '❌ WRONG'} (score: ${partialScore})`)
-        
         if (isCorrect) {
           correctCount++
         }
       }
 
+      // *** TỐI ƯU: Chỉ lưu thông tin cần thiết trong detailedResults ***
       detailedResults.push({
         questionIndex: index,
-        question: question.question,
-        studentAnswer: studentAnswer || null,
-        correctAnswer: correctAnswer,
         isCorrect: isCorrect,
-        partialScore: partialScore, // Add partial score to results
+        partialScore: partialScore,
         questionType: questionType
       })
     })
@@ -214,14 +192,25 @@ export async function POST(request: NextRequest) {
 
     const newAttemptCount = existingAttempt ? (existingAttempt.attemptCount || 1) + 1 : 1
     
+    // *** TỐI ƯU: Chỉ lưu thông tin tối thiểu của shuffledQuestions để giảm kích thước ***
+    const optimizedShuffledQuestions = (session.shuffledQuestions || []).map((q: any) => ({
+      _id: q._id,
+      questionText: q.questionText || q.question,
+      type: q.type,
+      answers: q.answers, // Danh sách đáp án (đã shuffle)
+      correctAnswer: q.correctAnswer,
+      image: q.image
+    }))
+    
     // Tạo thông tin attempt mới nhất
     const latestAttemptData = {
       score: score,
       percentage: percentage,
       correctAnswers: correctCount,
       totalQuestions: totalQuestions,
-        answers: processedFinalAnswers || session.selectedAnswers,
+      answers: processedFinalAnswers || session.selectedAnswers,
       detailedResults: detailedResults,
+      shuffledQuestions: optimizedShuffledQuestions, // *** LƯU DANH SÁCH CÂU HỎI TỐI ƯU ***
       startTime: startTime,
       submitTime: currentTime,
       timeSpent: timeSpent,
@@ -288,55 +277,18 @@ export async function POST(request: NextRequest) {
     // 7. Upsert vào collection testAttempt
     const attemptResult = existingAttempt 
       ? await db.collection('testAttempt').updateOne(
-          { studentId: new ObjectId(studentId), testId: new ObjectId(testId) }, // Dùng ObjectId
+          { studentId: new ObjectId(studentId), testId: new ObjectId(testId) },
           testAttemptData
         )
       : await db.collection('testAttempt').insertOne(testAttemptData)
 
-    console.log('✅ Test attempt saved:', {
-      attemptId: existingAttempt ? existingAttempt._id : (attemptResult as any).insertedId,
-      score: score,
-      correctCount: correctCount,
-      totalQuestions: totalQuestions,
-      attemptCount: newAttemptCount,
-      isNewAttempt: !existingAttempt
-    })
-
     // 8. *** CLEANUP: Xóa backup trong test_restore ***
-    // Check existing sessions before delete
-    const existingSessions = await db.collection('test_restore').find({
-      studentId: new ObjectId(studentId), // Dùng ObjectId
-      testId: testId
-    }).toArray()
-
-    console.log('🔍 Sessions before cleanup:', {
-      count: existingSessions.length,
-      testId: testId,
-      studentId: studentId,
-      sessions: existingSessions.map(s => ({
-        sessionId: s.sessionId,
-        status: s.status,
-        createdAt: s.startTime
-      }))
-    })
-
     const deleteResult = await db.collection('test_restore').deleteMany({
-      studentId: new ObjectId(studentId), // Dùng ObjectId 
+      studentId: new ObjectId(studentId),
       testId: testId
     })
 
-    console.log('🔍 Cleanup details:', {
-      studentId: studentId,
-      testId: testId,
-      testIdType: typeof testId,
-      sessionId: sessionId
-    })
-
-    console.log('🗑️ Cleanup completed:', {
-      deletedSessions: deleteResult.deletedCount,
-      studentId: studentId,
-      testId: testId
-    })
+   
 
     // 9. Trả về kết quả
     return NextResponse.json({

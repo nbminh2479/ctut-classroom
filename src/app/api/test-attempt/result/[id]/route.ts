@@ -25,8 +25,6 @@ export async function GET(
       )
     }
 
-    console.log('Fetching test result for attempt:', attemptId, 'user:', userId)
-
     const db = await connectDB()
     const attemptsCollection = db.collection('testAttempt')
     const testsCollection = db.collection('test')
@@ -35,41 +33,17 @@ export async function GET(
     const usersCollection = db.collection('users')
     const currentUser = await usersCollection.findOne({ _id: new ObjectId(userId) })
     
-    console.log('Current user info:', { 
-      userId, 
-      userRole: currentUser?.role, 
-      userName: currentUser?.username 
-    })
-    
-    // Lấy thông tin bài làm - sửa lại để phù hợp với structure mới
+    // Lấy thông tin bài làm
     let attemptQuery: any = {
       _id: new ObjectId(attemptId)
     }
     
     // Chỉ học sinh mới bị giới hạn xem kết quả của chính mình
-    // Giáo viên và admin có thể xem tất cả kết quả
     if (currentUser?.role === 'student') {
-      // Thử cả registeredUserId và studentId
       attemptQuery.$or = [
         { registeredUserId: userId },
         { studentId: new ObjectId(userId) }
       ]
-    }
-
-    console.log('Attempt query:', attemptQuery)
-    console.log('Looking in collection: testAttempt')
-
-    // Thử tìm bất kỳ document nào với attemptId này
-    const anyAttempt = await attemptsCollection.findOne({ _id: new ObjectId(attemptId) })
-    console.log('Any attempt found?', !!anyAttempt)
-    if (anyAttempt) {
-      console.log('Attempt details:', {
-        _id: anyAttempt._id,
-        registeredUserId: anyAttempt.registeredUserId,
-        isRegistered: anyAttempt.isRegistered,
-        testId: anyAttempt.testId,
-        status: anyAttempt.status
-      })
     }
 
     const attempt = await attemptsCollection.findOne(attemptQuery)
@@ -79,7 +53,7 @@ export async function GET(
         { message: 'Không tìm thấy bài làm hoặc bạn không có quyền xem' },
         { status: 404 }
       )
-    }    console.log('Found attempt:', attempt._id)
+    }
 
     // Lấy thông tin bài kiểm tra
     const test = await testsCollection.findOne({
@@ -101,14 +75,6 @@ export async function GET(
       )
     }
 
-    console.log('Test allows review, preparing result...')
-    console.log('Attempt structure:', {
-      answers: attempt.answers,
-      answersType: typeof attempt.answers,
-      isArray: Array.isArray(attempt.answers),
-      keys: attempt.answers ? Object.keys(attempt.answers) : 'no answers'
-    })
-
     // Tính thời gian làm bài
     const timeTaken = attempt.submitTime && attempt.startTime 
       ? Math.floor((new Date(attempt.submitTime).getTime() - new Date(attempt.startTime).getTime()) / 1000)
@@ -116,25 +82,39 @@ export async function GET(
 
     // Chuyển đổi answers từ object sang array format nếu cần
     let answersArray = []
+    
+    // *** QUAN TRỌNG: Sử dụng shuffledQuestions để map đúng questionId ***
+    const questionsSource = attempt.shuffledQuestions || test.questions || []
+    
     if (attempt.answers) {
       if (Array.isArray(attempt.answers)) {
         answersArray = attempt.answers
       } else if (typeof attempt.answers === 'object') {
         // Convert object {0: "answer1", 1: "answer2"} to array format
-        answersArray = Object.entries(attempt.answers).map(([questionIndex, selectedAnswer]) => ({
-          questionId: test.questions?.[parseInt(questionIndex)]?._id?.toString(),
-          selectedAnswer: selectedAnswer
-        })).filter(answer => answer.questionId)
+        // Sử dụng shuffledQuestions để lấy đúng questionId theo thứ tự đã random
+        answersArray = Object.entries(attempt.answers).map(([questionIndex, selectedAnswer]) => {
+          const question = questionsSource[parseInt(questionIndex)]
+          return {
+            questionId: question?._id?.toString() || question?._id,
+            selectedAnswer: selectedAnswer
+          }
+        }).filter(answer => answer.questionId)
       }
     }
 
-    console.log('Converted answers array:', answersArray)
-
-    // Lấy danh sách câu hỏi mà học sinh đã trả lời
-    const answeredQuestionIds = answersArray.length > 0 ? answersArray.map((answer: any) => answer.questionId) : []
-    const answeredQuestions = test.questions ? test.questions.filter((question: any) => 
-      answeredQuestionIds.includes(question._id.toString())
-    ) : []
+    // *** SỬ DỤNG SHUFFLED QUESTIONS TỪ ATTEMPT (nếu có) ***
+    let questionsToShow = []
+    
+    if (attempt.shuffledQuestions && Array.isArray(attempt.shuffledQuestions)) {
+      // Có shuffledQuestions - dùng câu hỏi đã random
+      questionsToShow = attempt.shuffledQuestions
+    } else {
+      // Không có shuffledQuestions - fallback về cách cũ
+      const answeredQuestionIds = answersArray.length > 0 ? answersArray.map((answer: any) => answer.questionId) : []
+      questionsToShow = test.questions ? test.questions.filter((question: any) => 
+        answeredQuestionIds.includes(question._id.toString())
+      ) : []
+    }
 
     // Chuẩn bị kết quả
     const result = {
@@ -156,11 +136,9 @@ export async function GET(
       warningCount: attempt.warningCount || 0,
       violations: attempt.violations || [],
       answers: answersArray,
-      questions: answeredQuestions, // Chỉ trả về câu hỏi mà học sinh đã trả lời
+      questions: questionsToShow, // Sử dụng câu hỏi đã random từ attempt
       allowReview: test.allowReview
     }
-
-    console.log('Returning result for', answeredQuestions.length, 'answered questions out of', result.totalQuestions, 'total questions')
 
     return NextResponse.json({
       result: result
