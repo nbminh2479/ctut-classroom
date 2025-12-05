@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       studentId, 
       testId,
       finalAnswers, // Object chứa tất cả đáp án cuối cùng
-      submissionType = 'manual' // 'manual' hoặc 'auto' (hết thời gian)
+      submissionType = 'manual' // 'manual' hoặc 'auto'
     } = await request.json()
 
 
