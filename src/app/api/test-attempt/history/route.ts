@@ -48,7 +48,8 @@ export async function GET(request: NextRequest) {
           updatedAt: 1,
           totalQuestions: 1,
           correctAnswers: 1,
-          percentage: 1
+          percentage: 1,
+          scoresPublished: 1 // Thêm field này
         }
       }
     ).sort({ createdAt: -1 }).toArray()
@@ -63,16 +64,22 @@ export async function GET(request: NextRequest) {
     }
 
     // Lấy thông tin chi tiết của các bài kiểm tra
-    const testIds = attempts.map(attempt => new ObjectId(attempt.testId))
+    const testIds = attempts.map(attempt => {
+      // attempt.testId có thể là ObjectId hoặc string
+      return attempt.testId instanceof ObjectId 
+        ? attempt.testId 
+        : new ObjectId(attempt.testId)
+    })
     const tests = await testsCollection.find(
       { _id: { $in: testIds } },
       { 
         projection: { 
-          title: 1, 
+          title: 1,
+          testName: 1, // Thêm field này cho backward compatibility
           description: 1,
           duration: 1,
           totalQuestions: 1,
-          allowReview: 1, // Kiểm tra có cho phép xem lại không
+          allowReview: 1,
           questions: 1
         } 
       }
@@ -85,11 +92,18 @@ export async function GET(request: NextRequest) {
       map[test._id.toString()] = test
       return map
     }, {} as Record<string, any>)
+    
     // Thêm thông tin bài kiểm tra vào kết quả
     const attemptsWithTestInfo = attempts
       .map(attempt => {
-        const test = testMap[attempt.testId]
-        if (!test) return null // Bài kiểm tra không tồn tại
+        const testIdStr = attempt.testId instanceof ObjectId 
+          ? attempt.testId.toString() 
+          : attempt.testId
+        const test = testMap[testIdStr]
+        if (!test) {
+          console.warn('Test not found for attempt:', attempt._id, 'testId:', testIdStr)
+          return null // Bài kiểm tra không tồn tại
+        }
         
         // Tính thời gian làm bài (đã có sẵn trong timeSpent)
         const timeTaken = attempt.timeSpent || 0
@@ -105,16 +119,34 @@ export async function GET(request: NextRequest) {
           status = 'terminated-cheating'
         }
 
+        // Kiểm tra xem có câu tự luận không
+        const hasEssayQuestions = test.questions?.some((q: any) => {
+          const type = (q.questionType || q.type || '1A').toUpperCase()
+          return type === 'WRITING' || type === 'FORM'
+        }) || false
+
+        // Xác định có được xem điểm không:
+        // - Bài chỉ có trắc nghiệm: luôn xem được
+        // - Bài có câu tự luận: chỉ xem được khi scoresPublished = true
+        const canViewScore = !hasEssayQuestions || attempt.scoresPublished === true
+        
+        console.log(`Attempt ${attempt._id}:`, {
+          hasEssayQuestions,
+          scoresPublished: attempt.scoresPublished,
+          canViewScore,
+          score: attempt.score
+        })
+
         return {
           _id: attempt._id,
           testId: attempt.testId,
           testTitle: test.title || test.testName || 'Bài kiểm tra',
           studentName: attempt.studentName,
-          score: attempt.score || 0,
+          score: canViewScore ? (attempt.score || 0) : null, // Ẩn điểm nếu chưa công bố
           totalQuestions: attempt.totalQuestions || test.totalQuestions || 0,
-          correctAnswers: correctAnswers,
+          correctAnswers: canViewScore ? correctAnswers : null, // Ẩn số câu đúng nếu chưa công bố
           duration: test.duration || 0,
-          timeTaken: Math.floor(timeTaken / 60), // Convert seconds to minutes
+          timeTaken: Math.floor(timeTaken / 60),
           status: status,
           startTime: attempt.startTime,
           endTime: attempt.submitTime,
@@ -123,7 +155,9 @@ export async function GET(request: NextRequest) {
           warningCount: attempt.violations?.length || 0,
           violations: attempt.violations || [],
           allowReview: test.allowReview !== undefined ? test.allowReview : true,
-          canViewDetails: test.allowReview !== false // Mặc định cho phép xem nếu không set
+          canViewDetails: canViewScore && test.allowReview !== false,
+          hasEssayQuestions: hasEssayQuestions,
+          scoresPublished: attempt.scoresPublished || false
         }
       })
       .filter(attempt => attempt !== null) // Loại bỏ những bài không tồn tại

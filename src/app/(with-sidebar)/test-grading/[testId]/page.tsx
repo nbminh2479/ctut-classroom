@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { MdArrowBack, MdCheckCircle, MdPending, MdGrade } from 'react-icons/md'
+import { MdArrowBack, MdCheckCircle, MdPending, MdGrade, MdVisibility, MdVisibilityOff, MdFileDownload } from 'react-icons/md'
 
 interface StudentAttempt {
   attemptId: string
@@ -20,6 +20,7 @@ interface TestInfo {
   title: string
   totalQuestions: number
   hasWritingQuestions: boolean
+  scoresPublished?: boolean
 }
 
 export default function TestGradingPage({ params }: { params: Promise<{ testId: string }> }) {
@@ -29,6 +30,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
   const [attempts, setAttempts] = useState<StudentAttempt[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'graded' | 'pending'>('all')
+  const [publishing, setPublishing] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     fetchTestGradingData()
@@ -66,6 +69,79 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
     router.push(`/test-grading/${testId}/student/${attemptId}`)
   }
 
+  const handlePublishScores = async () => {
+    const ungradedEssays = attempts.filter(a => a.hasEssayQuestions && !a.isGraded)
+    
+    if (ungradedEssays.length > 0) {
+      alert(`Còn ${ungradedEssays.length} bài có câu tự luận chưa được chấm. Vui lòng chấm hết trước khi hiển thị điểm.`)
+      return
+    }
+
+    const isPublished = testInfo?.scoresPublished || false
+    const action = isPublished ? 'ẩn' : 'hiển thị'
+    
+    if (!confirm(`Bạn có chắc muốn ${action} điểm cho học sinh?`)) {
+      return
+    }
+
+    try {
+      setPublishing(true)
+      const response = await fetch(`/api/test-grading/${testId}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publish: !isPublished })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        alert(data.message)
+        fetchTestGradingData()
+      } else {
+        const error = await response.json()
+        alert('Lỗi khi cập nhật: ' + error.message)
+      }
+    } catch (error) {
+      console.error('Error publishing scores:', error)
+      alert('Có lỗi xảy ra khi cập nhật trạng thái điểm')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    const ungradedEssays = attempts.filter(a => a.hasEssayQuestions && !a.isGraded)
+    
+    if (ungradedEssays.length > 0) {
+      alert(`Còn ${ungradedEssays.length} bài có câu tự luận chưa được chấm. Vui lòng chấm hết trước khi xuất file.`)
+      return
+    }
+
+    try {
+      setExporting(true)
+      const response = await fetch(`/api/test-grading/${testId}/export-excel`)
+
+      if (response.ok) {
+        const blob = await response.blob()
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `diem-${testInfo?.title || 'bai-kiem-tra'}-${new Date().toISOString().split('T')[0]}.csv`
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(url)
+        document.body.removeChild(a)
+      } else {
+        const error = await response.json()
+        alert('Lỗi khi xuất file: ' + error.message)
+      }
+    } catch (error) {
+      console.error('Error exporting excel:', error)
+      alert('Có lỗi xảy ra khi xuất file Excel')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 flex items-center justify-center">
@@ -76,6 +152,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
       </div>
     )
   }
+
+  const allGraded = attempts.every(a => !a.hasEssayQuestions || a.isGraded)
 
   return (
     <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 p-8">
@@ -91,22 +169,70 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
           </button>
           
           <div className="bg-white rounded-2xl shadow-xl p-6">
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">
-              Chấm điểm bài kiểm tra
-            </h1>
-            {testInfo && (
-              <div className="text-gray-600">
-                <p className="text-xl font-semibold">{testInfo.title}</p>
-                <p className="text-sm mt-2">
-                  Tổng số câu hỏi: {testInfo.totalQuestions} câu
-                  {testInfo.hasWritingQuestions && (
-                    <span className="ml-4 text-orange-600 font-medium">
-                      (Có câu tự luận cần chấm thủ công)
-                    </span>
-                  )}
-                </p>
+            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+              <div className="flex-1">
+                <h1 className="text-3xl font-bold text-gray-800 mb-2">
+                  Chấm điểm bài kiểm tra
+                </h1>
+                {testInfo && (
+                  <div className="text-gray-600">
+                    <p className="text-xl font-semibold">{testInfo.title}</p>
+                    <p className="text-sm mt-2">
+                      Tổng số câu hỏi: {testInfo.totalQuestions} câu
+                      {testInfo.hasWritingQuestions && (
+                        <span className="ml-4 text-orange-600 font-medium">
+                          (Có câu tự luận cần chấm thủ công)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
+              
+              {/* Action Buttons */}
+              {attempts.length > 0 && (
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={handlePublishScores}
+                    disabled={!allGraded || publishing}
+                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${
+                      allGraded && !publishing
+                        ? testInfo?.scoresPublished
+                          ? 'bg-orange-600 hover:bg-orange-700 text-white'
+                          : 'bg-green-600 hover:bg-green-700 text-white'
+                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    }`}
+                    title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
+                  >
+                    {testInfo?.scoresPublished ? (
+                      <>
+                        <MdVisibilityOff size={20} />
+                        {publishing ? 'Đang cập nhật...' : 'Ẩn điểm'}
+                      </>
+                    ) : (
+                      <>
+                        <MdVisibility size={20} />
+                        {publishing ? 'Đang cập nhật...' : 'Hiển thị điểm'}
+                      </>
+                    )}
+                  </button>
+                  
+                  <button
+                    onClick={handleExportExcel}
+                    disabled={!allGraded || exporting}
+                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${
+                      allGraded && !exporting
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    }`}
+                    title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
+                  >
+                    <MdFileDownload size={20} />
+                    {exporting ? 'Đang xuất...' : 'Xuất Excel'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

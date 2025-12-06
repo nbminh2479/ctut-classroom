@@ -155,11 +155,15 @@ export async function GET(
       pending: students.filter(s => !s.isGraded && s.hasEssayQuestions).length
     }
 
+    // Check if any attempt has scoresPublished = true
+    const scoresPublished = attempts.some(a => a.scoresPublished === true)
+
     return NextResponse.json({
       testInfo: {
         title: test.title || test.testName || 'Bài kiểm tra',
         totalQuestions: test.questions?.length || 0,
-        hasWritingQuestions
+        hasWritingQuestions,
+        scoresPublished: scoresPublished
       },
       attempts: students,
       stats
