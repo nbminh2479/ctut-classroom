@@ -129,20 +129,6 @@ const MathEditor: React.FC<MathEditorProps> = ({ value, onChange, placeholder })
     onChange(e.target.value)
   }
 
-  // Simple preview - just show the text with better formatting
-  const renderPreview = () => {
-    if (!value.trim()) return null
-    
-    return (
-      <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-        <div className="text-sm font-medium text-gray-700 mb-2">Xem trước:</div>
-        <div className="text-gray-800 whitespace-pre-wrap break-words font-serif text-lg leading-relaxed">
-          {value}
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-3">
       <div className="relative">
@@ -150,8 +136,13 @@ const MathEditor: React.FC<MathEditorProps> = ({ value, onChange, placeholder })
           ref={textareaRef}
           value={value}
           onChange={handleTextChange}
-          placeholder={placeholder || "Nhập nội dung bài làm... Sử dụng $công thức$ cho toán học"}
-          className="w-full h-40 px-3 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-vertical font-mono text-sm"
+          placeholder={placeholder || "Nhập nội dung bài làm... Sử dụng ký hiệu toán học từ bảng bên dưới"}
+          className="w-full h-40 px-3 py-2 pr-12 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-vertical text-base leading-relaxed"
+          style={{ 
+            fontFamily: 'Arial, sans-serif',
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale'
+          }}
         />
         
         {/* Math button */}
@@ -257,13 +248,10 @@ const MathEditor: React.FC<MathEditorProps> = ({ value, onChange, placeholder })
           </div>
 
           <div className="mt-3 text-xs text-purple-600">
-            <div>💡 <strong>Hướng dẫn:</strong> Click vào ký hiệu để chèn vào vị trí con trở trong văn bản</div>
+            <div>💡 <strong>Hướng dẫn:</strong> Click vào ký hiệu để chèn vào vị trí con trỏ trong văn bản</div>
           </div>
         </div>
       )}
-
-      {/* Preview */}
-      {renderPreview()}
     </div>
   )
 }

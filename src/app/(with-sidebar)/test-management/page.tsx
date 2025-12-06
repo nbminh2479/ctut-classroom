@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react'
 import { useMediaQuery } from '@mui/material'
 import { useRouter } from 'next/navigation'
-import { MdAdd, MdEdit, MdDelete, MdVisibility, MdBarChart, MdPeople, MdTimer, MdPublic, MdLock, MdWarning, MdSchedule, MdFileDownload, MdPlayArrow } from 'react-icons/md'
+import { MdAdd, MdEdit, MdDelete, MdVisibility, MdBarChart, MdPeople, MdTimer, MdPublic, MdLock, MdWarning, MdSchedule, MdFileDownload, MdPlayArrow, MdGrade } from 'react-icons/md'
 import { useAuth } from '@/app/contexts/authContext'
 import TestDetailModal from '../../components/test/testDetailModal'
 import ExportScoreComponent from '../../components/ui/exportScoreComponent'
@@ -238,6 +238,22 @@ function Page() {
     
     // Mở trong tab mới
     window.open(previewUrl, '_blank')
+  }
+
+  const handleGradeTest = (test: TestConfig) => {
+    const testId = test._id || test.id
+    router.push(`/test-grading/${testId}`)
+  }
+
+  const checkIfTestNeedsGrading = (test: TestConfig): boolean => {
+    // Kiểm tra xem test có câu tự luận không và đã kết thúc chưa
+    const now = new Date()
+    const endDate = test.endDate ? new Date(test.endDate) : null
+    const isExpired = endDate && now > endDate
+    
+    // Giả định: nếu có questions trong test config, kiểm tra type
+    // Nếu không có, phải fetch từ API hoặc dựa vào flag hasWritingQuestions
+    return isExpired // Tạm thời chỉ check đã kết thúc
   }
 
   const getTestStatus = (test: TestConfig) => {
@@ -564,6 +580,16 @@ function Page() {
                         >
                           <MdFileDownload size={18} />
                         </button>
+                        
+                        {checkIfTestNeedsGrading(test) && (
+                          <button
+                            onClick={() => handleGradeTest(test)}
+                            className="text-orange-600 hover:text-orange-800 p-1 rounded hover:bg-orange-50 transition"
+                            title="Chấm điểm bài kiểm tra"
+                          >
+                            <MdGrade size={18} />
+                          </button>
+                        )}
                         
                         <button
                           onClick={() => handleDeleteTest(test.id!)}

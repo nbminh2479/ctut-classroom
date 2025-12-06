@@ -16,7 +16,13 @@ export async function POST(request: NextRequest) {
       submissionType = 'manual' // 'manual' hoặc 'auto'
     } = await request.json()
 
-
+    console.log('📥 Received submit request:', {
+      sessionId,
+      studentId,
+      testId,
+      submissionType,
+      answerCount: finalAnswers ? Object.keys(finalAnswers).length : 0
+    })
 
     if (!sessionId || !studentId || !testId) {
       return NextResponse.json({
@@ -84,9 +90,20 @@ export async function POST(request: NextRequest) {
     
     // Quick check: just check first few answers
     for (const [key, answer] of Object.entries(finalAnswers || {}).slice(0, 10)) {
+      // Check string answers
       if (typeof answer === 'string' && (answer.includes('data:image/') || answer.includes('<img'))) {
         hasImages = true
         break
+      }
+      // Check object answers (WRITING questions with text property)
+      if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+        const answerObj = answer as any
+        if (answerObj.text && typeof answerObj.text === 'string') {
+          if (answerObj.text.includes('data:image/') || answerObj.text.includes('<img')) {
+            hasImages = true
+            break
+          }
+        }
       }
     }
     
@@ -97,31 +114,69 @@ export async function POST(request: NextRequest) {
         try {
           let processedAnswer = answer
           
-          // First, convert base64 to GridFS if needed
-          if (typeof answer === 'string' && answer.includes('data:image/')) {
-            processedAnswer = await processAnswerImages(answer, {
-              studentId,
-              testId,
-              questionIndex: parseInt(questionIndex),
-              sessionId
-            })
+          // Handle WRITING/FORM answers (objects with text/files)
+          if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+            const answerObj = answer as any
+            // Process text field if it has images
+            if (answerObj.text && typeof answerObj.text === 'string') {
+              let processedText = answerObj.text
+              
+              if (processedText.includes('data:image/')) {
+                processedText = await processAnswerImages(processedText, {
+                  studentId,
+                  testId,
+                  questionIndex: parseInt(questionIndex),
+                  sessionId
+                })
+              }
+              
+              if (processedText.includes('<img')) {
+                const { formatted } = convertAnswerToIdFormat(processedText)
+                processedText = formatted
+              }
+              
+              processedAnswer = { ...answerObj, text: processedText }
+            } else {
+              processedAnswer = answer
+            }
           }
-          
-          // Then, convert <img> tags to [IMG:uuid] format for comparison
-          if (typeof processedAnswer === 'string' && processedAnswer.includes('<img')) {
-            const { formatted } = convertAnswerToIdFormat(processedAnswer)
-            processedAnswer = formatted
+          // Handle string answers (1A, some FORM)
+          else if (typeof answer === 'string') {
+            if (answer.includes('data:image/')) {
+              processedAnswer = await processAnswerImages(answer, {
+                studentId,
+                testId,
+                questionIndex: parseInt(questionIndex),
+                sessionId
+              })
+            }
+            
+            if (typeof processedAnswer === 'string' && processedAnswer.includes('<img')) {
+              const { formatted } = convertAnswerToIdFormat(processedAnswer)
+              processedAnswer = formatted
+            }
           }
-          
           // Handle arrays (for 2A questions)
-          if (Array.isArray(processedAnswer)) {
-            processedAnswer = processedAnswer.map((ans: any) => {
-              if (typeof ans === 'string' && ans.includes('<img')) {
-                const { formatted } = convertAnswerToIdFormat(ans)
-                return formatted
+          else if (Array.isArray(answer)) {
+            processedAnswer = await Promise.all(answer.map(async (ans: any) => {
+              if (typeof ans === 'string') {
+                let processedAns = ans
+                if (processedAns.includes('data:image/')) {
+                  processedAns = await processAnswerImages(processedAns, {
+                    studentId,
+                    testId,
+                    questionIndex: parseInt(questionIndex),
+                    sessionId
+                  })
+                }
+                if (processedAns.includes('<img')) {
+                  const { formatted } = convertAnswerToIdFormat(processedAns)
+                  return formatted
+                }
+                return processedAns
               }
               return ans
-            })
+            }))
           }
           
           processedFinalAnswers[questionIndex] = processedAnswer
@@ -135,6 +190,55 @@ export async function POST(request: NextRequest) {
       processedFinalAnswers = finalAnswers
     }
 
+    // Extract answer files for grading view
+    const answerFiles: { [key: number]: Array<{ filename: string; data: string; type: string }> } = {}
+    
+    for (const [questionIndex, answer] of Object.entries(processedFinalAnswers || {})) {
+      const files: Array<{ filename: string; data: string; type: string }> = []
+      
+      // Check if answer is object with files
+      if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+        const answerObj = answer as any
+        
+        // Extract files array if exists
+        if (answerObj.files && Array.isArray(answerObj.files)) {
+          answerObj.files.forEach((file: any) => {
+            files.push({
+              filename: file.filename || file.name || 'file',
+              data: file.data || file.content || '',
+              type: file.type || 'application/octet-stream'
+            })
+          })
+        }
+        
+        // Extract images from text
+        if (answerObj.text && typeof answerObj.text === 'string') {
+          const imgRegex = /<img[^>]+src="([^"]+)"[^>]*>/g
+          let match
+          let imgIndex = 1
+          while ((match = imgRegex.exec(answerObj.text)) !== null) {
+            const imgSrc = match[1]
+            // Detect image type from data URL or default to png
+            let imgType = 'image/png'
+            if (imgSrc.startsWith('data:')) {
+              const typeMatch = imgSrc.match(/data:([^;]+);/)
+              if (typeMatch) imgType = typeMatch[1]
+            }
+            files.push({
+              filename: `image-${imgIndex}.png`,
+              data: imgSrc,
+              type: imgType
+            })
+            imgIndex++
+          }
+        }
+      }
+      
+      if (files.length > 0) {
+        answerFiles[parseInt(questionIndex)] = files
+      }
+    }
+
     // 4. Tính điểm dựa trên đáp án đúng
     let correctCount = 0
     let totalQuestions = session.shuffledQuestions.length
@@ -143,7 +247,7 @@ export async function POST(request: NextRequest) {
     session.shuffledQuestions.forEach((question: any, index: number) => {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
-      const questionType = question.type || '1A'
+      const questionType = (question.type || '1A').toUpperCase()
       
       let isCorrect = false
       let partialScore = 0
@@ -156,11 +260,58 @@ export async function POST(request: NextRequest) {
         
         // Add to total score (0, 0.5, or 1)
         correctCount += partialScore
-      } else {
-        // 1A, Form, Writing: binary scoring
-        isCorrect = compareAnswers(studentAnswer, correctAnswer)
-        partialScore = isCorrect ? 1 : 0
+      } 
+      // Handle WRITING questions (object with text and files)
+      else if (questionType === 'WRITING') {
+        // For WRITING, we just check if student provided an answer
+        // Teachers will grade manually later
+        if (studentAnswer && typeof studentAnswer === 'object') {
+          // Check if has text content or files
+          const hasText = studentAnswer.text && studentAnswer.text.trim().length > 0
+          const hasFiles = studentAnswer.files && studentAnswer.files.length > 0
+          // Mark as "answered" if has either text or files
+          isCorrect = hasText || hasFiles
+          partialScore = isCorrect ? 1 : 0
+        } else if (typeof studentAnswer === 'string' && studentAnswer.trim().length > 0) {
+          // If it's a string (old format), check if not empty
+          isCorrect = true
+          partialScore = 1
+        }
         
+        if (isCorrect) {
+          correctCount++
+        }
+      }
+      // Handle FORM questions (can be object or string)
+      else if (questionType === 'FORM') {
+        // Extract text from object if needed
+        let studentAnswerText = studentAnswer
+        if (studentAnswer && typeof studentAnswer === 'object' && !Array.isArray(studentAnswer)) {
+          // If object, try to get text or concatenate values
+          studentAnswerText = Object.values(studentAnswer).join(' ').trim()
+        }
+        
+        // Compare with correct answer
+        if (typeof studentAnswerText === 'string' && typeof correctAnswer === 'string') {
+          isCorrect = compareAnswers(studentAnswerText, correctAnswer)
+        } else {
+          isCorrect = false
+        }
+        
+        partialScore = isCorrect ? 1 : 0
+        if (isCorrect) {
+          correctCount++
+        }
+      }
+      // Handle 1A (single choice) - standard string comparison
+      else {
+        if (typeof studentAnswer === 'string' && typeof correctAnswer === 'string') {
+          isCorrect = compareAnswers(studentAnswer, correctAnswer)
+        } else {
+          isCorrect = false
+        }
+        
+        partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
         }
@@ -199,6 +350,7 @@ export async function POST(request: NextRequest) {
       type: q.type,
       answers: q.answers, // Danh sách đáp án (đã shuffle)
       correctAnswer: q.correctAnswer,
+      points: q.points || 0, // THÊM ĐIỂM SỐ
       image: q.image
     }))
     
@@ -209,6 +361,7 @@ export async function POST(request: NextRequest) {
       correctAnswers: correctCount,
       totalQuestions: totalQuestions,
       answers: processedFinalAnswers || session.selectedAnswers,
+      answerFiles: answerFiles, // *** LƯU FILES ĐÍNH KÈM ***
       detailedResults: detailedResults,
       shuffledQuestions: optimizedShuffledQuestions, // *** LƯU DANH SÁCH CÂU HỎI TỐI ƯU ***
       startTime: startTime,
@@ -311,10 +464,17 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error submitting test:', error)
+    console.error('❌ Error submitting test:', error)
+    console.error('Error details:', {
+      name: error instanceof Error ? error.name : 'Unknown',
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    })
+    
     return NextResponse.json({
       error: 'Failed to submit test',
-      message: 'Lỗi khi nộp bài kiểm tra'
+      message: error instanceof Error ? error.message : 'Lỗi khi nộp bài kiểm tra',
+      details: process.env.NODE_ENV === 'development' ? String(error) : undefined
     }, { status: 500 })
   } finally {
     await client.close()

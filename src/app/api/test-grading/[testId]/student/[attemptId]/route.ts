@@ -1,0 +1,136 @@
+import { NextResponse } from 'next/server'
+import { ObjectId } from 'mongodb'
+import clientPromise from '@/lib/mongodb'
+import { compare2AAnswers } from '@/lib/answerImageId'
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ testId: string; attemptId: string }> }
+) {
+  try {
+    const { testId, attemptId } = await params
+    const client = await clientPromise
+    const db = client.db('CTUT-TEST')
+
+    // Fetch test attempt
+    const attempt = await db.collection('testAttempt').findOne({
+      _id: new ObjectId(attemptId)
+    })
+
+    if (!attempt) {
+      return NextResponse.json(
+        { message: 'Không tìm thấy bài làm' },
+        { status: 404 }
+      )
+    }
+
+    // Fetch test configuration
+    const test = await db.collection('test').findOne({
+      _id: new ObjectId(testId)
+    })
+
+    if (!test) {
+      return NextResponse.json(
+        { message: 'Không tìm thấy bài kiểm tra' },
+        { status: 404 }
+      )
+    }
+
+    // Fetch user info
+    const user = await db.collection('users').findOne({
+      _id: new ObjectId(attempt.studentId)
+    })
+
+    const studentName = user?.name || attempt.studentName || 'Học sinh không rõ'
+
+    // Process questions and answers
+    // Use shuffledQuestions from the attempt (this is what submit API saves)
+    const questionsList = attempt.shuffledQuestions || attempt.questions || []
+    const questions = questionsList.map((question: any, index: number) => {
+      const studentAnswer = attempt.answers?.[index]
+      const questionType = (question.type || question.questionType || '1A').toUpperCase()
+      
+      let isCorrect = false
+      let autoScore = 0
+
+      // Auto-grade multiple choice questions (1A and 2A)
+      if (questionType === 'MULTIPLE_CHOICE' || questionType === '1A' || questionType === '2A') {
+        // Handle 2A with partial scoring
+        if (questionType === '2A' && Array.isArray(question.correctAnswer) && question.correctAnswer.length > 1) {
+          const result = compare2AAnswers(studentAnswer, question.correctAnswer)
+          isCorrect = result.isCorrect
+          autoScore = result.score * (question.points || 0) // Partial score
+        }
+        // Handle 1A and other multiple choice
+        else if (Array.isArray(question.correctAnswer) && Array.isArray(studentAnswer)) {
+          // Multiple correct answers
+          const sortedCorrect = [...question.correctAnswer].sort()
+          const sortedStudent = [...studentAnswer].sort()
+          isCorrect = JSON.stringify(sortedCorrect) === JSON.stringify(sortedStudent)
+          autoScore = isCorrect ? (question.points || 0) : 0
+        } else {
+          // Single correct answer
+          isCorrect = String(studentAnswer) === String(question.correctAnswer)
+          autoScore = isCorrect ? (question.points || 0) : 0
+        }
+      }
+
+      // Get answer files if any
+      const answerFiles = attempt.answerFiles?.[index] || []
+
+      // Get existing manual scores and comments
+      const existingGrade = attempt.manualGrades?.find(
+        (g: any) => g.questionIndex === index
+      )
+
+      return {
+        questionIndex: index,
+        questionText: question.questionText || question.question,
+        questionType: questionType,
+        questionPoints: question.points || 0,
+        correctAnswer: question.correctAnswer,
+        answers: question.answers || [], // All possible answers for the question
+        studentAnswer: studentAnswer || null,
+        isCorrect,
+        autoScore,
+        manualScore: existingGrade?.manualScore || 0,
+        teacherComment: existingGrade?.teacherComment || '',
+        answerFiles
+      }
+    })
+
+    // Calculate scores
+    const autoGradedScore = questions
+      .filter((q: any) => {
+        const type = q.questionType.toUpperCase()
+        return type === 'MULTIPLE_CHOICE' || type === '1A' || type === '2A'
+      })
+      .reduce((sum: number, q: any) => sum + q.autoScore, 0)
+
+    const manualGradedScore = questions
+      .filter((q: any) => {
+        const type = q.questionType.toUpperCase()
+        return type === 'WRITING' || type === 'FORM'
+      })
+      .reduce((sum: number, q: any) => sum + q.manualScore, 0)
+
+    const totalScore = autoGradedScore + manualGradedScore
+
+    return NextResponse.json({
+      studentName,
+      testTitle: test.testName || 'Bài kiểm tra',
+      totalQuestions: questions.length,
+      autoGradedScore,
+      manualGradedScore,
+      totalScore,
+      questions
+    })
+
+  } catch (error) {
+    console.error('Error fetching student submission:', error)
+    return NextResponse.json(
+      { message: 'Lỗi server khi tải bài làm' },
+      { status: 500 }
+    )
+  }
+}

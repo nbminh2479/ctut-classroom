@@ -22,16 +22,15 @@ export async function GET(request: NextRequest) {
     const attemptsCollection = db.collection('testAttempt')
     const testsCollection = db.collection('test')
 
-    // Lấy danh sách các lần làm bài của học sinh đã đăng ký
+    // Lấy danh sách các lần làm bài của học sinh
+    // Tìm theo studentId (ObjectId) hoặc registeredUserId (string)
     const attempts = await attemptsCollection.find(
       { 
-        registeredUserId: userId, // Chỉ lấy bài làm của user đã đăng ký
-        isRegistered: true, // Phải là tài khoản đã đăng ký
         $or: [
-          { status: 'completed' },
-          { status: 'time-up' },
-          { status: 'terminated-cheating' }
-        ]
+          { studentId: new ObjectId(userId) }, // Tìm theo studentId (ObjectId)
+          { registeredUserId: userId }, // Tìm theo registeredUserId (string) - backward compatibility
+        ],
+        isSubmitted: true // Chỉ lấy bài đã submit
       },
       {
         projection: {
@@ -40,13 +39,16 @@ export async function GET(request: NextRequest) {
           score: 1,
           answers: 1,
           startTime: 1,
-          endTime: 1,
-          status: 1,
-          attemptNumber: 1,
-          warningCount: 1,
+          submitTime: 1,
+          timeSpent: 1,
+          submissionType: 1,
+          attemptCount: 1,
           violations: 1,
           createdAt: 1,
-          updatedAt: 1
+          updatedAt: 1,
+          totalQuestions: 1,
+          correctAnswers: 1,
+          percentage: 1
         }
       }
     ).sort({ createdAt: -1 }).toArray()
@@ -83,56 +85,45 @@ export async function GET(request: NextRequest) {
       map[test._id.toString()] = test
       return map
     }, {} as Record<string, any>)
-    // Thêm thông tin bài kiểm tra vào kết quả và chỉ trả về những bài cho phép xem lại
+    // Thêm thông tin bài kiểm tra vào kết quả
     const attemptsWithTestInfo = attempts
       .map(attempt => {
         const test = testMap[attempt.testId]
         if (!test) return null // Bài kiểm tra không tồn tại
         
-        // Tính thời gian làm bài
-        const timeTaken = attempt.endTime && attempt.startTime 
-          ? Math.floor((new Date(attempt.endTime).getTime() - new Date(attempt.startTime).getTime()) / 1000)
-          : 0
+        // Tính thời gian làm bài (đã có sẵn trong timeSpent)
+        const timeTaken = attempt.timeSpent || 0
         
-        // Tính số câu đúng
-        const correctAnswers = attempt.answers ? attempt.answers.filter((answer: any) => {
-          const question = test.questions?.find((q: any) => q._id.toString() === answer.questionId)
-          if (!question) return false
-          
-          // So sánh đáp án
-          let correctAnswerContent = question.correctAnswer
-          if (question.correctAnswer && question.answer) {
-            if (["A", "B", "C", "D"].includes(question.correctAnswer)) {
-              const letterIndex = question.correctAnswer.charCodeAt(0) - 65
-              if (letterIndex >= 0 && letterIndex < question.answer.length) {
-                correctAnswerContent = question.answer[letterIndex]
-              }
-            }
-          }
-          
-          return answer.selectedAnswer && correctAnswerContent && 
-                 String(answer.selectedAnswer).trim() === String(correctAnswerContent).trim()
-        }).length : 0
+        // Số câu đúng (đã có sẵn trong correctAnswers)
+        const correctAnswers = attempt.correctAnswers || 0
+        
+        // Xác định status
+        let status = 'completed'
+        if (attempt.submissionType === 'timeout') {
+          status = 'terminated-time'
+        } else if (attempt.violations && attempt.violations.length > 0) {
+          status = 'terminated-cheating'
+        }
 
         return {
           _id: attempt._id,
           testId: attempt.testId,
-          testTitle: test.title,
+          testTitle: test.title || test.testName || 'Bài kiểm tra',
           studentName: attempt.studentName,
           score: attempt.score || 0,
-          totalQuestions: test.totalQuestions || attempt.answers?.length || 0,
+          totalQuestions: attempt.totalQuestions || test.totalQuestions || 0,
           correctAnswers: correctAnswers,
           duration: test.duration || 0,
-          timeTaken: timeTaken,
-          status: attempt.status,
+          timeTaken: Math.floor(timeTaken / 60), // Convert seconds to minutes
+          status: status,
           startTime: attempt.startTime,
-          endTime: attempt.endTime,
+          endTime: attempt.submitTime,
           createdAt: attempt.createdAt,
-          attemptNumber: attempt.attemptNumber,
-          warningCount: attempt.warningCount || 0,
+          attemptNumber: attempt.attemptCount || 1,
+          warningCount: attempt.violations?.length || 0,
           violations: attempt.violations || [],
-          allowReview: test.allowReview || false, // Trạng thái cho phép xem lại
-          canViewDetails: test.allowReview === true // Chỉ cho phép xem chi tiết nếu allowReview = true
+          allowReview: test.allowReview !== undefined ? test.allowReview : true,
+          canViewDetails: test.allowReview !== false // Mặc định cho phép xem nếu không set
         }
       })
       .filter(attempt => attempt !== null) // Loại bỏ những bài không tồn tại

@@ -99,6 +99,7 @@ interface Question {
   answers: string[]
   correctAnswer: string | string[] // Support multiple correct answers
   type: string // '1A' = single choice, '2A' = multiple choice, 'FORM' = fill-in, 'WRITING' = essay
+  points?: number // Điểm số của câu hỏi
   formFields?: Array<{
     id: string
     label: string
@@ -143,6 +144,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
+
+  // Debug: Check if points are loaded
+  useEffect(() => {
+    if (currentQuestion) {
+      console.log('📊 Current question debug:', {
+        index: currentQuestionIndex,
+        hasPoints: currentQuestion.points !== undefined,
+        points: currentQuestion.points,
+        question: currentQuestion.question?.substring(0, 50)
+      })
+    }
+  }, [currentQuestionIndex, currentQuestion])
 
   // 🔄 Khôi phục câu trả lời đã chọn từ session
   useEffect(() => {
@@ -284,9 +297,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         finalIsArray: Array.isArray(finalAnswer)
       })
     } else if (normalizedType === 'FORM') {
-      // Form fields - merge with existing form data
-      const currentForm = selectedAnswers[questionIndex] || {}
-      finalAnswer = { ...currentForm, ...answerValue }
+      // Form fields - nếu answerValue là object (structured form), merge; nếu là string (simple input), dùng trực tiếp
+      if (typeof answerValue === 'object' && !Array.isArray(answerValue)) {
+        const currentForm = selectedAnswers[questionIndex] || {}
+        finalAnswer = { ...currentForm, ...answerValue }
+      } else {
+        // Simple string answer
+        finalAnswer = answerValue
+      }
     } else if (normalizedType === 'WRITING') {
       // Writing - combine text and files
       const currentWriting = selectedAnswers[questionIndex] || {}
@@ -607,7 +625,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <div className="flex items-center gap-2">
                 <span className="text-2xl">📝</span>
                 <span className="text-green-700 text-sm font-bold">
-                  Câu hỏi điền form - Vui lòng điền thông tin
+                  Nhập câu trả lời vào ô bên dưới
                 </span>
               </div>
             </div>
@@ -617,12 +635,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               </label>
               <input
                 type="text"
-                placeholder="Nhập câu trả lời..."
-                value={currentAnswer || ''}
+                placeholder="Nhập câu trả lời (chữ hoặc số)..."
+                value={typeof currentAnswer === 'string' ? currentAnswer : ''}
                 onChange={(e) => {
                   handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
                 }}
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 bg-white shadow-sm"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 bg-white shadow-sm font-['Arial'] text-base"
+                style={{ fontFamily: 'Arial, sans-serif' }}
               />
             </div>
           </div>
@@ -752,6 +771,34 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     setShowSubmitConfirm(false)
 
     try {
+      // Clean answers before sending (remove circular references and large objects)
+      const cleanedAnswers: any = {}
+      for (const [key, value] of Object.entries(selectedAnswers)) {
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          // For object answers (WRITING/FORM), only keep essential data
+          const objValue = value as any
+          cleanedAnswers[key] = {
+            text: objValue.text || '',
+            files: objValue.files || [],
+            totalFiles: objValue.totalFiles || 0,
+            totalSize: objValue.totalSize || 0
+          }
+        } else {
+          // For primitive values or arrays, keep as is
+          cleanedAnswers[key] = value
+        }
+      }
+
+      console.log('📤 Submitting with cleaned answers:', {
+        totalAnswers: Object.keys(cleanedAnswers).length,
+        answerTypes: Object.entries(cleanedAnswers).map(([key, val]) => ({
+          question: key,
+          type: typeof val,
+          isArray: Array.isArray(val),
+          hasText: val && typeof val === 'object' && 'text' in val
+        }))
+      })
+
       const response = await fetch('/api/test-session/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -759,7 +806,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           sessionId: sessionData.sessionId,
           studentId: sessionData.studentId,
           testId: testId,
-          finalAnswers: selectedAnswers,
+          finalAnswers: cleanedAnswers,
           submissionType: 'manual'
         })
       })
@@ -767,7 +814,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       console.log('📤 Submit response:', result)
-      console.log('📄 attemptId:', result.result?.attemptId)
+      
+      if (!response.ok) {
+        throw new Error(result.message || result.error || 'Lỗi khi nộp bài')
+      }
       
       if (result.success) {
         // Chuyển thẳng đến trang kết quả, không hiển thị alert
@@ -778,12 +828,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         throw new Error(result.message || 'Lỗi khi nộp bài')
       }
     } catch (error) {
-      console.error('Submit error:', error)
+      console.error('❌ Submit error:', error)
       setModal({
         isOpen: true,
         type: 'error',
         title: 'Lỗi nộp bài',
-        message: 'Lỗi khi nộp bài. Vui lòng thử lại.'
+        message: error instanceof Error ? error.message : 'Lỗi khi nộp bài. Vui lòng thử lại.'
       })
       setIsSubmitting(false)
     }
@@ -946,7 +996,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
-                📝 Câu hỏi điền form - Vui lòng điền thông tin vào các ô bên dưới
+                📝 Nhập câu trả lời vào ô bên dưới
               </span>
             </div>
             
@@ -958,11 +1008,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     {field.label} {field.required && <span className="text-red-500">*</span>}
                   </label>
                   <input
-                    type={field.type}
-                    placeholder={`Nhập ${field.label.toLowerCase()}`}
-                    value={currentAnswer?.[field.id] || ''}
+                    type="text"
+                    placeholder={`Nhập ${field.label.toLowerCase()} (chữ hoặc số)`}
+                    value={(typeof currentAnswer === 'object' && currentAnswer?.[field.id]) || ''}
                     onChange={(e) => handleAnswerSelect({ [field.id]: e.target.value }, currentQuestion.type || 'FORM')}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 font-['Arial'] text-base"
+                    style={{ fontFamily: 'Arial, sans-serif' }}
                     required={field.required}
                   />
                 </div>
@@ -975,10 +1026,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 </label>
                 <input
                   type="text"
-                  placeholder="Nhập câu trả lời..."
-                  value={currentAnswer || ''}
+                  placeholder="Nhập câu trả lời (chữ hoặc số)..."
+                  value={typeof currentAnswer === 'string' ? currentAnswer : ''}
                   onChange={(e) => handleAnswerSelect(e.target.value, currentQuestion.type || 'FORM')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 font-['Arial'] text-base"
+                  style={{ fontFamily: 'Arial, sans-serif' }}
                 />
               </div>
             )}
@@ -1261,12 +1313,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             /* Single Question View */
             <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl overflow-hidden">
               <div className="p-5 sm:p-6 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
-                    {currentQuestionIndex + 1}
-                  </div>
-                  <h3 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <h3 className="text-lg sm:text-xl font-bold text-gray-800">
                     Câu {currentQuestionIndex + 1}
+                    {currentQuestion.points !== undefined && currentQuestion.points !== null && (
+                      <span className="text-lg sm:text-xl font-bold text-gray-800">
+                        {' '}({currentQuestion.points}đ)
+                      </span>
+                    )}
                   </h3>
                 </div>
                 <div className="text-gray-800 text-base leading-relaxed">
@@ -1330,12 +1384,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {getCurrentPageQuestions().map((question) => (
                 <div key={question.absoluteIndex} id={`question-${question.absoluteIndex}`} className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
                   <div className="p-4 sm:p-5 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-md text-sm">
-                        {question.absoluteIndex + 1}
-                      </div>
-                      <h3 className="text-base sm:text-lg font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                      <h3 className="text-base sm:text-lg font-bold text-gray-800">
                         Câu {question.absoluteIndex + 1}
+                        {question.points !== undefined && question.points !== null && (
+                          <span className="text-base sm:text-lg font-bold text-gray-800">
+                            {' '}({question.points}đ)
+                          </span>
+                        )}
                       </h3>
                     </div>
                     <div className="text-sm sm:text-base text-gray-800 leading-relaxed">

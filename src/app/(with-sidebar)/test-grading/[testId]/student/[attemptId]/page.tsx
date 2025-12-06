@@ -1,0 +1,581 @@
+'use client'
+
+import { use, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { MdArrowBack, MdCheckCircle, MdClose, MdImage, MdSave } from 'react-icons/md'
+
+interface QuestionAnswer {
+  questionIndex: number
+  questionText: string
+  questionType: string
+  questionPoints: number
+  correctAnswer: string | string[]
+  answers?: string[] // All possible answers for multiple choice
+  studentAnswer: any
+  isCorrect?: boolean
+  autoScore?: number
+  manualScore?: number
+  teacherComment?: string
+  answerFiles?: Array<{
+    filename: string
+    data: string
+    type: string
+  }>
+}
+
+interface StudentSubmission {
+  studentName: string
+  testTitle: string
+  totalQuestions: number
+  autoGradedScore: number
+  manualGradedScore: number
+  totalScore: number
+  questions: QuestionAnswer[]
+}
+
+export default function GradeStudentPage({ params }: { params: Promise<{ testId: string; attemptId: string }> }) {
+  const { testId, attemptId } = use(params)
+  const router = useRouter()
+  const [submission, setSubmission] = useState<StudentSubmission | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [scores, setScores] = useState<{ [key: number]: number }>({})
+  const [comments, setComments] = useState<{ [key: number]: string }>({})
+  const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'all' | 'essay' | 'choice'>('essay') // Default to essay for grading
+
+  useEffect(() => {
+    fetchSubmission()
+  }, [testId, attemptId])
+
+  const fetchSubmission = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(`/api/test-grading/${testId}/student/${attemptId}`)
+      
+      if (response.ok) {
+        const data = await response.json()
+        setSubmission(data)
+        
+        // Initialize scores and comments
+        const initialScores: { [key: number]: number } = {}
+        const initialComments: { [key: number]: string } = {}
+        
+        data.questions.forEach((q: QuestionAnswer) => {
+          if (q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM') {
+            initialScores[q.questionIndex] = q.manualScore || 0
+            initialComments[q.questionIndex] = q.teacherComment || ''
+          }
+        })
+        
+        setScores(initialScores)
+        setComments(initialComments)
+      } else {
+        alert('Không thể tải bài làm của học sinh')
+      }
+    } catch (error) {
+      console.error('Error fetching submission:', error)
+      alert('Có lỗi xảy ra khi tải dữ liệu')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleScoreChange = (questionIndex: number, value: string) => {
+    const numValue = parseFloat(value) || 0
+    const question = submission?.questions.find(q => q.questionIndex === questionIndex)
+    
+    if (question && numValue >= 0 && numValue <= question.questionPoints) {
+      setScores(prev => ({ ...prev, [questionIndex]: numValue }))
+    }
+  }
+
+  const handleCommentChange = (questionIndex: number, value: string) => {
+    setComments(prev => ({ ...prev, [questionIndex]: value }))
+  }
+
+  const handleSaveGrades = async () => {
+    if (!submission) return
+
+    try {
+      setSaving(true)
+      
+      const gradingData = submission.questions
+        .filter(q => q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM')
+        .map(q => ({
+          questionIndex: q.questionIndex,
+          manualScore: scores[q.questionIndex] || 0,
+          teacherComment: comments[q.questionIndex] || ''
+        }))
+
+      const response = await fetch(`/api/test-grading/${testId}/student/${attemptId}/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grades: gradingData })
+      })
+
+      if (response.ok) {
+        alert('Đã lưu điểm thành công!')
+        router.push(`/test-grading/${testId}`)
+      } else {
+        const error = await response.json()
+        alert('Lỗi khi lưu điểm: ' + error.message)
+      }
+    } catch (error) {
+      console.error('Error saving grades:', error)
+      alert('Có lỗi xảy ra khi lưu điểm')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const calculateTotalScore = () => {
+    if (!submission) return 0
+    
+    let total = submission.autoGradedScore
+    
+    submission.questions.forEach(q => {
+      if (q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM') {
+        total += scores[q.questionIndex] || 0
+      }
+    })
+    
+    return total
+  }
+
+  // Helper function to extract and display images from text
+  const extractImagesFromText = (text: string) => {
+    const imgRegex = /<img[^>]+src="([^"]+)"[^>]*>/g
+    const images: string[] = []
+    let match
+    while ((match = imgRegex.exec(text)) !== null) {
+      images.push(match[1])
+    }
+    return images
+  }
+
+  const renderAnswer = (question: QuestionAnswer) => {
+    const answer = question.studentAnswer
+    const questionType = question.questionType.toUpperCase()
+
+    // Render for WRITING and FORM questions
+    if (questionType === 'WRITING' || questionType === 'FORM') {
+      let answerText = ''
+      let answerImages: string[] = []
+      
+      // Extract text and images
+      if (typeof answer === 'object' && answer?.text) {
+        answerText = answer.text
+        answerImages = extractImagesFromText(answerText)
+        // Remove img tags from text for display
+        answerText = answerText.replace(/<img[^>]*>/g, '')
+      } else if (typeof answer === 'string') {
+        answerText = answer
+        answerImages = extractImagesFromText(answerText)
+        answerText = answerText.replace(/<img[^>]*>/g, '')
+      }
+
+      return (
+        <div className="space-y-4">
+          {/* Text answer */}
+          {answerText && (
+            <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+              <p className="text-sm font-semibold text-gray-700 mb-2">Câu trả lời văn bản:</p>
+              <div className="text-gray-800 whitespace-pre-wrap leading-relaxed">{answerText}</div>
+            </div>
+          )}
+
+          {/* Images from text content */}
+          {answerImages.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-gray-700">Hình ảnh trong câu trả lời:</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {answerImages.map((imgSrc, idx) => (
+                  <div key={idx} className="relative group">
+                    <div
+                      onClick={() => setSelectedImage(imgSrc)}
+                      className="cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all duration-200"
+                    >
+                      <img
+                        src={imgSrc}
+                        alt={`Hình ${idx + 1}`}
+                        className="w-full h-40 object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center">
+                        <div className="bg-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
+                          <MdImage className="text-blue-600" size={24} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* File attachments */}
+          {question.answerFiles && question.answerFiles.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-gray-700">File đính kèm ({question.answerFiles.length}):</p>
+              <div className="flex flex-wrap gap-2">
+                {question.answerFiles.map((file, idx) => {
+                  const handleFileClick = () => {
+                    if (file?.data) {
+                      setSelectedImage(file.data)
+                    } else {
+                      console.warn('File data is empty:', file)
+                      alert('Không thể mở file: Dữ liệu file không hợp lệ')
+                    }
+                  }
+                  
+                  return (
+                    <button
+                      key={idx}
+                      onClick={handleFileClick}
+                      className="flex items-center gap-2 px-3 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded-lg transition-colors"
+                      title={`Click để xem ${file?.filename || 'file'}`}
+                    >
+                      <MdImage className="text-blue-600" size={18} />
+                      <span className="text-sm text-blue-800 font-medium">{file?.filename || `File ${idx + 1}`}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Grading section */}
+          <div className="bg-orange-50 rounded-lg p-3 border border-orange-200">
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-semibold text-gray-700">
+                Điểm:
+              </label>
+              <input
+                type="number"
+                step="0.25"
+                min="0"
+                max={question.questionPoints}
+                value={scores[question.questionIndex] ?? 0}
+                onChange={(e) => handleScoreChange(question.questionIndex, e.target.value)}
+                onBlur={(e) => {
+                  // Validate on blur
+                  const val = parseFloat(e.target.value)
+                  if (isNaN(val) || val < 0) {
+                    handleScoreChange(question.questionIndex, '0')
+                  } else if (val > question.questionPoints) {
+                    handleScoreChange(question.questionIndex, question.questionPoints.toString())
+                  }
+                }}
+                className="w-16 px-2 py-1 border border-orange-300 rounded focus:ring-1 focus:ring-orange-500 focus:border-orange-500 font-semibold text-center"
+                placeholder="0"
+              />
+              <span className="text-sm text-gray-500">/</span>
+              <span className="text-sm font-semibold text-gray-700">{question.questionPoints}đ</span>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    // Multiple choice - compact view with clear highlighting
+    const allAnswers = question.answers || []
+    const correctAnswers = Array.isArray(question.correctAnswer) 
+      ? question.correctAnswer 
+      : [question.correctAnswer]
+    const studentAnswers = Array.isArray(answer) ? answer : [answer]
+
+    if (allAnswers.length > 0) {
+      return (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-gray-600">Các đáp án:</p>
+          <div className="grid grid-cols-1 gap-2">
+            {allAnswers.map((ans, idx) => {
+              const isCorrectAnswer = correctAnswers.includes(ans)
+              const isStudentChoice = studentAnswers.includes(ans)
+              
+              let bgColor = 'bg-white'
+              let borderColor = 'border-gray-200'
+              let textColor = 'text-gray-700'
+              let icon = null
+              
+              if (isCorrectAnswer && isStudentChoice) {
+                // Student chose correct answer
+                bgColor = 'bg-green-50'
+                borderColor = 'border-green-400'
+                textColor = 'text-green-900'
+                icon = <MdCheckCircle className="text-green-600" size={20} />
+              } else if (isCorrectAnswer) {
+                // Correct answer not chosen
+                bgColor = 'bg-green-50'
+                borderColor = 'border-green-300'
+                textColor = 'text-green-800'
+                icon = <MdCheckCircle className="text-green-500" size={18} />
+              } else if (isStudentChoice) {
+                // Wrong answer chosen by student
+                bgColor = 'bg-red-50'
+                borderColor = 'border-red-400'
+                textColor = 'text-red-900'
+                icon = <MdClose className="text-red-600" size={20} />
+              }
+              
+              return (
+                <div
+                  key={idx}
+                  className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border-2 ${bgColor} ${borderColor} ${textColor}`}
+                >
+                  <div className="w-6 flex-shrink-0 flex items-center justify-center">
+                    {icon}
+                  </div>
+                  <span className="flex-1 font-medium">{ans}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    // Fallback for old format
+    return (
+      <div className="flex items-center gap-2">
+        <span
+          className={`px-3 py-1 rounded-lg font-medium ${
+            question.isCorrect
+              ? 'bg-green-100 text-green-700'
+              : 'bg-red-100 text-red-700'
+          }`}
+        >
+          {String(answer)}
+        </span>
+        {!question.isCorrect && (
+          <span className="text-sm text-gray-500">
+            (Đúng: {correctAnswers.join(', ')})
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Đang tải bài làm...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!submission) {
+    return (
+      <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600">Không tìm thấy bài làm</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Filter questions based on active tab
+  const essayQuestions = submission.questions.filter(q => 
+    q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM'
+  )
+  const choiceQuestions = submission.questions.filter(q => 
+    q.questionType.toUpperCase() !== 'WRITING' && q.questionType.toUpperCase() !== 'FORM'
+  )
+  const displayQuestions = activeTab === 'essay' 
+    ? essayQuestions 
+    : activeTab === 'choice' 
+    ? choiceQuestions 
+    : submission.questions
+
+  return (
+    <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 p-4 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-6">
+          <button
+            onClick={() => router.push(`/test-grading/${testId}`)}
+            className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4 transition"
+          >
+            <MdArrowBack size={20} />
+            <span>Quay lại danh sách</span>
+          </button>
+          
+          <div className="bg-white rounded-2xl shadow-xl p-6">
+            <h1 className="text-2xl font-bold text-gray-800 mb-2">
+              Chấm bài: {submission.studentName}
+            </h1>
+            <p className="text-gray-600 mb-4">{submission.testTitle}</p>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-blue-50 rounded-lg p-3">
+                <p className="text-xs text-blue-600">Trắc nghiệm</p>
+                <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(2)}đ</p>
+              </div>
+              <div className="bg-orange-50 rounded-lg p-3">
+                <p className="text-xs text-orange-600">Tự luận</p>
+                <p className="text-xl font-bold text-orange-700">
+                  {Object.values(scores).reduce((a, b) => a + b, 0).toFixed(2)}đ
+                </p>
+              </div>
+              <div className="bg-green-50 rounded-lg p-3">
+                <p className="text-xs text-green-600">Tổng điểm</p>
+                <p className="text-xl font-bold text-green-700">{calculateTotalScore().toFixed(2)}đ</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-3">
+                <p className="text-xs text-purple-600">Câu tự luận</p>
+                <p className="text-xl font-bold text-purple-700">{essayQuestions.length}/{submission.totalQuestions}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
+          <div className="flex gap-2 flex-wrap">
+            <button
+              onClick={() => setActiveTab('essay')}
+              className={`px-4 py-2 rounded-lg font-medium transition ${
+                activeTab === 'essay'
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              Câu tự luận ({essayQuestions.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('choice')}
+              className={`px-4 py-2 rounded-lg font-medium transition ${
+                activeTab === 'choice'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              Câu trắc nghiệm ({choiceQuestions.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('all')}
+              className={`px-4 py-2 rounded-lg font-medium transition ${
+                activeTab === 'all'
+                  ? 'bg-purple-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              Tất cả ({submission.totalQuestions})
+            </button>
+          </div>
+        </div>
+
+        {/* Questions */}
+        <div className="space-y-4">
+          {displayQuestions.map((question, index) => (
+            <div key={question.questionIndex} className="bg-white rounded-xl shadow-lg overflow-hidden">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 px-6 py-4 border-b-2 border-blue-100">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-bold text-gray-800">
+                        Câu {question.questionIndex + 1}
+                      </h3>
+                      <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-bold">
+                        {question.questionPoints}đ
+                      </span>
+                      {question.questionType.toUpperCase() === 'WRITING' || question.questionType.toUpperCase() === 'FORM' ? (
+                        <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                          Tự luận
+                        </span>
+                      ) : (
+                        <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                          Trắc nghiệm
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-gray-700">{question.questionText}</p>
+                  </div>
+                  {question.questionType.toUpperCase() !== 'WRITING' && question.questionType.toUpperCase() !== 'FORM' && (
+                    <div className="ml-4">
+                      {question.isCorrect ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
+                          <MdCheckCircle size={16} />
+                          Đúng
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
+                          <MdClose size={16} />
+                          Sai
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-6">
+                {renderAnswer(question)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Save button */}
+        <div className="mt-8 sticky bottom-4 bg-white rounded-xl shadow-2xl p-6 border-2 border-blue-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Tổng điểm cuối cùng</p>
+              <p className="text-3xl font-bold text-blue-600">{calculateTotalScore().toFixed(2)} / 10</p>
+            </div>
+            <button
+              onClick={handleSaveGrades}
+              disabled={saving}
+              className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold text-white transition ${
+                saving
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              <MdSave size={20} />
+              {saving ? 'Đang lưu...' : 'Lưu điểm'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Image Modal */}
+      {selectedImage && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 p-4"
+          onClick={() => setSelectedImage(null)}
+        >
+          <div className="relative max-w-7xl max-h-screen w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center gap-3">
+              <button
+                onClick={() => setSelectedImage(null)}
+                className="px-4 py-2 bg-white text-gray-800 hover:bg-gray-200 rounded-lg font-medium transition flex items-center gap-2"
+              >
+                <MdClose size={20} />
+                Đóng
+              </button>
+              <a
+                href={selectedImage}
+                download
+                className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg font-medium transition"
+              >
+                Tải xuống
+              </a>
+            </div>
+            <div className="bg-white rounded-lg p-2 max-w-full max-h-[85vh] overflow-auto">
+              <img
+                src={selectedImage}
+                alt="Preview"
+                className="max-w-full h-auto"
+                style={{ maxHeight: '80vh' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

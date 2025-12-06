@@ -416,6 +416,7 @@ export async function POST(
           _id: question._id || `temp_${index}`,
           question: question.questionText || question.question || 'Câu hỏi không xác định',
           type: question.type || '1A',
+          points: question.points, // ⭐ Điểm số của câu hỏi
           answers: shuffledAnswers, // 🎲 Shuffled answers with GridFS images
           correctAnswer: question.correctAnswer, // *** QUAN TRỌNG: Giữ nguyên correct answer ***
           originalAnswers: originalAnswers, // Backup for grading

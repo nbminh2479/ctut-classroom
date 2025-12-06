@@ -18,7 +18,7 @@ function NewTestContent() {
   const router = useRouter()
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
-  const [currentStep, setCurrentStep] = useState<'upload' | 'config'>('upload')
+  const [currentStep, setCurrentStep] = useState<'upload' | 'points' | 'config'>('upload')
   const [useSimpleConfig, setUseSimpleConfig] = useState(true)
   const [showTestLinkModal, setShowTestLinkModal] = useState(false)
   const [createdTest, setCreatedTest] = useState<{testId: string, password: string, title: string} | null>(null)
@@ -72,13 +72,53 @@ function NewTestContent() {
     }
   }, [])
 
+  // Check if returning from point distribution page
+  useEffect(() => {
+    const questionsWithPoints = sessionStorage.getItem('questionsWithPoints')
+    const step = searchParams.get('step')
+    const savedConfigType = searchParams.get('configType')
+    
+    if (questionsWithPoints && step === 'config') {
+      try {
+        const questions = JSON.parse(questionsWithPoints)
+        setUploadedQuestions(questions)
+        setCurrentStep('config')
+        
+        if (savedConfigType) {
+          setConfigType(savedConfigType as 'simple' | 'advanced')
+          setUseSimpleConfig(savedConfigType === 'simple')
+          setShowConfigSelection(savedConfigType === 'advanced')
+        }
+        
+        // Clear sessionStorage
+        sessionStorage.removeItem('questionsWithPoints')
+      } catch (error) {
+        console.error('Error loading questions with points:', error)
+      }
+    }
+  }, [searchParams])
+
   const handleQuestionsUploaded = (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     setUploadedQuestions(questions)
-    setCurrentStep('config')
     
     // Set config info
     setConfigType(configType)
     setHasWritingQuestions(hasWritingQuestions)
+    
+    // Check if need to show point distribution for WRITING/FORM questions
+    const needsPointDistribution = questions.some(q => 
+      q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM'
+    )
+    
+    if (needsPointDistribution) {
+      // Navigate to point distribution page
+      sessionStorage.setItem('questionsForPointDistribution', JSON.stringify(questions))
+      sessionStorage.setItem('configType', configType)
+      router.push('/new-test/point-distribution')
+    } else {
+      // No WRITING/FORM questions, go straight to config
+      setCurrentStep('config')
+    }
     
     // If skipped classification (simple), hide selection UI and go straight to simple config
     if (configType === 'simple') {
@@ -94,6 +134,7 @@ function NewTestContent() {
       count: questions.length,
       configType,
       hasWritingQuestions,
+      needsPointDistribution,
       questions: questions.slice(0, 2) // Log first 2 questions for debugging
     })
   }
@@ -114,7 +155,7 @@ function NewTestContent() {
       ...classifiedQuestions.hard.map(q => ({ ...q, difficulty: 'hard' as const }))
     ]
 
-    // Process as if uploaded normally
+    // Process as if uploaded normally (this will check for WRITING/FORM and navigate to point distribution if needed)
     handleQuestionsUploaded(allClassified, configType, hasWritingQuestions)
     setShowClassificationFromQuestionSet(false)
     setQuestionSetData(null)
