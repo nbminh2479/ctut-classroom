@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import MathEditor from './MathEditor'
+import TestSubmissionResult from './TestSubmissionResult'
 import GlassModal from '../app/components/common/GlassModal'
 
 // 🖼️ Utility function to render HTML content with images (GridFS + Base64 support)
@@ -126,6 +127,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const [viewMode, setViewMode] = useState<'single' | 'multiple'>('single') // View mode toggle
   const [questionsPerPage] = useState(5) // Number of questions in multiple view
   const [currentPageIndex, setCurrentPageIndex] = useState(0) // For multiple view pagination
+  
+  // 📊 Submission result state
+  const [submissionResult, setSubmissionResult] = useState<{
+    attemptId: string
+    hasEssayQuestions: boolean
+    score?: number
+    correctAnswers?: number
+    totalQuestions: number
+    timeSpent: number
+  } | null>(null)
   
   // Modal state
   const [modal, setModal] = useState<{
@@ -625,7 +636,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <div className="flex items-center gap-2">
                 <span className="text-2xl">📝</span>
                 <span className="text-green-700 text-sm font-bold">
-                  Nhập câu trả lời vào ô bên dưới
+                  Nhập câu trả lời (hỗ trợ ký hiệu toán học)
                 </span>
               </div>
             </div>
@@ -633,15 +644,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <label className="block text-sm font-semibold text-gray-700">
                 Câu trả lời của bạn:
               </label>
-              <input
-                type="text"
-                placeholder="Nhập câu trả lời (chữ hoặc số)..."
+              <MathEditor
                 value={typeof currentAnswer === 'string' ? currentAnswer : ''}
-                onChange={(e) => {
-                  handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
+                onChange={(value) => {
+                  handleAnswerSelect(value, question.type || 'FORM', questionIndex);
                 }}
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 bg-white shadow-sm font-['Arial'] text-base"
-                style={{ fontFamily: 'Arial, sans-serif' }}
+                placeholder="Nhập câu trả lời... Sử dụng ký hiệu toán học từ bảng bên dưới"
               />
             </div>
           </div>
@@ -747,8 +755,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
       
       if (result.success) {
-        // Chuyển thẳng đến trang kết quả khi hết thời gian
-        router.push(`/test-result/${result.resultId || 'auto'}`)
+        // 🎯 Show submission result component
+        setSubmissionResult({
+          attemptId: result.resultId || result.result?.attemptId || 'auto',
+          hasEssayQuestions: result.result?.hasEssayQuestions || false,
+          score: result.result?.score,
+          correctAnswers: result.result?.correctAnswers,
+          totalQuestions: result.result?.totalQuestions || totalQuestions,
+          timeSpent: result.result?.timeSpent || (sessionData.testDuration * 60)
+        })
       } else {
         throw new Error(result.message || 'Lỗi tự động nộp bài')
       }
@@ -761,7 +776,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         message: 'Lỗi khi tự động nộp bài. Vui lòng liên hệ giám thị.'
       })
     }
-  }, [isSubmitting, sessionData, testId, router])
+  }, [isSubmitting, sessionData, testId, totalQuestions])
 
   // 📤 Manual submit
   const handleManualSubmit = useCallback(async () => {
@@ -820,10 +835,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       }
       
       if (result.success) {
-        // Chuyển thẳng đến trang kết quả, không hiển thị alert
-        const redirectUrl = `/test-result/${result.result.attemptId}`
-        console.log('🔗 Redirecting to:', redirectUrl)
-        router.push(redirectUrl)
+        // 🎯 Show submission result component instead of redirecting
+        setSubmissionResult({
+          attemptId: result.result.attemptId,
+          hasEssayQuestions: result.result.hasEssayQuestions,
+          score: result.result.score,
+          correctAnswers: result.result.correctAnswers,
+          totalQuestions: result.result.totalQuestions,
+          timeSpent: result.result.timeSpent
+        })
+        console.log('✅ Submission successful, showing result component')
       } else {
         throw new Error(result.message || 'Lỗi khi nộp bài')
       }
@@ -996,41 +1017,34 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
-                📝 Nhập câu trả lời vào ô bên dưới
+                📝 Nhập câu trả lời vào ô bên dưới (có thể sử dụng ký hiệu toán học)
               </span>
             </div>
             
-            {/* If formFields exist, render structured form */}
+            {/* If formFields exist, render structured form with MathEditor */}
             {currentQuestion.formFields && currentQuestion.formFields.length > 0 ? (
               currentQuestion.formFields.map((field) => (
                 <div key={field.id} className="space-y-2">
                   <label className="block text-sm font-medium text-gray-700">
                     {field.label} {field.required && <span className="text-red-500">*</span>}
                   </label>
-                  <input
-                    type="text"
-                    placeholder={`Nhập ${field.label.toLowerCase()} (chữ hoặc số)`}
+                  <MathEditor
                     value={(typeof currentAnswer === 'object' && currentAnswer?.[field.id]) || ''}
-                    onChange={(e) => handleAnswerSelect({ [field.id]: e.target.value }, currentQuestion.type || 'FORM')}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 font-['Arial'] text-base"
-                    style={{ fontFamily: 'Arial, sans-serif' }}
-                    required={field.required}
+                    onChange={(value) => handleAnswerSelect({ [field.id]: value }, currentQuestion.type || 'FORM')}
+                    placeholder={`Nhập ${field.label.toLowerCase()}... Sử dụng ký hiệu toán học từ bảng bên dưới`}
                   />
                 </div>
               ))
             ) : (
-              /* Simple fill-in-the-blank */
+              /* Simple fill-in-the-blank with MathEditor */
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700">
                   Câu trả lời của bạn:
                 </label>
-                <input
-                  type="text"
-                  placeholder="Nhập câu trả lời (chữ hoặc số)..."
+                <MathEditor
                   value={typeof currentAnswer === 'string' ? currentAnswer : ''}
-                  onChange={(e) => handleAnswerSelect(e.target.value, currentQuestion.type || 'FORM')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 font-['Arial'] text-base"
-                  style={{ fontFamily: 'Arial, sans-serif' }}
+                  onChange={(value) => handleAnswerSelect(value, currentQuestion.type || 'FORM')}
+                  placeholder="Nhập câu trả lời... Sử dụng ký hiệu toán học từ bảng bên dưới"
                 />
               </div>
             )}
@@ -1140,6 +1154,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           <p className="text-gray-600">Vui lòng liên hệ giám thị để được hỗ trợ.</p>
         </div>
       </div>
+    )
+  }
+
+  // 🎯 Show submission result if available
+  if (submissionResult) {
+    return (
+      <TestSubmissionResult
+        testId={testId}
+        attemptId={submissionResult.attemptId}
+        hasEssayQuestions={submissionResult.hasEssayQuestions}
+        score={submissionResult.score}
+        correctAnswers={submissionResult.correctAnswers}
+        totalQuestions={submissionResult.totalQuestions}
+        timeSpent={submissionResult.timeSpent}
+      />
     )
   }
 

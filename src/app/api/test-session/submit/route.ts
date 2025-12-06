@@ -329,6 +329,11 @@ export async function POST(request: NextRequest) {
     const score = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 10 * 100) / 100 : 0
     const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100 * 100) / 100 : 0
 
+    // 🔍 Check if test has essay questions
+    const hasEssayQuestions = session.shuffledQuestions.some((q: any) => 
+      (q.type || '1A').toUpperCase() === 'WRITING'
+    )
+
     // 5. Tính thời gian làm bài
     const currentTime = new Date()
     const startTime = new Date(session.startTime)
@@ -456,7 +461,8 @@ export async function POST(request: NextRequest) {
         timeSpent: timeSpent,
         submissionType: submissionType,
         canViewResults: testConfig.showResults || false,
-        attemptCount: newAttemptCount
+        attemptCount: newAttemptCount,
+        hasEssayQuestions: hasEssayQuestions // 🔍 Trả về thông tin có câu tự luận không
       },
       cleanup: {
         deletedSessions: deleteResult.deletedCount

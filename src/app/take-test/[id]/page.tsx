@@ -5,6 +5,14 @@ import { useParams } from 'next/navigation'
 import TakeTestComponent from '@/components/TakeTestComponent'
 import { useAuth } from '@/app/contexts/authContext'
 
+interface TestInfo {
+  title: string
+  duration: number
+  startDate?: string | Date
+  endDate?: string | Date
+  totalQuestions: number
+}
+
 export default function TakeTestPage() {
   const params = useParams()
   const { user } = useAuth()
@@ -13,11 +21,12 @@ export default function TakeTestPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showLoginForm, setShowLoginForm] = useState(true)
-  const [testTitle, setTestTitle] = useState('')
+  const [testInfo, setTestInfo] = useState<TestInfo | null>(null)
   
   // Form data
   const [studentName, setStudentName] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -99,6 +108,17 @@ export default function TakeTestPage() {
 
         setLoading(true)
 
+        // Lấy thông tin bài kiểm tra từ API
+        try {
+          const testResponse = await fetch(`/api/test/${testId}/info`)
+          if (testResponse.ok) {
+            const testData = await testResponse.json()
+            setTestInfo(testData)
+          }
+        } catch (err) {
+          console.error('Error fetching test info:', err)
+        }
+
         // Lấy thông tin từ localStorage
         const sessionId = localStorage.getItem('testSessionId')
         const studentId = localStorage.getItem('studentId')
@@ -111,14 +131,15 @@ export default function TakeTestPage() {
           const response = await fetch(`/api/test-session/save-answer?sessionId=${sessionId}&studentId=${studentId}&testId=${testId}`)
           const result = await response.json()
 
-          if (result.success && result.sessionData) {
+          if (result.success && result.session) {
             console.log('✅ Restored from session backup:', {
-              questionsCount: result.sessionData.shuffledQuestions?.length,
-              answeredCount: Object.keys(result.sessionData.selectedAnswers || {}).length,
-              totalQuestions: result.sessionData.totalQuestions
+              questionsCount: result.session.shuffledQuestions?.length,
+              answeredCount: Object.keys(result.session.selectedAnswers || {}).length,
+              totalQuestions: result.session.totalQuestions,
+              remainingTime: result.session.remainingTime
             })
             
-            setSessionData(result.sessionData)
+            setSessionData(result.session)
             setShowLoginForm(false)
             setLoading(false)
             return
@@ -128,10 +149,11 @@ export default function TakeTestPage() {
             localStorage.removeItem('testSessionId')
             localStorage.removeItem('studentId')
             localStorage.removeItem('studentName')
+            localStorage.removeItem('testPassword')
           }
         }
 
-        // Auto-fill tên người dùng từ auth context
+        // Auto-fill tên người dùng từ auth context (nhưng không auto-submit)
         if (user?.fullName) {
           setStudentName(user.fullName)
           console.log('📝 Auto-filled from auth:', user.fullName)
@@ -139,26 +161,8 @@ export default function TakeTestPage() {
           setStudentName(savedStudentName)
           console.log('📝 Pre-filled student name:', savedStudentName)
         }
-        
-        // Thử lấy password từ localStorage nếu có
-        const savedPassword = localStorage.getItem('testPassword')
-        if (savedPassword) {
-          setPassword(savedPassword)
-          
-          // Nếu có đầy đủ thông tin (user + password), tự động bắt đầu
-          if (user?.fullName || savedStudentName) {
-            console.log('⚡ Auto-starting test with saved credentials')
-            // Tự động submit form
-            setTimeout(() => {
-              const form = document.querySelector('form')
-              if (form) {
-                form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
-              }
-            }, 500)
-          }
-        }
 
-        // Không có session backup, hiển thị form đăng nhập
+        // Hiển thị form đăng nhập
         setShowLoginForm(true)
         setLoading(false)
         
@@ -170,74 +174,277 @@ export default function TakeTestPage() {
     }
 
     checkExistingSession()
-  }, [testId])
+  }, [testId, user])
 
-  // Login form UI
+  // Auto-update countdown timer
+  useEffect(() => {
+    if (!testInfo?.startDate) return
+    
+    const timer = setInterval(() => {
+      const timeUntilStart = getTimeUntilStart()
+      if (!timeUntilStart) {
+        clearInterval(timer)
+        // Force re-render when test becomes ready
+        setShowLoginForm(true)
+      }
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [testInfo])
+
+  // Kiểm tra xem có thể bắt đầu làm bài không (dựa vào startDate)
+  const canStartTest = () => {
+    if (!testInfo?.startDate) return true // Không có startDate thì cho phép làm bất cứ lúc nào
+    
+    const now = new Date()
+    const startDate = new Date(testInfo.startDate)
+    return now >= startDate
+  }
+
+  // Tính thời gian còn lại đến khi có thể bắt đầu
+  const getTimeUntilStart = () => {
+    if (!testInfo?.startDate) return null
+    
+    const now = new Date()
+    const startDate = new Date(testInfo.startDate)
+    const diff = startDate.getTime() - now.getTime()
+    
+    if (diff <= 0) return null
+    
+    const hours = Math.floor(diff / (1000 * 60 * 60))
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+    const seconds = Math.floor((diff % (1000 * 60)) / 1000)
+    
+    return { hours, minutes, seconds }
+  }
+
+  // Login form UI - Modern glassmorphic design
   if (showLoginForm) {
+    const timeUntilStart = getTimeUntilStart()
+    const isTestReady = canStartTest()
+
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-md">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
+        <div className="bg-white/80 backdrop-blur-lg p-6 rounded-2xl shadow-2xl w-full max-w-xl border border-white/20">
+          {/* Header Section */}
           <div className="text-center mb-6">
-            <div className="text-4xl mb-4">�</div>
-            <h2 className="text-xl font-semibold text-gray-800">Thông tin học sinh</h2>
-            <p className="text-gray-600 mt-2">Vui lòng nhập thông tin để bắt đầu làm bài</p>
+            <div className="inline-block p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg mb-3">
+              <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <h2 className="text-xl font-bold text-gray-800 mb-1">Thông tin bài kiểm tra</h2>
+            <p className="text-sm text-gray-600">Vui lòng kiểm tra thông tin và điền đầy đủ để bắt đầu</p>
           </div>
+
+          {/* Test Info Section */}
+          {testInfo && (
+            <div className="mb-5 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+              <h3 className="font-bold text-base text-blue-900 mb-3 flex items-center gap-2">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                  <path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd" />
+                </svg>
+                {testInfo.title}
+              </h3>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="flex items-start gap-2 text-gray-700">
+                  <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                  </svg>
+                  <div>
+                    <div className="font-semibold text-gray-800">Thời gian làm bài</div>
+                    <div className="text-gray-600">{testInfo.duration} phút</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-gray-700">
+                  <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                    <path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm9.707 5.707a1 1 0 00-1.414-1.414L9 12.586l-1.293-1.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                  <div>
+                    <div className="font-semibold text-gray-800">Số câu hỏi</div>
+                    <div className="text-gray-600">{testInfo.totalQuestions} câu</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-gray-700">
+                  <svg className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                  </svg>
+                  <div>
+                    <div className="font-semibold text-gray-800">Thời gian bắt đầu</div>
+                    <div className="text-gray-600">
+                      {testInfo.startDate 
+                        ? new Date(testInfo.startDate).toLocaleString('vi-VN', { 
+                            day: '2-digit',
+                            month: '2-digit', 
+                            year: 'numeric',
+                            hour: '2-digit', 
+                            minute: '2-digit'
+                          })
+                        : 'Không'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-gray-700">
+                  <svg className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                  </svg>
+                  <div>
+                    <div className="font-semibold text-gray-800">Thời gian kết thúc</div>
+                    <div className="text-gray-600">
+                      {testInfo.endDate 
+                        ? new Date(testInfo.endDate).toLocaleString('vi-VN', { 
+                            day: '2-digit',
+                            month: '2-digit', 
+                            year: 'numeric',
+                            hour: '2-digit', 
+                            minute: '2-digit'
+                          })
+                        : 'Không'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Countdown Timer if test hasn't started */}
+          {timeUntilStart && (
+            <div className="mb-6 p-4 bg-yellow-50 border-l-4 border-yellow-500 rounded-lg">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-yellow-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                </svg>
+                <div>
+                  <p className="text-yellow-800 font-semibold">Bài kiểm tra chưa bắt đầu</p>
+                  <p className="text-yellow-700 text-sm mt-1">
+                    Thời gian còn lại: <span className="font-mono font-bold">
+                      {String(timeUntilStart.hours).padStart(2, '0')}:
+                      {String(timeUntilStart.minutes).padStart(2, '0')}:
+                      {String(timeUntilStart.seconds).padStart(2, '0')}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           
-          <form onSubmit={handleStartTest}>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Họ và tên học sinh
+          <form onSubmit={handleStartTest} className="space-y-5">
+            {/* Student Name Input */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <span className="flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  Họ và tên
+                </span>
               </label>
               <input
                 type="text"
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Nhập họ tên đầy đủ"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-white/50"
+                placeholder="Nhập họ tên của bạn"
                 autoFocus
                 required
               />
             </div>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mật khẩu bài kiểm tra
+            {/* Password Input with show/hide toggle */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <span className="flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  Mật khẩu bài kiểm tra
+                </span>
               </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Nhập mật khẩu bài thi"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 pr-12 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-white/50"
+                  placeholder="Nhập mật khẩu được cung cấp"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
             </div>
             
+            {/* Error Message */}
             {formError && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-red-600 text-sm">{formError}</p>
+              <div className="p-4 bg-red-50 border-l-4 border-red-500 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-red-500 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                  <p className="text-red-700 text-sm font-medium">{formError}</p>
+                </div>
               </div>
             )}
             
+            {/* Submit Button */}
             <button
               type="submit"
-              disabled={submitting || !studentName.trim() || !password.trim()}
-              className={`w-full py-2 px-4 rounded-md font-medium ${
-                submitting || !studentName.trim() || !password.trim()
-                  ? 'bg-gray-400 text-white cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              disabled={submitting || !studentName.trim() || !password.trim() || !isTestReady}
+              className={`w-full py-4 px-6 rounded-xl font-semibold text-white transition-all duration-200 transform ${
+                submitting || !studentName.trim() || !password.trim() || !isTestReady
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98]'
               }`}
             >
               {submitting ? (
-                <div className="flex items-center justify-center gap-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <div className="flex items-center justify-center gap-3">
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
                   <span>Đang kiểm tra...</span>
                 </div>
+              ) : !isTestReady ? (
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                  </svg>
+                  <span>Chưa đến giờ làm bài</span>
+                </div>
               ) : (
-                '🚀 Bắt đầu làm bài'
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Bắt đầu làm bài</span>
+                </div>
               )}
             </button>
           </form>
+          
+          {/* Footer Info */}
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <div className="flex items-center justify-center gap-2 text-xs text-gray-500">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+              <span>Bài làm của bạn sẽ được tự động lưu</span>
+            </div>
+          </div>
         </div>
       </div>
     )
@@ -245,10 +452,10 @@ export default function TakeTestPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Đang tải bài kiểm tra...</p>
+          <p className="text-gray-600 font-medium">Đang tải bài kiểm tra...</p>
         </div>
       </div>
     )
@@ -256,14 +463,14 @@ export default function TakeTestPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center p-6 bg-red-50 border border-red-200 rounded-lg">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
+        <div className="text-center p-8 bg-white/80 backdrop-blur-lg border border-red-200 rounded-2xl shadow-2xl max-w-md">
           <div className="text-6xl mb-4">❌</div>
           <h2 className="text-xl font-semibold mb-2 text-red-800">Lỗi tải bài kiểm tra</h2>
           <p className="text-red-600 mb-4">{error}</p>
           <button 
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+            className="px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-all duration-200 font-semibold"
           >
             Thử lại
           </button>
@@ -274,8 +481,8 @@ export default function TakeTestPage() {
 
   if (!sessionData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-lg">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
+        <div className="text-center p-8 bg-white/80 backdrop-blur-lg border border-yellow-200 rounded-2xl shadow-2xl max-w-md">
           <div className="text-6xl mb-4">⚠️</div>
           <h2 className="text-xl font-semibold mb-2 text-yellow-800">Không tìm thấy dữ liệu</h2>
           <p className="text-yellow-600">Không thể tải thông tin bài kiểm tra</p>
