@@ -12,6 +12,9 @@ module.exports = {
       },
       borderRadius: {
         '4xl': '2rem',
+      },
+      animation: {
+        'bounce-slow': 'bounce 2s infinite',
       }
     },
   },

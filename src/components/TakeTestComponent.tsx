@@ -633,23 +633,32 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             )}
             
             <div className="mb-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl shadow-sm">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 mb-2">
                 <span className="text-2xl">📝</span>
                 <span className="text-green-700 text-sm font-bold">
-                  Nhập câu trả lời (hỗ trợ ký hiệu toán học)
+                  Nhập câu trả lời ngắn gọn
                 </span>
               </div>
+              <p className="text-xs text-green-600 ml-8">
+                Bạn có thể nhập: số, chữ, ký hiệu toán học
+              </p>
             </div>
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-gray-700">
                 Câu trả lời của bạn:
               </label>
-              <MathEditor
-                value={typeof currentAnswer === 'string' ? currentAnswer : ''}
-                onChange={(value) => {
-                  handleAnswerSelect(value, question.type || 'FORM', questionIndex);
+              <textarea
+                value={typeof currentAnswer === 'string' ? currentAnswer : (currentAnswer || '')}
+                onChange={(e) => {
+                  handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
                 }}
-                placeholder="Nhập câu trả lời... Sử dụng ký hiệu toán học từ bảng bên dưới"
+                placeholder="Nhập câu trả lời (số, chữ hoặc ký hiệu toán học)... Ví dụ: 42, x²+2x+1, π/2, ..."
+                className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
+                style={{ 
+                  fontFamily: 'Arial, sans-serif',
+                  WebkitFontSmoothing: 'antialiased',
+                  MozOsxFontSmoothing: 'grayscale'
+                }}
               />
             </div>
           </div>
@@ -876,11 +885,20 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     if (typeof answer === 'string') {
       try {
         // Try to parse if it's a JSON string
-        return JSON.parse(answer)
+        const parsed = JSON.parse(answer)
+        // Nếu parse thành object rỗng, trả về empty string
+        if (typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length === 0 && !Array.isArray(parsed)) {
+          return ''
+        }
+        return parsed
       } catch {
         // If parsing fails, return as string
         return answer
       }
+    }
+    // Nếu là object rỗng, trả về empty string
+    if (typeof answer === 'object' && answer !== null && Object.keys(answer).length === 0 && !Array.isArray(answer)) {
+      return ''
     }
     return answer
   }
@@ -1017,34 +1035,46 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
-                📝 Nhập câu trả lời vào ô bên dưới (có thể sử dụng ký hiệu toán học)
+                📝 Nhập câu trả lời vào ô bên dưới
               </span>
             </div>
             
-            {/* If formFields exist, render structured form with MathEditor */}
+            {/* If formFields exist, render structured form */}
             {currentQuestion.formFields && currentQuestion.formFields.length > 0 ? (
               currentQuestion.formFields.map((field) => (
                 <div key={field.id} className="space-y-2">
                   <label className="block text-sm font-medium text-gray-700">
                     {field.label} {field.required && <span className="text-red-500">*</span>}
                   </label>
-                  <MathEditor
+                  <textarea
                     value={(typeof currentAnswer === 'object' && currentAnswer?.[field.id]) || ''}
-                    onChange={(value) => handleAnswerSelect({ [field.id]: value }, currentQuestion.type || 'FORM')}
-                    placeholder={`Nhập ${field.label.toLowerCase()}... Sử dụng ký hiệu toán học từ bảng bên dưới`}
+                    onChange={(e) => handleAnswerSelect({ [field.id]: e.target.value }, currentQuestion.type || 'FORM')}
+                    placeholder={`Nhập ${field.label.toLowerCase()}...`}
+                    className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
+                    style={{ 
+                      fontFamily: 'Arial, sans-serif',
+                      WebkitFontSmoothing: 'antialiased',
+                      MozOsxFontSmoothing: 'grayscale'
+                    }}
                   />
                 </div>
               ))
             ) : (
-              /* Simple fill-in-the-blank with MathEditor */
+              /* Simple fill-in-the-blank */
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700">
                   Câu trả lời của bạn:
                 </label>
-                <MathEditor
-                  value={typeof currentAnswer === 'string' ? currentAnswer : ''}
-                  onChange={(value) => handleAnswerSelect(value, currentQuestion.type || 'FORM')}
-                  placeholder="Nhập câu trả lời... Sử dụng ký hiệu toán học từ bảng bên dưới"
+                <textarea
+                  value={typeof currentAnswer === 'string' ? currentAnswer : (currentAnswer || '')}
+                  onChange={(e) => handleAnswerSelect(e.target.value, currentQuestion.type || 'FORM')}
+                  placeholder="Nhập câu trả lời..."
+                  className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
+                  style={{ 
+                    fontFamily: 'Arial, sans-serif',
+                    WebkitFontSmoothing: 'antialiased',
+                    MozOsxFontSmoothing: 'grayscale'
+                  }}
                 />
               </div>
             )}
@@ -1168,6 +1198,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         correctAnswers={submissionResult.correctAnswers}
         totalQuestions={submissionResult.totalQuestions}
         timeSpent={submissionResult.timeSpent}
+        studentName={sessionData.studentName}
       />
     )
   }

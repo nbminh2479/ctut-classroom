@@ -191,23 +191,34 @@ export async function POST(request: NextRequest) {
     }
 
     // Extract answer files for grading view
-    const answerFiles: { [key: number]: Array<{ filename: string; data: string; type: string }> } = {}
+    const answerFiles: { [key: number]: Array<{ filename: string; fileId?: string; data?: string; type: string }> } = {}
     
     for (const [questionIndex, answer] of Object.entries(processedFinalAnswers || {})) {
-      const files: Array<{ filename: string; data: string; type: string }> = []
+      const files: Array<{ filename: string; fileId?: string; data?: string; type: string }> = []
       
       // Check if answer is object with files
       if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
         const answerObj = answer as any
         
-        // Extract files array if exists
+        // Extract GridFS files array if exists (NEW FORMAT)
         if (answerObj.files && Array.isArray(answerObj.files)) {
           answerObj.files.forEach((file: any) => {
-            files.push({
-              filename: file.filename || file.name || 'file',
-              data: file.data || file.content || '',
-              type: file.type || 'application/octet-stream'
-            })
+            // Check if it's GridFS file (has fileId) or Base64 file (has data)
+            if (file.fileId) {
+              // GridFS file - store fileId for later retrieval
+              files.push({
+                filename: file.filename || 'file',
+                fileId: file.fileId,
+                type: file.mimeType || 'application/octet-stream'
+              })
+            } else if (file.data || file.content) {
+              // Base64 file - store data directly
+              files.push({
+                filename: file.filename || file.name || 'file',
+                data: file.data || file.content || '',
+                type: file.type || 'application/octet-stream'
+              })
+            }
           })
         }
         
@@ -335,12 +346,23 @@ export async function POST(request: NextRequest) {
     )
 
     // 5. Tính thời gian làm bài
-    const currentTime = new Date()
-    const startTime = new Date(session.startTime)
-    const actualDuration = Math.floor((currentTime.getTime() - startTime.getTime()) / 1000) // seconds
-    const timeSpent = Math.min(actualDuration, session.testDuration * 60) // không vượt quá thời gian qui định
+    // Sử dụng remainingTime để tính thời gian thực tế đã làm bài
+    // remainingTime được cập nhật liên tục khi học sinh làm bài
+    const testDurationSeconds = session.testDuration * 60 // Tổng thời gian qui định (giây)
+    const remainingTimeSeconds = session.remainingTime || 0 // Thời gian còn lại (giây)
+    const timeSpent = testDurationSeconds - remainingTimeSeconds // Thời gian thực tế đã dùng (giây)
+    
+    console.log('⏱️ Time calculation:', {
+      testDurationSeconds,
+      remainingTimeSeconds,
+      timeSpent,
+      timeSpentMinutes: Math.floor(timeSpent / 60)
+    })
 
     // 6. Cập nhật hoặc tạo record trong testAttempt
+    const currentTime = new Date()
+    const startTime = new Date(session.startTime)
+    
     const existingAttempt = await db.collection('testAttempt').findOne({
       studentId: new ObjectId(studentId), // Dùng ObjectId
       testId: new ObjectId(testId)

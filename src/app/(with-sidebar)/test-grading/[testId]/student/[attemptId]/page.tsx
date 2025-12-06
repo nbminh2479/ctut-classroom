@@ -18,7 +18,8 @@ interface QuestionAnswer {
   teacherComment?: string
   answerFiles?: Array<{
     filename: string
-    data: string
+    fileId?: string  // GridFS file ID
+    data?: string    // Base64 data (legacy)
     type: string
   }>
 }
@@ -219,12 +220,29 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
               <p className="text-sm font-semibold text-gray-700">File đính kèm ({question.answerFiles.length}):</p>
               <div className="flex flex-wrap gap-2">
                 {question.answerFiles.map((file, idx) => {
-                  const handleFileClick = () => {
-                    if (file?.data) {
-                      setSelectedImage(file.data)
-                    } else {
-                      console.warn('File data is empty:', file)
-                      alert('Không thể mở file: Dữ liệu file không hợp lệ')
+                  const handleFileClick = async () => {
+                    try {
+                      // Nếu có fileId (GridFS), fetch file từ API
+                      if (file?.fileId) {
+                        const response = await fetch(`/api/upload/file/${file.fileId}`)
+                        if (response.ok) {
+                          const result = await response.json()
+                          setSelectedImage(result.data.dataUrl)
+                        } else {
+                          console.error('Failed to load file from GridFS:', await response.text())
+                          alert('Không thể tải file từ server')
+                        }
+                      }
+                      // Nếu có data trực tiếp (Base64 cũ)
+                      else if (file?.data) {
+                        setSelectedImage(file.data)
+                      } else {
+                        console.warn('File data is empty:', file)
+                        alert('Không thể mở file: Dữ liệu file không hợp lệ')
+                      }
+                    } catch (error) {
+                      console.error('Error loading file:', error)
+                      alert('Lỗi khi tải file')
                     }
                   }
                   

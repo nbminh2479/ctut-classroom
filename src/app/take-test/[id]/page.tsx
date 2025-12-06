@@ -108,15 +108,15 @@ export default function TakeTestPage() {
 
         setLoading(true)
 
-        // Lấy thông tin bài kiểm tra từ API
-        try {
-          const testResponse = await fetch(`/api/test/${testId}/info`)
-          if (testResponse.ok) {
-            const testData = await testResponse.json()
-            setTestInfo(testData)
-          }
-        } catch (err) {
-          console.error('Error fetching test info:', err)
+        // Lấy thông tin bài kiểm tra từ API - PHẢI load xong trước khi hiển thị giao diện
+        const testResponse = await fetch(`/api/test/${testId}/info`)
+        if (testResponse.ok) {
+          const testData = await testResponse.json()
+          setTestInfo(testData)
+        } else {
+          console.error('Failed to fetch test info')
+          setLoading(false)
+          return
         }
 
         // Lấy thông tin từ localStorage
@@ -176,23 +176,16 @@ export default function TakeTestPage() {
     checkExistingSession()
   }, [testId, user])
 
-  // Auto-update countdown timer
-  useEffect(() => {
-    if (!testInfo?.startDate) return
+  // Kiểm tra bài kiểm tra đã kết thúc chưa
+  const isTestEnded = () => {
+    if (!testInfo?.endDate) return false // Không có endDate thì không giới hạn
     
-    const timer = setInterval(() => {
-      const timeUntilStart = getTimeUntilStart()
-      if (!timeUntilStart) {
-        clearInterval(timer)
-        // Force re-render when test becomes ready
-        setShowLoginForm(true)
-      }
-    }, 1000)
+    const now = new Date()
+    const endDate = new Date(testInfo.endDate)
+    return now > endDate
+  }
 
-    return () => clearInterval(timer)
-  }, [testInfo])
-
-  // Kiểm tra xem có thể bắt đầu làm bài không (dựa vào startDate)
+  // Login form UI - Modern glassmorphic design
   const canStartTest = () => {
     if (!testInfo?.startDate) return true // Không có startDate thì cho phép làm bất cứ lúc nào
     
@@ -220,20 +213,157 @@ export default function TakeTestPage() {
 
   // Login form UI - Modern glassmorphic design
   if (showLoginForm) {
-    const timeUntilStart = getTimeUntilStart()
+    // Hiển thị loading khi testInfo chưa được load
+    if (loading || !testInfo) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4"></div>
+            <p className="text-gray-600 font-medium">Đang tải thông tin bài kiểm tra...</p>
+          </div>
+        </div>
+      )
+    }
+
     const isTestReady = canStartTest()
+    const testEnded = isTestEnded()
+
+    // Nếu bài kiểm tra đã kết thúc, hiển thị thông báo
+    if (testEnded) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
+          <div className="bg-white/80 backdrop-blur-lg p-6 rounded-2xl shadow-2xl w-full max-w-xl border border-white/20">
+            {/* Header Section */}
+            <div className="text-center mb-6">
+              <div className="inline-block p-3 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl shadow-lg mb-3">
+                <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h2 className="text-xl font-bold text-gray-800 mb-1">Bài kiểm tra đã kết thúc</h2>
+              <p className="text-sm text-gray-600">Thời gian làm bài đã hết, bạn không thể tham gia bài kiểm tra này</p>
+            </div>
+
+            {/* Test Info Section */}
+            {testInfo && (
+              <div className="mb-5 p-4 bg-gradient-to-r from-red-50 to-pink-50 rounded-xl border border-red-200">
+                <h3 className="font-bold text-base text-red-900 mb-3 flex items-center gap-2">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                    <path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd" />
+                  </svg>
+                  {testInfo.title}
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="flex items-start gap-2 text-gray-700">
+                    <svg className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                    </svg>
+                    <div>
+                      <div className="font-semibold text-gray-800">Thời gian làm bài</div>
+                      <div className="text-gray-600">{testInfo.duration} phút</div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 text-gray-700">
+                    <svg className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                      <path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm9.707 5.707a1 1 0 00-1.414-1.414L9 12.586l-1.293-1.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                    <div>
+                      <div className="font-semibold text-gray-800">Số câu hỏi</div>
+                      <div className="text-gray-600">{testInfo.totalQuestions} câu</div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 text-gray-700">
+                    <svg className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                    </svg>
+                    <div>
+                      <div className="font-semibold text-gray-800">Thời gian bắt đầu</div>
+                      <div className="text-gray-600">
+                        {testInfo.startDate 
+                          ? new Date(testInfo.startDate).toLocaleString('vi-VN', { 
+                              day: '2-digit',
+                              month: '2-digit', 
+                              year: 'numeric',
+                              hour: '2-digit', 
+                              minute: '2-digit'
+                            })
+                          : 'Không giới hạn'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 text-gray-700">
+                    <svg className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                    </svg>
+                    <div>
+                      <div className="font-semibold text-gray-800">Thời gian kết thúc</div>
+                      <div className="text-red-600 font-semibold">
+                        {testInfo.endDate 
+                          ? new Date(testInfo.endDate).toLocaleString('vi-VN', { 
+                              day: '2-digit',
+                              month: '2-digit', 
+                              year: 'numeric',
+                              hour: '2-digit', 
+                              minute: '2-digit'
+                            })
+                          : 'Không giới hạn'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 bg-red-50 border-l-4 border-red-500 rounded-lg mb-5">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-red-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                </svg>
+                <div>
+                  <p className="text-red-800 font-semibold">Bài kiểm tra đã đóng</p>
+                  <p className="text-red-700 text-sm mt-1">
+                    Thời gian làm bài đã kết thúc. Vui lòng liên hệ giáo viên nếu bạn cần hỗ trợ.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => window.location.href = '/dashboard'}
+              className="w-full py-3 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <div className="flex items-center justify-center gap-2">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span>Về trang chủ</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      )
+    }
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
-        <div className="bg-white/80 backdrop-blur-lg p-6 rounded-2xl shadow-2xl w-full max-w-xl border border-white/20">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4 relative overflow-hidden">
+        {/* Decorative background elements */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute top-0 left-0 w-72 h-72 bg-blue-200/30 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
+          <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200/30 rounded-full blur-3xl translate-x-1/2 translate-y-1/2"></div>
+          <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-purple-200/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
+        </div>
+        
+        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-2xl shadow-2xl w-full max-w-xl border border-white/40 relative z-10">
           {/* Header Section */}
           <div className="text-center mb-6">
-            <div className="inline-block p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg mb-3">
-              <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 rounded-2xl shadow-lg mb-4 transform hover:scale-105 transition-transform">
+              <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-gray-800 mb-1">Thông tin bài kiểm tra</h2>
+            <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-2">Thông tin bài kiểm tra</h2>
             <p className="text-sm text-gray-600">Vui lòng kiểm tra thông tin và điền đầy đủ để bắt đầu</p>
           </div>
 
@@ -282,7 +412,7 @@ export default function TakeTestPage() {
                             hour: '2-digit', 
                             minute: '2-digit'
                           })
-                        : 'Không'}
+                        : 'Không giới hạn'}
                     </div>
                   </div>
                 </div>
@@ -301,30 +431,9 @@ export default function TakeTestPage() {
                             hour: '2-digit', 
                             minute: '2-digit'
                           })
-                        : 'Không'}
+                        : 'Không giới hạn'}
                     </div>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Countdown Timer if test hasn't started */}
-          {timeUntilStart && (
-            <div className="mb-6 p-4 bg-yellow-50 border-l-4 border-yellow-500 rounded-lg">
-              <div className="flex items-start gap-3">
-                <svg className="w-5 h-5 text-yellow-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-                </svg>
-                <div>
-                  <p className="text-yellow-800 font-semibold">Bài kiểm tra chưa bắt đầu</p>
-                  <p className="text-yellow-700 text-sm mt-1">
-                    Thời gian còn lại: <span className="font-mono font-bold">
-                      {String(timeUntilStart.hours).padStart(2, '0')}:
-                      {String(timeUntilStart.minutes).padStart(2, '0')}:
-                      {String(timeUntilStart.seconds).padStart(2, '0')}
-                    </span>
-                  </p>
                 </div>
               </div>
             </div>
@@ -420,10 +529,10 @@ export default function TakeTestPage() {
                 </div>
               ) : !isTestReady ? (
                 <div className="flex items-center justify-center gap-2">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <span>Chưa đến giờ làm bài</span>
+                  <span>Chưa đến thời gian làm bài</span>
                 </div>
               ) : (
                 <div className="flex items-center justify-center gap-2">
