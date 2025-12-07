@@ -214,8 +214,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           }
           
           // Lấy text nếu có
-          if (typeof answerData === 'object' && answerData !== null && answerData.text) {
-            restoredWritingTexts[questionIndex] = answerData.text
+          if (typeof answerData === 'object' && answerData !== null && 'text' in answerData) {
+            restoredWritingTexts[questionIndex] = (answerData as any).text
           }
         }
       })
