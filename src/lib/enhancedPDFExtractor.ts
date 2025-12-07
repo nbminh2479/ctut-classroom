@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
+const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
 interface OCRResult {
   text: string
@@ -79,20 +79,18 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini image OCR (attempt ${retryCount + 1}/${maxRetries})...`)
         
-        const result = await genAI.models.generateContent({
-          model: 'gemini-2.0-flash',
-          contents: [
-            { text: prompt },
-            {
-              inlineData: {
-                data: base64Image,
-                mimeType: mimeType
-              }
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+        const result = await model.generateContent([
+          prompt,
+          {
+            inlineData: {
+              data: base64Image,
+              mimeType: mimeType
             }
-          ]
-        })
+          }
+        ])
 
-        extractedText = result.text || ''
+        extractedText = result.response.text() || ''
         console.log('Gemini image OCR successful')
         break // Success, exit retry loop
 
@@ -168,20 +166,18 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini API call (attempt ${retryCount + 1}/${maxRetries})...`)
         
-        const result = await genAI.models.generateContent({
-          model: 'gemini-2.0-flash',
-          contents: [
-            {
-              inlineData: {
-                data: base64PDF,
-                mimeType: 'application/pdf'
-              }
-            },
-            { text: prompt }
-          ]
-        })
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+        const result = await model.generateContent([
+          {
+            inlineData: {
+              data: base64PDF,
+              mimeType: 'application/pdf'
+            }
+          },
+          prompt
+        ])
 
-        extractedText = result.text || ''
+        extractedText = result.response.text() || ''
         console.log('Gemini API call successful')
         break // Success, exit retry loop
 

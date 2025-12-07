@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
+const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
 interface OCRResult {
   text: string
@@ -51,23 +51,21 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     - Giữ nguyên định dạng và cấu trúc văn bản
     - Sử dụng tiếng Việt có dấu chính xác
     - Nếu có bảng, hãy định dạng thành bảng markdown
-    - Chỉ trả về văn bản đã trích xuất, không thêm giải thích
+    Nội dung trích xuất được nên là tiếng Việt hoặc tiếng Anh, tùy nội dung ảnh.
     `
 
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: [
-        { text: prompt },
-        {
-          inlineData: {
-            data: base64Image,
-            mimeType: mimeType
-          }
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          data: base64Image,
+          mimeType: mimeType
         }
-      ]
-    })
+      }
+    ])
 
-    const extractedText = result.text || ''
+    const extractedText = result.response.text() || ''
 
     return {
       text: extractedText,

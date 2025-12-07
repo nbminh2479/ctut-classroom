@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
+const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
 // Function to enhance query understanding by fixing common Vietnamese spelling mistakes
 function enhanceQueryUnderstanding(query: string): string {
@@ -118,11 +118,9 @@ Hướng dẫn trả lời:
 Hãy trả lời:
 `
 
-      const result = await genAI.models.generateContent({
-        model: 'gemini-2.0-flash',
-        contents: noMaterialPrompt
-      })
-      const aiMessage = result.text || ''
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+      const result = await model.generateContent(noMaterialPrompt)
+      const aiMessage = result.response.text() || ''
 
       return NextResponse.json({
         message: aiMessage,
@@ -196,11 +194,9 @@ Hướng dẫn trả lời:
 Hãy trả lời:
 `
 
-        const result = await genAI.models.generateContent({
-          model: 'gemini-2.0-flash',
-          contents: generalKnowledgePrompt
-        })
-        const aiMessage = result.text || ''
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+        const result = await model.generateContent(generalKnowledgePrompt)
+        const aiMessage = result.response.text() || ''
 
         return NextResponse.json({
           message: aiMessage,
@@ -320,11 +316,9 @@ Khi tài liệu không đủ thông tin:
 Hãy trả lời:
 `
 
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt
-    })
-    const aiMessage = result.text || ''
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const result = await model.generateContent(prompt)
+    const aiMessage = result.response.text() || ''
 
     // Create source references
     const sources = relevantMaterials.map((material: any) => ({
@@ -436,11 +430,9 @@ Ví dụ tham khảo:
 Hãy tạo 3 câu hỏi:
 `
 
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt
-    })
-    const suggestions = (result.text || '')
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const result = await model.generateContent(prompt)
+    const suggestions = (result.response.text() || '')
       .split('\n')
       .filter((line: string) => line.trim().length > 0 && !line.includes('Câu hỏi') && !line.includes('câu hỏi'))
       .map((line: string) => line.replace(/^[-•*\d\.\)\s]+/, '').trim())

@@ -1,8 +1,8 @@
 import { ObjectId } from 'mongodb'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
+const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
 interface TextChunk {
   _id: ObjectId
@@ -160,11 +160,9 @@ export async function generateEmbeddings(chunks: TextChunk[]): Promise<TextChunk
       const embeddings = await Promise.all(
         batch.map(async (chunk) => {
           try {
-            const result = await genAI.models.embedContent({
-              model: 'text-embedding-004',
-              contents: chunk.content
-            })
-            return result.embeddings?.[0]?.values || []
+            const model = genAI.getGenerativeModel({ model: 'text-embedding-004' })
+            const result = await model.embedContent(chunk.content)
+            return result.embedding.values || []
           } catch (error) {
             console.error(`Error generating embedding for chunk ${chunk.chunkIndex}:`, error)
             return []
@@ -204,11 +202,9 @@ export async function findSimilarChunks(
 }> {
   try {
     // Generate embedding for query
-    const queryResult = await genAI.models.embedContent({
-      model: 'text-embedding-004',
-      contents: query
-    })
-    const queryEmbedding = queryResult.embeddings?.[0]?.values || []
+    const model = genAI.getGenerativeModel({ model: 'text-embedding-004' })
+    const queryResult = await model.embedContent(query)
+    const queryEmbedding = queryResult.embedding.values || []
 
     if (queryEmbedding.length === 0) {
       return { chunks: [], queryEmbedding: [] }

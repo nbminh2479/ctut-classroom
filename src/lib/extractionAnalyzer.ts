@@ -1,9 +1,9 @@
 import fs from 'fs'
 import path from 'path'
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // Initialize Gemini AI
-const genAI = new GoogleGenAI({ apiKey: process.env.AI_API_KEY || '' })
+const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
 interface ExtractionResult {
   text: string
@@ -147,11 +147,9 @@ export async function cleanText(text: string): Promise<string> {
     ${cleaned}
     `
 
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt
-    })
-    const cleanedText = result.text || ''
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const result = await model.generateContent(prompt)
+    const cleanedText = result.response.text() || ''
 
     return cleanedText || cleaned
   } catch (error) {
