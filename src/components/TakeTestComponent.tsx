@@ -193,8 +193,39 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         types: Object.entries(sessionData.selectedAnswers).map(([k, v]) => [k, typeof v, Array.isArray(v)])
       })
       setSelectedAnswers(sessionData.selectedAnswers)
+
+      // 🔧 Khôi phục writingTexts từ selectedAnswers
+      const restoredWritingTexts: {[key: number]: string} = {}
+      Object.entries(sessionData.selectedAnswers).forEach(([key, value]) => {
+        const questionIndex = parseInt(key)
+        const question = questions[questionIndex]
+        
+        // Chỉ xử lý câu WRITING
+        if (question?.type?.toUpperCase() === 'WRITING') {
+          let answerData = value
+          
+          // Parse nếu là string
+          if (typeof value === 'string') {
+            try {
+              answerData = JSON.parse(value)
+            } catch {
+              answerData = value
+            }
+          }
+          
+          // Lấy text nếu có
+          if (typeof answerData === 'object' && answerData !== null && answerData.text) {
+            restoredWritingTexts[questionIndex] = answerData.text
+          }
+        }
+      })
+
+      if (Object.keys(restoredWritingTexts).length > 0) {
+        console.log('📝 Restored writing texts:', Object.keys(restoredWritingTexts))
+        setWritingTexts(restoredWritingTexts)
+      }
     }
-  }, [sessionData.selectedAnswers])
+  }, [sessionData.selectedAnswers, questions])
 
   // ⏰ Timer countdown
   useEffect(() => {
@@ -408,13 +439,30 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           })
         )
 
-        // Update answer with GridFS file references instead of Base64
-        const question = questions[questionIndex]
-        handleAnswerSelect({ 
+        // 🔧 FIX: Merge files with existing text instead of replacing
+        const currentAnswer = selectedAnswers[questionIndex] || {}
+        let parsedAnswer = currentAnswer
+        
+        // Parse nếu là string
+        if (typeof currentAnswer === 'string') {
+          try {
+            parsedAnswer = JSON.parse(currentAnswer)
+          } catch {
+            parsedAnswer = {}
+          }
+        }
+        
+        // Merge files với text hiện có
+        const mergedAnswer = {
+          ...parsedAnswer,
           files: uploadedFileData,
           totalFiles: uploadedFileData.length,
           totalSize: validFiles.reduce((sum, file) => sum + file.size, 0)
-        }, question?.type || 'WRITING', questionIndex)
+        }
+
+        // Update answer with merged data
+        const question = questions[questionIndex]
+        handleAnswerSelect(mergedAnswer, question?.type || 'WRITING', questionIndex)
 
         // Update local file state for UI display
         setUploadedFiles(prev => ({
@@ -444,10 +492,29 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       [questionIndex]: text
     }))
 
-    // Update answer with text using normalized type
+    // 🔧 FIX: Merge text with existing files instead of replacing
+    const currentAnswer = selectedAnswers[questionIndex] || {}
+    let parsedAnswer = currentAnswer
+    
+    // Parse nếu là string
+    if (typeof currentAnswer === 'string') {
+      try {
+        parsedAnswer = JSON.parse(currentAnswer)
+      } catch {
+        parsedAnswer = {}
+      }
+    }
+    
+    // Merge text với files hiện có
+    const mergedAnswer = {
+      ...parsedAnswer,
+      text: text
+    }
+    
+    // Update answer with merged data
     const question = questions[questionIndex]
-    handleAnswerSelect({ text }, question?.type || 'WRITING', questionIndex)
-  }, [currentQuestionIndex, handleAnswerSelect, questions])
+    handleAnswerSelect(mergedAnswer, question?.type || 'WRITING', questionIndex)
+  }, [currentQuestionIndex, handleAnswerSelect, questions, selectedAnswers])
 
   // 🔄 Navigation between questions
   const goToQuestion = (index: number) => {

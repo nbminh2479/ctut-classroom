@@ -64,15 +64,42 @@ export async function POST(
       return answer
     })
 
+    // Update detailedResults as well
+    const questionIndex = attempt.answers.findIndex((a: any) => a.questionId === questionId)
+    const updatedDetailedResults = attempt.detailedResults ? [...attempt.detailedResults] : []
+    
+    if (questionIndex !== -1 && updatedDetailedResults[questionIndex]) {
+      // Update the partialScore in detailedResults
+      // Convert manualScore (0-10) to partialScore (0-1 or based on question points)
+      const question = attempt.shuffledQuestions?.[questionIndex]
+      const maxPoints = question?.points || (10 / (attempt.shuffledQuestions?.length || 1))
+      const partialScore = parseFloat(manualScore) / maxPoints
+      
+      updatedDetailedResults[questionIndex] = {
+        ...updatedDetailedResults[questionIndex],
+        partialScore: partialScore,
+        isCorrect: partialScore > 0.5, // Consider correct if > 50%
+        questionType: 'WRITING'
+      }
+    }
+
     // Recalculate total score including manual scores
     let totalScore = 0
-    updatedAnswers.forEach((answer: any) => {
+    updatedAnswers.forEach((answer: any, index: number) => {
       if (answer.questionType === 'WRITING') {
         // Use manual score for writing questions
         totalScore += answer.manualScore || 0
       } else {
-        // Use automatic scoring for other question types
-        totalScore += answer.isCorrect ? 1 : 0
+        // Use partialScore from detailedResults for accurate calculation
+        const detailedResult = updatedDetailedResults[index]
+        if (detailedResult) {
+          const question = attempt.shuffledQuestions?.[index]
+          const maxPoints = question?.points || (10 / (attempt.shuffledQuestions?.length || 1))
+          totalScore += detailedResult.partialScore * maxPoints
+        } else {
+          // Fallback to isCorrect
+          totalScore += answer.isCorrect ? (10 / (attempt.shuffledQuestions?.length || 1)) : 0
+        }
       }
     })
 
@@ -82,6 +109,7 @@ export async function POST(
       {
         $set: {
           answers: updatedAnswers,
+          detailedResults: updatedDetailedResults,
           score: totalScore,
           updatedAt: new Date()
         }

@@ -8,6 +8,9 @@ export async function GET(
 ) {
   try {
     const { testId } = await params
+    const url = new URL(request.url)
+    const sortBy = url.searchParams.get('sortBy') || 'time'
+    
     const client = await clientPromise
     const db = client.db('CTUT-TEST')
 
@@ -43,18 +46,47 @@ export async function GET(
     const excelData = attempts.map((attempt, index) => {
       const user = userMap.get(attempt.studentId.toString())
       const studentName = user?.name || attempt.studentName || 'Học sinh không rõ'
+      const timeSpent = attempt.timeSpent || 0
+      const minutes = Math.floor(timeSpent / 60)
+      const seconds = timeSpent % 60
       
       return {
         'STT': index + 1,
         'Tên học sinh': studentName,
+        'Thời gian': `${minutes}:${String(seconds).padStart(2, '0')}`,
         'Email': user?.email || '',
         'Điểm tổng': attempt.totalScore?.toFixed(2) || '0.00',
-        'Ngày nộp': new Date(attempt.submitTime || attempt.createdAt).toLocaleString('vi-VN')
+        'Ngày nộp': new Date(attempt.submitTime || attempt.createdAt).toLocaleString('vi-VN'),
+        _sortName: studentName,
+        _sortScore: parseFloat(attempt.totalScore?.toFixed(2) || '0'),
+        _sortTime: new Date(attempt.submitTime || attempt.createdAt).getTime()
       }
     })
 
+    // Sort based on sortBy parameter
+    excelData.sort((a, b) => {
+      switch (sortBy) {
+        case 'name-asc':
+          return a._sortName.localeCompare(b._sortName, 'vi')
+        case 'name-desc':
+          return b._sortName.localeCompare(a._sortName, 'vi')
+        case 'score-high':
+          return b._sortScore - a._sortScore
+        case 'score-low':
+          return a._sortScore - b._sortScore
+        case 'time':
+        default:
+          return b._sortTime - a._sortTime
+      }
+    })
+
+    // Re-index STT after sorting
+    excelData.forEach((row, index) => {
+      row['STT'] = index + 1
+    })
+
     // Create simple CSV format (Excel can open CSV files)
-    const headers = ['STT', 'Tên học sinh', 'Email', 'Điểm tổng', 'Ngày nộp']
+    const headers = ['STT', 'Tên học sinh', 'Thời gian', 'Email', 'Điểm tổng', 'Ngày nộp']
     const csvContent = [
       headers.join(','),
       ...excelData.map(row => 

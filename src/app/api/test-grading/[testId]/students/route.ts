@@ -134,6 +134,7 @@ export async function GET(
         totalAnswered,
         autoScore: autoScore.toFixed(2),
         totalScore: totalScore.toFixed(2),
+        timeSpent: attempt.timeSpent || 0,
         isGraded,
         hasEssayQuestions,
         needsManualGrading: hasEssayQuestions && !isGraded,

@@ -127,6 +127,7 @@ export async function GET(
       correctAnswers: attempt.correctAnswers || 0, // Lấy từ database (đã được submit API tính sẵn)
       duration: test.duration || 0,
       timeTaken: timeTaken,
+      timeSpent: attempt.timeSpent || timeTaken, // Thời gian thực tế đã làm bài
       status: attempt.status,
       startTime: attempt.startTime,
       endTime: attempt.endTime,
@@ -136,6 +137,8 @@ export async function GET(
       warningCount: attempt.warningCount || 0,
       violations: attempt.violations || [],
       answers: answersArray,
+      answerFiles: attempt.answerFiles || {}, // Files đính kèm theo question index
+      detailedResults: attempt.detailedResults || [], // Chi tiết kết quả từng câu
       questions: questionsToShow, // Sử dụng câu hỏi đã random từ attempt
       allowReview: test.allowReview
     }

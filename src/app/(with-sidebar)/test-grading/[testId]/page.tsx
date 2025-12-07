@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { MdArrowBack, MdCheckCircle, MdPending, MdGrade, MdVisibility, MdVisibilityOff, MdFileDownload } from 'react-icons/md'
+import { MdArrowBack, MdCheckCircle, MdPending, MdGrade, MdVisibility, MdVisibilityOff, MdFileDownload, MdSort } from 'react-icons/md'
 
 interface StudentAttempt {
   attemptId: string
@@ -10,6 +10,7 @@ interface StudentAttempt {
   totalAnswered: number
   autoScore: string
   totalScore: string
+  timeSpent: number
   isGraded: boolean
   hasEssayQuestions: boolean
   needsManualGrading: boolean
@@ -30,6 +31,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
   const [attempts, setAttempts] = useState<StudentAttempt[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'graded' | 'pending'>('all')
+  const [sortBy, setSortBy] = useState<'name-asc' | 'name-desc' | 'score-high' | 'score-low' | 'time'>('time')
   const [publishing, setPublishing] = useState(false)
   const [exporting, setExporting] = useState(false)
 
@@ -59,11 +61,27 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
     }
   }
 
-  const filteredAttempts = (attempts || []).filter(attempt => {
-    if (filter === 'graded') return attempt.isGraded
-    if (filter === 'pending') return !attempt.isGraded && attempt.needsManualGrading
-    return true
-  })
+  const filteredAttempts = (attempts || [])
+    .filter(attempt => {
+      if (filter === 'graded') return attempt.isGraded
+      if (filter === 'pending') return !attempt.isGraded && attempt.needsManualGrading
+      return true
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case 'name-asc':
+          return a.studentName.localeCompare(b.studentName, 'vi')
+        case 'name-desc':
+          return b.studentName.localeCompare(a.studentName, 'vi')
+        case 'score-high':
+          return parseFloat(b.totalScore) - parseFloat(a.totalScore)
+        case 'score-low':
+          return parseFloat(a.totalScore) - parseFloat(b.totalScore)
+        case 'time':
+        default:
+          return new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+      }
+    })
 
   const handleGradeStudent = (attemptId: string) => {
     router.push(`/test-grading/${testId}/student/${attemptId}`)
@@ -118,7 +136,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
 
     try {
       setExporting(true)
-      const response = await fetch(`/api/test-grading/${testId}/export-excel`)
+      const response = await fetch(`/api/test-grading/${testId}/export-excel?sortBy=${sortBy}`)
 
       if (response.ok) {
         const blob = await response.blob()
@@ -279,9 +297,10 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
           </div>
         </div>
 
-        {/* Filter */}
+        {/* Filter and Sort */}
         <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex gap-2 flex-wrap">
             <button
               onClick={() => setFilter('all')}
               className={`px-4 py-2 rounded-lg font-medium transition ${
@@ -312,6 +331,22 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
             >
               Đã chấm ({attempts.filter(a => a.isGraded).length})
             </button>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <MdSort className="text-gray-600" size={20} />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="time">Mới nhất</option>
+                <option value="name-asc">Tên A-Z</option>
+                <option value="name-desc">Tên Z-A</option>
+                <option value="score-high">Điểm cao → thấp</option>
+                <option value="score-low">Điểm thấp → cao</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -323,6 +358,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                 <tr>
                   <th className="px-6 py-4 text-left text-sm font-bold text-gray-700">STT</th>
                   <th className="px-6 py-4 text-left text-sm font-bold text-gray-700">Tên học sinh</th>
+                  <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Thời gian</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Đã làm</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Điểm tổng</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Trạng thái</th>
@@ -338,6 +374,11 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                       <div className="text-xs text-gray-500">
                         Nộp bài: {new Date(attempt.submittedAt).toLocaleString('vi-VN')}
                       </div>
+                    </td>
+                    <td className="px-6 py-4 text-center text-sm">
+                      <span className="font-medium text-purple-600">
+                        {Math.floor(attempt.timeSpent / 60)}:{String(attempt.timeSpent % 60).padStart(2, '0')}
+                      </span>
                     </td>
                     <td className="px-6 py-4 text-center text-sm">
                       <span className="font-medium">{attempt.totalAnswered}/{testInfo?.totalQuestions || 0} câu</span>

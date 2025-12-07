@@ -123,6 +123,7 @@ export async function GET(
       autoGradedScore,
       manualGradedScore,
       totalScore,
+      timeSpent: attempt.timeSpent || 0,
       questions
     })
 

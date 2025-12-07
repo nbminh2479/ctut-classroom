@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { MdArrowBack, MdCheckCircle, MdClose, MdImage, MdSave } from 'react-icons/md'
+import { MdArrowBack, MdCheckCircle, MdClose, MdImage, MdSave, MdScore } from 'react-icons/md'
 
 interface QuestionAnswer {
   questionIndex: number
@@ -31,6 +31,7 @@ interface StudentSubmission {
   autoGradedScore: number
   manualGradedScore: number
   totalScore: number
+  timeSpent?: number
   questions: QuestionAnswer[]
 }
 
@@ -427,7 +428,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
             </h1>
             <p className="text-gray-600 mb-4">{submission.testTitle}</p>
             
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div className="bg-blue-50 rounded-lg p-3">
                 <p className="text-xs text-blue-600">Trắc nghiệm</p>
                 <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(2)}đ</p>
@@ -445,6 +446,12 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
               <div className="bg-purple-50 rounded-lg p-3">
                 <p className="text-xs text-purple-600">Câu tự luận</p>
                 <p className="text-xl font-bold text-purple-700">{essayQuestions.length}/{submission.totalQuestions}</p>
+              </div>
+              <div className="bg-indigo-50 rounded-lg p-3">
+                <p className="text-xs text-indigo-600">Thời gian</p>
+                <p className="text-xl font-bold text-indigo-700">
+                  {submission.timeSpent ? `${Math.floor(submission.timeSpent / 60)}:${String(submission.timeSpent % 60).padStart(2, '0')}` : '-'}
+                </p>
               </div>
             </div>
           </div>
@@ -514,17 +521,10 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                   </div>
                   {question.questionType.toUpperCase() !== 'WRITING' && question.questionType.toUpperCase() !== 'FORM' && (
                     <div className="ml-4">
-                      {question.isCorrect ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
-                          <MdCheckCircle size={16} />
-                          Đúng
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
-                          <MdClose size={16} />
-                          Sai
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-bold">
+                        <MdScore size={16} />
+                        {(question.autoScore ?? 0).toFixed(2)}đ
+                      </span>
                     </div>
                   )}
                 </div>
@@ -566,7 +566,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 p-4"
           onClick={() => setSelectedImage(null)}
         >
-          <div className="relative max-w-7xl max-h-screen w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+          <div className="relative max-w-4xl max-h-screen w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center gap-3">
               <button
                 onClick={() => setSelectedImage(null)}
@@ -583,12 +583,12 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 Tải xuống
               </a>
             </div>
-            <div className="bg-white rounded-lg p-2 max-w-full max-h-[85vh] overflow-auto">
+            <div className="bg-white rounded-lg p-2 max-w-full max-h-[70vh] overflow-auto">
               <img
                 src={selectedImage}
                 alt="Preview"
                 className="max-w-full h-auto"
-                style={{ maxHeight: '80vh' }}
+                style={{ maxHeight: '65vh' }}
               />
             </div>
           </div>

@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
           totalQuestions: attempt.totalQuestions || test.totalQuestions || 0,
           correctAnswers: canViewScore ? correctAnswers : null, // Ẩn số câu đúng nếu chưa công bố
           duration: test.duration || 0,
-          timeTaken: Math.floor(timeTaken / 60),
+          timeTaken: timeTaken, // Giữ nguyên đơn vị giây, frontend sẽ format
           status: status,
           startTime: attempt.startTime,
           endTime: attempt.submitTime,
