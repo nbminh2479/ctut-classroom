@@ -5,6 +5,7 @@ import { Question } from '../types'
 import GlassModal from './common/GlassModal'
 import { MdClose, MdDragIndicator, MdPreview, MdArrowForward, MdArrowBack } from 'react-icons/md'
 import { convertIdFormatToImgTag } from '@/lib/answerImageId'
+import MathEditor from '@/components/MathEditor'
 
 interface QuestionClassificationModalProps {
   isOpen: boolean
@@ -983,12 +984,10 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Nội dung câu hỏi <span className="text-red-500">*</span>
               </label>
-              <textarea
+              <MathEditor
                 value={formData.question}
-                onChange={(e) => setFormData({ ...formData, question: e.target.value })}
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                placeholder="Nhập nội dung câu hỏi..."
+                onChange={(value) => setFormData({ ...formData, question: value })}
+                placeholder="Nhập nội dung câu hỏi... Sử dụng ký hiệu toán học từ bảng bên dưới"
               />
             </div>
 

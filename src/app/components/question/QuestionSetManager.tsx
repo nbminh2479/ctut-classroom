@@ -39,7 +39,6 @@ export default function QuestionSetManager({
   const [tags, setTags] = useState(existingQuestionSet?.tags?.join(', ') || '')
   const [isPublic, setIsPublic] = useState(existingQuestionSet?.isPublic ?? false) // Mặc định false
   const [loading, setLoading] = useState(false)
-  const [uploadSource, setUploadSource] = useState<'excel' | 'word' | null>(null)
 
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -55,13 +54,13 @@ export default function QuestionSetManager({
   })
 
   const isEditing = Boolean(existingQuestionSet)
-  const [showQuestionsList, setShowQuestionsList] = useState(false)
+  // Khi edit, hiển thị danh sách câu hỏi ngay; khi tạo mới, ẩn cho đến khi upload
+  const [showQuestionsList, setShowQuestionsList] = useState(isEditing && (existingQuestionSet?.questions?.length || 0) > 0)
 
   // Handler khi upload Excel/Word thành công
   const handleQuestionsUpdate = (uploadedQuestions: any[]) => {
     setQuestions(uploadedQuestions as Question[])
     setShowQuestionsList(true) // Hiển thị danh sách câu hỏi để xem/chỉnh sửa
-    setUploadSource(null) // Ẩn upload form
     
     setModal({
       isOpen: true,
@@ -316,63 +315,250 @@ export default function QuestionSetManager({
       </div>
 
       {/* Upload Section - Chỉ hiện khi chưa có questions hoặc muốn upload lại */}
-      {(questions.length === 0 || isEditing) && !showQuestionsList && (
-        <div className="space-y-4">
+      {!showQuestionsList && questions.length === 0 && (
+        <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold text-gray-800">
-              📤 {questions.length > 0 ? 'Upload lại câu hỏi' : 'Thêm câu hỏi'}
+              📤 Thêm câu hỏi
             </h3>
-            {questions.length === 0 && (
-              <button
-                onClick={handleAddQuestion}
-                className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-colors text-sm"
-              >
-                ✍️ Soạn thủ công
-              </button>
-            )}
+            <button
+              onClick={handleAddQuestion}
+              className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-colors text-sm"
+            >
+              ✍️ Soạn thủ công
+            </button>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Excel Upload */}
+            {/* Excel Upload - Direct File Input */}
             <div className="border-2 border-dashed border-green-300 rounded-xl p-6 hover:border-green-500 transition-colors">
-              <button
-                onClick={() => setUploadSource(uploadSource === 'excel' ? null : 'excel')}
-                className="w-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-6 py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105"
-              >
-                📊 Upload Excel (.xlsx)
-              </button>
-              
-              {uploadSource === 'excel' && (
-                <div className="mt-4">
-                  <ExcelUploader
-                    setQuestions={(q) => {
-                      setQuestions(q as any)
-                      handleQuestionsUpdate(q as any)
-                    }}
-                  />
-                </div>
-              )}
+              <ExcelUploader
+                setQuestions={(q) => {
+                  setQuestions(q as any)
+                  handleQuestionsUpdate(q as any)
+                }}
+              />
             </div>
 
-            {/* Word Upload */}
+            {/* Word Upload - Direct File Input */}
             <div className="border-2 border-dashed border-blue-300 rounded-xl p-6 hover:border-blue-500 transition-colors">
-              <button
-                onClick={() => setUploadSource(uploadSource === 'word' ? null : 'word')}
-                className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-600 hover:to-blue-700 text-white px-6 py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105"
-              >
-                📝 Upload Word (.docx)
-              </button>
-              
-              {uploadSource === 'word' && (
-                <div className="mt-4">
-                  <WordUploader
-                    setQuestions={(q) => {
-                      setQuestions(q as any)
-                      handleQuestionsUpdate(q as any)
-                    }}
-                  />
+              <WordUploader
+                setQuestions={(q) => {
+                  setQuestions(q as any)
+                  handleQuestionsUpdate(q as any)
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Format Guide Section - Hiển thị luôn không cần nhấn nút */}
+          <div className="space-y-6">
+            {/* Excel Format Guide */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <span className="text-2xl mr-2">📋</span>
+                Hướng dẫn định dạng Excel
+              </h3>
+            
+              {/* Excel Table Example */}
+              <div className="overflow-x-auto mb-6">
+                <table className="min-w-full border-collapse border border-gray-300 text-sm">
+                  <thead>
+                    <tr className="bg-green-600 text-white">
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Question</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Answer1</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Answer2</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Answer3</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Answer4</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">CorrectAnswer</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Image</th>
+                      <th className="border border-gray-300 px-3 py-2 text-left font-semibold">Type</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* 1A Example */}
+                    <tr className="bg-white hover:bg-gray-50">
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Thủ đô của Việt Nam là gì?</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Hồ Chí Minh</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Hà Nội</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Đà Nẵng</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Cần Thơ</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Hà Nội</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">1A</td>
+                    </tr>
+                    
+                    {/* 2A Example */}
+                    <tr className="bg-white hover:bg-gray-50">
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Phép tính nào có kết quả bằng 10?</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">2 + 8</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">6 + 4</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">3 + 6</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">5 + 4</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">2 + 8[#]6 + 4</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">2A</td>
+                    </tr>
+                    
+                    {/* Form Example */}
+                    <tr className="bg-white hover:bg-gray-50">
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Việt Nam có bao nhiêu tỉnh thành?</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">63[#]sáu mươi ba</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Form</td>
+                    </tr>
+                    
+                    {/* Writing Example */}
+                    <tr className="bg-white hover:bg-gray-50">
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Phân tích tác phẩm "Vợ nhặt" của Kim Lân</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-800">Writing</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Legend Section */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <h4 className="font-semibold text-gray-800 flex items-center">
+                    <span className="mr-2">🏷️</span>
+                    Ký hiệu loại câu hỏi
+                  </h4>
+                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <ul className="text-sm text-blue-800 space-y-2">
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>1A - Một đáp án đúng:</strong> Cần Answer1-4 và CorrectAnswer chứa 1 đáp án</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>2A - Nhiều đáp án đúng:</strong> Cần Answer1-4 và CorrectAnswer phân tách bằng [#]</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>Form - Điền khuyết:</strong> Không cần Answer1-4, CorrectAnswer có thể có nhiều đáp án đúng phân tách bằng [#]</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>Writing - Tự luận:</strong> Không cần Answer1-4 và CorrectAnswer, chấm thủ công</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
-              )}
+
+                <div className="space-y-3">
+                  <h4 className="font-semibold text-gray-800 flex items-center">
+                    <span className="mr-2">📝</span>
+                    Lưu ý
+                  </h4>
+                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <ul className="text-sm text-blue-800 space-y-2">
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>Type</strong> (tùy chọn): Có thể bỏ trống, hệ thống tự động nhận diện dựa trên dữ liệu</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>Image</strong> (tùy chọn): Đường dẫn đến hình ảnh minh họa cho câu hỏi</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span><strong>[#]</strong> là ký tự phân tách nhiều đáp án đúng trong CorrectAnswer</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span>Các cột <strong>Answer1-4</strong> để trống nếu là câu hỏi Form hoặc Writing</span>
+                      </li>
+                      <li className="flex items-start">
+                        <span className="mr-2">•</span>
+                        <span>Cột <strong>CorrectAnswer</strong> để trống nếu là câu hỏi Writing</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Word Format Guide */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <span className="text-2xl mr-2">📝</span>
+                Hướng dẫn định dạng Word
+              </h3>
+              
+              <div className="space-y-3 text-sm">
+                <div>
+                  <p className="font-semibold text-purple-700 mb-2">1. Trắc nghiệm 1 đáp án (Type: 1A):</p>
+                  <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
+{`Question: Thủ đô của Việt Nam là gì?
+Image:
+A. Hồ Chí Minh
+B. Hà Nội [#]
+C. Đà Nẵng
+D. Cần Thơ
+Type: 1A`}
+                  </pre>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-purple-700 mb-2">2. Trắc nghiệm 2 đáp án (Type: 2A):</p>
+                  <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
+{`Question: Ngôn ngữ nào dùng cho web frontend?
+Image:
+A. HTML [#]
+B. Python
+C. JavaScript [#]
+D. Java
+Type: 2A`}
+                  </pre>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-purple-700 mb-2">3. Điền khuyết (Type: Form):</p>
+                  <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
+{`Question: Việt Nam có bao nhiêu tỉnh thành?
+Image:
+Answer: 63
+Type: Form`}
+                  </pre>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-purple-700 mb-2">4. Câu hỏi có đáp án là hình ảnh:</p>
+                  <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
+{`Question: Ai trong đây là Skirk?
+Image: path/to/image.png
+A. [Hình ảnh A] [#]
+B. [Hình ảnh B]
+C. [Hình ảnh C]
+D. [Hình ảnh D]
+Type: 1A`}
+                  </pre>
+                </div>
+
+                <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                  <p className="font-semibold text-purple-800 mb-2">📌 Lưu ý:</p>
+                  <ul className="list-disc list-inside space-y-1 text-purple-700">
+                    <li>Đáp án đúng đánh dấu bằng <code className="bg-white px-1 rounded">[#]</code> (có thể đặt đầu hoặc cuối đáp án)</li>
+                    <li>Image có thể để trống hoặc chứa đường dẫn ảnh</li>
+                    <li>Type có thể đặt ở bất kỳ vị trí nào trong câu hỏi</li>
+                    <li>Type: 1A (1 đáp án), 2A (2 đáp án), Form (điền khuyết)</li>
+                    <li>Đáp án là hình ảnh: ghi mô tả trong ngoặc vuông [Hình ảnh A]</li>
+                    <li>Khi có ảnh trong đáp án, nên đặt <code className="bg-white px-1 rounded">[#]</code> ở đầu: <code className="bg-white px-1 rounded">A. [#] [Hình ảnh A]</code></li>
+                    <li>Mỗi câu hỏi cách nhau bằng 1 dòng trống</li>
+                  </ul>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -381,11 +567,18 @@ export default function QuestionSetManager({
       {/* Question Set Information */}
       {questions.length > 0 && !showQuestionsList && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xl font-semibold text-gray-800">📋 Thông tin bộ câu hỏi</h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b">
+            <div>
+              <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+                📋 Thông tin bộ câu hỏi
+              </h3>
+              <p className="text-sm text-gray-600 mt-1">
+                Điền đầy đủ thông tin trước khi lưu
+              </p>
+            </div>
             <button
               onClick={() => setShowQuestionsList(true)}
-              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors text-sm"
+              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors text-sm flex items-center gap-2"
             >
               👁️ Xem lại câu hỏi
             </button>
@@ -590,22 +783,10 @@ export default function QuestionSetManager({
           <div className="flex flex-col sm:flex-row justify-between gap-3 pt-4 border-t">
             <div className="flex gap-2">
               <button
-                onClick={() => {
-                  setShowQuestionsList(false)
-                  setUploadSource('excel')
-                }}
-                className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg font-semibold transition-colors text-sm"
+                onClick={handleAddQuestion}
+                className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold transition-colors text-sm"
               >
-                📊 Upload lại Excel
-              </button>
-              <button
-                onClick={() => {
-                  setShowQuestionsList(false)
-                  setUploadSource('word')
-                }}
-                className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg font-semibold transition-colors text-sm"
-              >
-                📝 Upload lại Word
+                ➕ Thêm câu hỏi
               </button>
             </div>
             <button

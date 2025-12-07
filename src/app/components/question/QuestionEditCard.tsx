@@ -201,64 +201,111 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
             </select>
           </div>
 
-          {/* Edit Answers for 1A and 2A */}
+          {/* Edit Answers for 1A and 2A - Always show 4 answers */}
           {(editedQuestion.type === '1A' || editedQuestion.type === '2A') && (
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Đáp án:</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Đáp án: 
+                <span className="ml-2 text-xs text-gray-500">
+                  ({editedQuestion.type === '1A' ? 'Chọn 1 đáp án đúng' : 'Chọn nhiều đáp án đúng (tối đa 2)'})
+                </span>
+              </label>
               <div className="space-y-3">
-                {(editedQuestion.answer || ['']).map((answer: string, idx: number) => {
+                {[0, 1, 2, 3].map((idx) => {
+                  // Ensure we have 4 answers
+                  const answers = editedQuestion.answer || ['', '', '', '']
+                  while (answers.length < 4) answers.push('')
+                  
+                  const answer = answers[idx] || ''
+                  
                   // Convert [IMG:uuid] to <img> tags for display
                   const renderedAnswer = answer.includes('[IMG:') 
                     ? convertIdFormatToImgTag(answer, editedQuestion.imageMap || {})
                     : answer
                   
                   const hasImage = /<img[^>]*>/.test(renderedAnswer)
-                  const textOnly = renderedAnswer.replace(/<img[^>]*>/g, '')
+                  const textOnly = renderedAnswer.replace(/<img[^>]*>/g, '').trim()
+                  
+                  // Check if this answer is correct
+                  const correctAnswers = Array.isArray(editedQuestion.correctAnswer) 
+                    ? editedQuestion.correctAnswer 
+                    : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                  const isCorrect = correctAnswers.includes(answer)
                   
                   return (
-                    <div key={idx} className="border-2 border-gray-200 rounded-lg p-3 space-y-2">
-                      <div className="flex items-start gap-2">
-                        <input
-                          type={editedQuestion.type === '1A' ? 'radio' : 'checkbox'}
-                          name={`correct-${index}`}
-                          checked={(() => {
-                            const correctAnswers = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                            return correctAnswers.includes(answer)
-                          })()}
-                          onChange={(e) => {
-                            if (editedQuestion.type === '1A') {
-                              autoSave({ correctAnswer: [answer] })
-                            } else {
-                              const current = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                              if (e.target.checked) {
-                                autoSave({ correctAnswer: [...current, answer] })
+                    <div key={idx} className={`border-2 rounded-lg p-3 space-y-2 ${
+                      isCorrect ? 'border-green-500 bg-green-50' : 'border-gray-200'
+                    }`}>
+                      <div className="flex items-start gap-3">
+                        {/* Checkbox/Radio for correct answer with label */}
+                        <div className="flex items-center gap-2 flex-shrink-0 mt-2">
+                          <span className="font-bold text-gray-700">{String.fromCharCode(65 + idx)}.</span>
+                          <input
+                            type={editedQuestion.type === '1A' ? 'radio' : 'checkbox'}
+                            name={`correct-${index}`}
+                            checked={isCorrect}
+                            onChange={(e) => {
+                              const newAnswers = [...answers]
+                              if (!newAnswers[idx]) newAnswers[idx] = ''
+                              
+                              if (editedQuestion.type === '1A') {
+                                // Radio: only one correct answer
+                                autoSave({ 
+                                  answer: newAnswers,
+                                  correctAnswer: [newAnswers[idx]] 
+                                })
                               } else {
-                                autoSave({ correctAnswer: current.filter((a: string) => a !== answer) })
+                                // Checkbox: multiple correct answers (max 2 for 2A)
+                                const current = Array.isArray(editedQuestion.correctAnswer) 
+                                  ? editedQuestion.correctAnswer 
+                                  : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                                
+                                let newCorrectAnswer
+                                if (e.target.checked) {
+                                  // Add to correct answers (max 2 for type 2A)
+                                  if (current.length >= 2) {
+                                    alert('Câu hỏi loại 2A chỉ được chọn tối đa 2 đáp án đúng!')
+                                    return
+                                  }
+                                  newCorrectAnswer = [...current, newAnswers[idx]]
+                                } else {
+                                  // Remove from correct answers
+                                  newCorrectAnswer = current.filter((a: string) => a !== newAnswers[idx])
+                                }
+                                
+                                autoSave({ 
+                                  answer: newAnswers,
+                                  correctAnswer: newCorrectAnswer 
+                                })
                               }
-                            }
-                          }}
-                          className="flex-shrink-0 mt-3"
-                        />
+                            }}
+                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            title={editedQuestion.type === '1A' ? 'Chọn làm đáp án đúng' : 'Chọn làm đáp án đúng (tối đa 2)'}
+                          />
+                        </div>
                         <div className="flex-1 space-y-2">
+                          {/* Text input for answer */}
                           <input
                             type="text"
                             value={textOnly}
                             onChange={(e) => {
-                              const newAnswers = [...(editedQuestion.answer || [])]
+                              const newAnswers = [...answers]
                               const oldAnswer = newAnswers[idx]
                               
                               // Re-render to get images
-                              const currentRendered = oldAnswer.includes('[IMG:')
+                              const currentRendered = oldAnswer && oldAnswer.includes('[IMG:')
                                 ? convertIdFormatToImgTag(oldAnswer, editedQuestion.imageMap || {})
                                 : oldAnswer
                               
                               // Keep images, update text
-                              const imageMatches = currentRendered.match(/<img[^>]*>/g) || []
+                              const imageMatches = (currentRendered || '').match(/<img[^>]*>/g) || []
                               const newAnswer = e.target.value + imageMatches.join('')
                               newAnswers[idx] = newAnswer
 
                               // Update correctAnswer if this answer was selected
-                              const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                              const currentCorrect = Array.isArray(editedQuestion.correctAnswer) 
+                                ? editedQuestion.correctAnswer 
+                                : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
                               const newCorrectAnswer = currentCorrect.map((a: string) =>
                                 a === oldAnswer ? newAnswer : a
                               )
@@ -268,16 +315,10 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                                 correctAnswer: newCorrectAnswer,
                               })
                             }}
-                            onKeyDown={(e) => {
-                              // Prevent any parent handlers from interfering with space key
-                              e.stopPropagation()
-                            }}
-                            onKeyPress={(e) => {
-                              // Additional safeguard for space key
-                              e.stopPropagation()
-                            }}
-                            className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
-                            placeholder={`Đáp án ${String.fromCharCode(65 + idx)} (text)`}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            onKeyPress={(e) => e.stopPropagation()}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder={`Đáp án ${String.fromCharCode(65 + idx)}`}
                           />
                           
                           {/* Display current images in answer - separate from text */}
@@ -300,8 +341,8 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                           
                           {/* Image upload for answer */}
                           <div className="flex items-center gap-2">
-                            <label className="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer">
-                              🖼️ Thêm ảnh
+                            <label className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer text-sm">
+                              🖼️ {hasImage ? 'Thay ảnh' : 'Thêm ảnh'}
                               <input
                                 type="file"
                                 accept="image/*"
@@ -312,64 +353,73 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
                             {hasImage && (
                               <button
                                 onClick={() => handleRemoveAnswerImage(idx)}
-                                className="px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-xs font-semibold transition-colors"
+                                className="px-2 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm"
                                 type="button"
                               >
-                                🗑️ Xóa ảnh
+                                Xóa ảnh
                               </button>
                             )}
                           </div>
-                        </div>
-                        
-                        <div className="flex gap-1 flex-shrink-0">
-                          {idx === (editedQuestion.answer?.length || 0) - 1 && (editedQuestion.answer?.length || 0) < 4 && (
-                            <button
-                              onClick={() => {
-                                autoSave({
-                                  answer: [...(editedQuestion.answer || []), ''],
-                                })
-                              }}
-                              className="px-2 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-xs font-semibold transition-colors"
-                              type="button"
-                              title="Thêm đáp án (tối đa 4)"
-                            >
-                              ➕
-                            </button>
-                          )}
-                          {(editedQuestion.answer?.length || 0) > 1 && (
-                            <button
-                              onClick={() => {
-                                // Giới hạn tối thiểu 2 đáp án cho câu 1A và 2A
-                                if ((editedQuestion.type === '1A' || editedQuestion.type === '2A') && (editedQuestion.answer?.length || 0) <= 2) {
-                                  alert('Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án!')
-                                  return
-                                }
-                                
-                                const newAnswers = (editedQuestion.answer || []).filter((_: string, i: number) => i !== idx)
-                                const currentCorrect = Array.isArray(editedQuestion.correctAnswer) ? editedQuestion.correctAnswer : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
-                                const newCorrectAnswer = currentCorrect.filter((a: string) => a !== answer)
-                                
-                                // Remove preview
-                                const newPreviews = { ...answerImagePreviews }
-                                delete newPreviews[idx]
-                                setAnswerImagePreviews(newPreviews)
-                                
-                                autoSave({
-                                  answer: newAnswers,
-                                  correctAnswer: newCorrectAnswer,
-                                })
-                              }}
-                              className="px-2 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs font-semibold transition-colors"
-                              type="button"
-                            >
-                              ➖
-                            </button>
-                          )}
                         </div>
                       </div>
                     </div>
                   )
                 })}
+              </div>
+              
+              {/* Validation message */}
+              <div className="mt-3">
+                {editedQuestion.type === '1A' && (() => {
+                  const correctAnswers = Array.isArray(editedQuestion.correctAnswer) 
+                    ? editedQuestion.correctAnswer 
+                    : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                  
+                  if (correctAnswers.length === 0) {
+                    return (
+                      <p className="text-sm text-red-600 font-medium">
+                        ⚠️ Vui lòng chọn 1 đáp án đúng
+                      </p>
+                    )
+                  } else if (correctAnswers.length > 1) {
+                    return (
+                      <p className="text-sm text-orange-600 font-medium">
+                        ⚠️ Câu hỏi 1A chỉ được chọn 1 đáp án đúng (đang chọn {correctAnswers.length})
+                      </p>
+                    )
+                  } else {
+                    return (
+                      <p className="text-sm text-green-600 font-medium">
+                        ✓ Đã chọn 1 đáp án đúng
+                      </p>
+                    )
+                  }
+                })()}
+                
+                {editedQuestion.type === '2A' && (() => {
+                  const correctAnswers = Array.isArray(editedQuestion.correctAnswer) 
+                    ? editedQuestion.correctAnswer 
+                    : (editedQuestion.correctAnswer ? [editedQuestion.correctAnswer] : [])
+                  
+                  if (correctAnswers.length === 0) {
+                    return (
+                      <p className="text-sm text-red-600 font-medium">
+                        ⚠️ Vui lòng chọn từ 1 đến 2 đáp án đúng
+                      </p>
+                    )
+                  } else if (correctAnswers.length > 2) {
+                    return (
+                      <p className="text-sm text-orange-600 font-medium">
+                        ⚠️ Câu hỏi 2A chỉ được chọn tối đa 2 đáp án đúng (đang chọn {correctAnswers.length})
+                      </p>
+                    )
+                  } else {
+                    return (
+                      <p className="text-sm text-green-600 font-medium">
+                        ✓ Đã chọn {correctAnswers.length} đáp án đúng
+                      </p>
+                    )
+                  }
+                })()}
               </div>
             </div>
           )}

@@ -93,98 +93,51 @@ export default function WordUploader({ setQuestions }: Props) {
   }
 
   return (
-    <div className="flex flex-col items-center text-center">
-      <h1 className="text-xl font-bold text-purple-800 mb-2">Tải file Word</h1>
+    <div className="w-full space-y-6">
+      {/* Upload Section */}
+      <div className="text-center space-y-4">
+        {/* Upload Button */}
+        <div className="relative">
+          <label className="group cursor-pointer bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 inline-flex items-center space-x-3">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>📝 Chọn file Word</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".docx,.doc,.txt"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+          </label>
+        </div>
 
-      <label className="cursor-pointer bg-purple-700 text-white px-4 py-2 rounded hover:bg-purple-800 mb-4">
-        Chọn file Word
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".docx,.doc,.txt"
-          onChange={handleFileUpload}
-          className="hidden"
-        />
-      </label>
+        <p className="text-gray-600 text-sm">
+          Hỗ trợ định dạng .docx, .doc và .txt với đầy đủ tính năng
+        </p>
+      </div>
 
+      {/* Loading State */}
       {loading && (
-        <div className="mt-4">
-          <ClipLoader color="#7c3aed" size={40} />
+        <div className="text-center py-8">
+          <div className="inline-flex items-center space-x-3">
+            <ClipLoader size={24} color="#2563eb" />
+            <span className="text-gray-600 font-medium">Đang xử lý file Word...</span>
+          </div>
         </div>
       )}
 
+      {/* Error State */}
       {error && (
-        <div className="mt-2 text-center">
-          <p className="text-red-600 font-semibold">{error}</p>
-        </div>
-      )}
-
-      {/* Format Instructions - Chỉ hiển thị khi chưa upload thành công */}
-      {uploadedQuestions.length === 0 && (
-        <div className="mt-4 p-4 bg-purple-50 rounded-lg border border-purple-200 text-left max-w-2xl">
-          <h3 className="font-bold text-purple-800 mb-2">📝 Format file Word yêu cầu:</h3>
-          
-          <div className="space-y-3 text-sm">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+          <div className="flex items-start space-x-3">
+            <svg className="w-6 h-6 text-red-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             <div>
-              <p className="font-semibold text-purple-700">1. Trắc nghiệm 1 đáp án (Type: 1A):</p>
-              <pre className="bg-white p-2 rounded border text-xs">
-{`Question: Thủ đô của Việt Nam là gì?
-Image:
-A. Hồ Chí Minh
-B. Hà Nội [#]
-C. Đà Nẵng
-D. Cần Thơ
-Type: 1A`}
-              </pre>
-            </div>
-
-            <div>
-              <p className="font-semibold text-purple-700">2. Trắc nghiệm 2 đáp án (Type: 2A):</p>
-              <pre className="bg-white p-2 rounded border text-xs">
-{`Question: Ngôn ngữ nào dùng cho web frontend?
-Image:
-A. HTML [#]
-B. Python
-C. JavaScript [#]
-D. Java
-Type: 2A`}
-              </pre>
-            </div>
-
-            <div>
-              <p className="font-semibold text-purple-700">3. Điền khuyết (Type: Form):</p>
-              <pre className="bg-white p-2 rounded border text-xs">
-{`Question: Việt Nam có bao nhiêu tỉnh thành?
-Image:
-Answer: 63
-Type: Form`}
-              </pre>
-            </div>
-
-            <div>
-              <p className="font-semibold text-purple-700">4. Câu hỏi có đáp án là hình ảnh:</p>
-              <pre className="bg-white p-2 rounded border text-xs">
-{`Question: Ai trong đây là Skirk?
-Image: path/to/image.png
-A. [Hình ảnh A] [#]
-B. [Hình ảnh B]
-C. [Hình ảnh C]
-D. [Hình ảnh D]
-Type: 1A`}
-              </pre>
-            </div>
-
-            <div className="text-purple-600 text-xs">
-              <p><strong>Lưu ý:</strong></p>
-              <ul className="list-disc list-inside space-y-1">
-                <li>Đáp án đúng đánh dấu bằng <code>[#]</code> (có thể đặt đầu hoặc cuối đáp án)</li>
-                <li>Image có thể để trống hoặc chứa đường dẫn ảnh</li>
-                <li>Type có thể đặt ở bất kỳ vị trí nào trong câu hỏi</li>
-                <li>Type: 1A (1 đáp án), 2A (2 đáp án), Form (điền khuyết)</li>
-                <li>Đáp án là hình ảnh: ghi mô tả trong ngoặc vuông [Hình ảnh A]</li>
-                <li>Khi có ảnh trong đáp án, nên đặt <code>[#]</code> ở đầu: <code>A. [#] [Hình ảnh A]</code></li>
-                <li>Mỗi câu hỏi cách nhau bằng 1 dòng trống</li>
-              </ul>
+              <h4 className="text-red-800 font-semibold">Lỗi khi tải file</h4>
+              <p className="text-red-700 text-sm mt-1">{error}</p>
             </div>
           </div>
         </div>

@@ -11,6 +11,7 @@ import { MdCloudUpload } from 'react-icons/md'
 import SimpleTestConfig from '@/app/components/test/simpleTestConfig'
 import AdvancedTestConfig from '@/app/components/test/advancedTestConfig'
 import TestLinkModal from '@/app/components/test/testLinkModal'
+import QuestionBankSelector from '@/app/components/test/QuestionBankSelector'
 
 function NewTestContent() {
   const { user } = useAuth()
@@ -391,6 +392,18 @@ function NewTestContent() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {/* Question Bank Selector - Show when user is teacher and no questions uploaded */}
+                {user && user.role === 'teacher' && uploadedQuestions.length === 0 && (
+                  <QuestionBankSelector
+                    teacherId={user.id || (user as any)._id?.toString() || ''}
+                    teacherName={user.fullName || ''}
+                    onSelectQuestionSet={() => {
+                      // Reload page to trigger the useEffect that loads from sessionStorage
+                      window.location.reload()
+                    }}
+                  />
                 )}
               </div>
             ) : (

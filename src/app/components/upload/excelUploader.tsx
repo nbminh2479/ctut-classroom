@@ -228,76 +228,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
         </div>
       )}
 
-      {/* Format Guide - Chỉ hiển thị khi chưa upload thành công */}
-      {uploadedQuestions.length === 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
-            <span className="text-2xl mr-2">📋</span>
-            Hướng dẫn định dạng Excel
-          </h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* 1A Format */}
-          <div className="bg-orange-50 rounded-lg p-4 border border-orange-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">1A</span>
-              <h4 className="font-semibold text-orange-800">Một đáp án</h4>
-            </div>
-            <ul className="text-sm text-orange-700 space-y-1">
-              <li>• Answer1-4: Các lựa chọn</li>
-              <li>• CorrectAnswer: Đáp án đúng</li>
-              <li className="font-medium">VD: "Hà Nội"</li>
-            </ul>
-          </div>
 
-          {/* 2A Format */}
-          <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">2A</span>
-              <h4 className="font-semibold text-purple-800">Nhiều đáp án</h4>
-            </div>
-            <ul className="text-sm text-purple-700 space-y-1">
-              <li>• Answer1-4: Các lựa chọn</li>
-              <li>• CorrectAnswer: Phân tách [#]</li>
-              <li className="font-medium">VD: "2+8[#]6+4"</li>
-            </ul>
-          </div>
-
-          {/* Form Format */}
-          <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-3">Form</span>
-              <h4 className="font-semibold text-green-800">Điền khuyết</h4>
-            </div>
-            <ul className="text-sm text-green-700 space-y-1">
-              <li>• Không cần Answer1-4</li>
-              <li>• CorrectAnswer: Phân tách [#]</li>
-              <li className="font-medium">VD: "8[#]tám[#]Tám"</li>
-            </ul>
-          </div>
-
-          {/* Writing Format */}
-          <div className="bg-pink-50 rounded-lg p-4 border border-pink-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-pink-500 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-3">Writing</span>
-              <h4 className="font-semibold text-pink-800">Tự luận</h4>
-            </div>
-            <ul className="text-sm text-pink-700 space-y-1">
-              <li>• Không cần Answer1-4</li>
-              <li>• Không cần CorrectAnswer</li>
-              <li className="font-medium">Chấm thủ công</li>
-            </ul>
-          </div>
-        </div>
-        
-        <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
-            <strong>💡 Mẹo:</strong> Tự động phát hiện loại câu hỏi dựa trên dữ liệu. 
-            Sử dụng cột "Type" để chỉ định rõ ràng (1A/2A/Form/Writing).
-          </p>
-        </div>
-        </div>
-      )}
 
       {/* Display uploaded questions using unified accordion */}
       {uploadedQuestions.length > 0 && !loading && !error && (
