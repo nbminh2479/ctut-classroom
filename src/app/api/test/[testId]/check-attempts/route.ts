@@ -5,13 +5,13 @@ import { ObjectId } from 'mongodb'
 // GET Kiểm tra số lần đã làm bài
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
-    const { id } = await params
+    const { testId } = await params
     const { searchParams } = new URL(request.url)
     
-    if (!ObjectId.isValid(id)) {
+    if (!ObjectId.isValid(testId)) {
       return NextResponse.json(
         { message: 'ID bài kiểm tra không hợp lệ' },
         { status: 400 }
@@ -23,7 +23,7 @@ export async function GET(
     const attemptsCollection = db.collection('testAttempt') // Sửa tên collection cho đúng
 
     // Lấy thông tin bài kiểm tra
-    const test = await testsCollection.findOne({ _id: new ObjectId(id) })
+    const test = await testsCollection.findOne({ _id: new ObjectId(testId) })
 
     if (!test) {
       return NextResponse.json(
@@ -65,7 +65,7 @@ export async function GET(
     // *** KIỂM TRA COLLISION DETECTION ***
     // Đếm số lần đã làm bài của device này
     const baseQuery = {
-      testId: new ObjectId(id),
+      testId: new ObjectId(testId),
       deviceFingerprint: deviceFingerprint,
       $or: [
         { status: 'completed' },
@@ -79,7 +79,7 @@ export async function GET(
 
     // COLLISION DETECTION: Kiểm tra nếu có nhiều attempts cùng fingerprint trong thời gian ngắn
     const recentAttempts = await attemptsCollection.find({
-      testId: new ObjectId(id),
+      testId: new ObjectId(testId),
       deviceFingerprint: deviceFingerprint,
       createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } // 24h qua
     }).toArray()
@@ -100,7 +100,7 @@ export async function GET(
 
     // Debug: Lấy chi tiết các attempts để debug
     const attempts = await attemptsCollection.find({
-      testId: new ObjectId(id),
+      testId: new ObjectId(testId),
       deviceFingerprint: deviceFingerprint
     }).toArray()
 
@@ -108,7 +108,7 @@ export async function GET(
     const canTake = !maxAttempts || maxAttempts === -1 || attemptCount < maxAttempts
     const currentAttemptNumber = attemptCount + 1 // Lần làm hiện tại (đã hoàn thành + 1)
 
-    console.log(`📊 Check attempts for test ${id}:`)
+    console.log(`📊 Check attempts for test ${testId}:`)
     console.log(`- Device: ${deviceFingerprint.substring(0, 50)}...`)
     console.log(`- Total attempts found: ${attempts.length}`)
     console.log(`- Completed attempts: ${attemptCount}`)
