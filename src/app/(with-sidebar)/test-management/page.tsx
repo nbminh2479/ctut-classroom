@@ -253,7 +253,7 @@ function Page() {
     
     // Giả định: nếu có questions trong test config, kiểm tra type
     // Nếu không có, phải fetch từ API hoặc dựa vào flag hasWritingQuestions
-    return isExpired // Tạm thời chỉ check đã kết thúc
+    return Boolean(isExpired) // Chuyển về boolean rõ ràng
   }
 
   const getTestStatus = (test: TestConfig) => {

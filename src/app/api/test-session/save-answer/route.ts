@@ -224,7 +224,11 @@ export async function GET(request: NextRequest) {
 
     // Cập nhật lại remainingTime và lastAccessTime
     await db.collection('test_restore').updateOne(
-      { sessionId, studentId, testId },
+      { 
+        sessionId, 
+        studentId: new ObjectId(studentId), // *** FIX: Use ObjectId 
+        testId 
+      },
       { 
         $set: { 
           lastAccessTime: currentTime,

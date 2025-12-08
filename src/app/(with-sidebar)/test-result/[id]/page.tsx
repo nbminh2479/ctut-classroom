@@ -171,7 +171,9 @@ export default function TestResultPage() {
   const [retakeLoading, setRetakeLoading] = useState(false)
   const [showAttemptHistory, setShowAttemptHistory] = useState(false)
   const [hasActiveSession, setHasActiveSession] = useState(false)
+  const [historyPage, setHistoryPage] = useState(1) // Trang hiện tại của lịch sử
   const questionsPerPage = 10
+  const historyPerPage = 10 // Số lượng lịch sử mỗi trang
   
   // *** Lấy attemptNumber từ URL query params ***
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
@@ -696,71 +698,124 @@ export default function TestResultPage() {
             </div>
 
             {showAttemptHistory && (
-              <div className="space-y-3">
-                {attemptHistory.map((attempt) => (
-                  <div
-                    key={attempt.attemptNumber}
-                    className={`p-4 rounded-xl border-2 transition ${
-                      attempt.isCurrentAttempt
-                        ? 'border-blue-400 bg-blue-50'
-                        : 'border-gray-200 bg-gray-50'
-                    }`}
-                  >
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                      {/* Lần làm */}
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-white ${
-                          attempt.isCurrentAttempt ? 'bg-blue-500' : 'bg-gray-400'
-                        }`}>
-                          #{attempt.attemptNumber}
+              <>
+                <div className="space-y-3">
+                  {attemptHistory
+                    .slice((historyPage - 1) * historyPerPage, historyPage * historyPerPage)
+                    .map((attempt) => (
+                    <div
+                      key={attempt.attemptNumber}
+                      className={`p-4 rounded-xl border-2 transition ${
+                        attempt.isCurrentAttempt
+                          ? 'border-blue-400 bg-blue-50'
+                          : 'border-gray-200 bg-gray-50'
+                      }`}
+                    >
+                      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        {/* Lần làm */}
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-white ${
+                            attempt.isCurrentAttempt ? 'bg-blue-500' : 'bg-gray-400'
+                          }`}>
+                            #{attempt.attemptNumber}
+                          </div>
+                          <div>
+                            <p className="text-xs text-gray-600">Lần làm</p>
+                            <p className="font-semibold text-gray-800">{attempt.attemptNumber}</p>
+                          </div>
                         </div>
+
+                        {/* Điểm số */}
                         <div>
-                          <p className="text-xs text-gray-600">Lần làm</p>
-                          <p className="font-semibold text-gray-800">{attempt.attemptNumber}</p>
+                          <p className="text-xs text-gray-600 mb-1">Điểm số</p>
+                          <p className="text-lg font-bold text-green-600">{attempt.score.toFixed(2)}</p>
+                          <p className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} đúng</p>
                         </div>
-                      </div>
 
-                      {/* Điểm số */}
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Điểm số</p>
-                        <p className="text-lg font-bold text-green-600">{attempt.score.toFixed(2)}</p>
-                        <p className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} đúng</p>
-                      </div>
+                        {/* Thời gian làm */}
+                        <div>
+                          <p className="text-xs text-gray-600 mb-1">Thời gian</p>
+                          <p className="font-semibold text-orange-600">{formatDuration(attempt.timeSpent)}</p>
+                        </div>
 
-                      {/* Thời gian làm */}
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Thời gian</p>
-                        <p className="font-semibold text-orange-600">{formatDuration(attempt.timeSpent)}</p>
-                      </div>
+                        {/* Ngày làm */}
+                        <div>
+                          <p className="text-xs text-gray-600 mb-1">Ngày làm</p>
+                          <p className="text-sm font-medium text-gray-700">
+                            {new Date(attempt.startTime).toLocaleDateString('vi-VN')}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {new Date(attempt.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
 
-                      {/* Ngày làm */}
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Ngày làm</p>
-                        <p className="text-sm font-medium text-gray-700">
-                          {new Date(attempt.startTime).toLocaleDateString('vi-VN')}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {new Date(attempt.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                        </p>
+                        {/* Trạng thái */}
+                        
                       </div>
-
-                      {/* Trạng thái */}
                       
+                      {attempt.isCurrentAttempt && (
+                        <div className="mt-2 pt-2 border-t border-blue-200">
+                          <p className="text-xs text-blue-600 font-medium flex items-center gap-1">
+                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                            </svg>
+                            Đang xem lần làm này
+                          </p>
+                        </div>
+                      )}
                     </div>
+                  ))}
+                </div>
+
+                {/* Pagination cho lịch sử */}
+                {attemptHistory.length > historyPerPage && (
+                  <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t border-gray-200">
+                    <button
+                      onClick={() => setHistoryPage(prev => Math.max(1, prev - 1))}
+                      disabled={historyPage === 1}
+                      className={`px-3 py-2 rounded-lg transition ${
+                        historyPage === 1
+                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                      }`}
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
                     
-                    {attempt.isCurrentAttempt && (
-                      <div className="mt-2 pt-2 border-t border-blue-200">
-                        <p className="text-xs text-blue-600 font-medium flex items-center gap-1">
-                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                          </svg>
-                          Đang xem lần làm này
-                        </p>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: Math.ceil(attemptHistory.length / historyPerPage) }, (_, i) => i + 1).map(page => (
+                        <button
+                          key={page}
+                          onClick={() => setHistoryPage(page)}
+                          className={`w-10 h-10 rounded-lg transition ${
+                            historyPage === page
+                              ? 'bg-blue-600 text-white font-bold'
+                              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      onClick={() => setHistoryPage(prev => Math.min(Math.ceil(attemptHistory.length / historyPerPage), prev + 1))}
+                      disabled={historyPage === Math.ceil(attemptHistory.length / historyPerPage)}
+                      className={`px-3 py-2 rounded-lg transition ${
+                        historyPage === Math.ceil(attemptHistory.length / historyPerPage)
+                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                      }`}
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </div>
         )}

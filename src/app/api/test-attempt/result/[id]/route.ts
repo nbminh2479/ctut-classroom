@@ -200,7 +200,7 @@ export async function GET(
       // Document có field attempts - expand tất cả attempts
       const attemptEntries = Object.entries(attemptDoc.attempts)
       attemptHistory = attemptEntries.map(([index, attData]: [string, any], arrayIndex: number) => ({
-        attemptNumber: arrayIndex + 1,
+        attemptNumber: parseInt(index) + 1, // Dùng index thật từ object key, không phải arrayIndex
         score: attData.score || 0,
         correctAnswers: attData.correctAnswers || 0,
         totalQuestions: attData.totalQuestions || test.totalQuestions,
@@ -208,8 +208,8 @@ export async function GET(
         startTime: attData.startTime,
         submitTime: attData.submitTime || attData.endTime,
         status: attData.status,
-        isCurrentAttempt: attemptNumber ? (arrayIndex + 1) === parseInt(attemptNumber) : (arrayIndex === 0)
-      }))
+        isCurrentAttempt: attemptNumber ? (parseInt(index) + 1) === parseInt(attemptNumber) : (arrayIndex === attemptEntries.length - 1) // Lần cuối là current nếu không có attemptNumber
+      })).sort((a, b) => b.attemptNumber - a.attemptNumber) // Sắp xếp giảm dần (lần gần nhất lên đầu)
     } else {
       // Backward compatibility: document cũ không có field attempts
       // Tìm tất cả documents của student cho test này
@@ -228,7 +228,7 @@ export async function GET(
         submitTime: att.submitTime || att.endTime,
         status: att.status,
         isCurrentAttempt: att._id.toString() === attemptId
-      }))
+      })).sort((a, b) => b.attemptNumber - a.attemptNumber) // Sắp xếp giảm dần (lần gần nhất lên đầu)
     }
 
     return NextResponse.json({

@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> }
-) {
+): Promise<Response> {
   try {
     const { fileId } = await params
 
@@ -36,7 +36,7 @@ export async function GET(
     // Convert stream to buffer
     const chunks: Buffer[] = []
     
-    return new Promise((resolve, reject) => {
+    return new Promise<Response>((resolve, reject) => {
       downloadStream.on('data', (chunk) => {
         chunks.push(chunk)
       })

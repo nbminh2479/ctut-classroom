@@ -1,11 +1,11 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import BackButton from '@/app/components/layout/backButton'
 import { Question } from '@/app/types'
 
-export default function PointDistributionPage() {
+function PointDistributionContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [questions, setQuestions] = useState<Question[]>([])
@@ -350,5 +350,13 @@ export default function PointDistributionPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function PointDistributionPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="text-gray-600">Đang tải...</div></div>}>
+      <PointDistributionContent />
+    </Suspense>
   )
 }

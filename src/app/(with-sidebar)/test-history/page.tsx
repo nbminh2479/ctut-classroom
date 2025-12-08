@@ -111,21 +111,14 @@ export default function TestHistoryPage() {
       
       if (!sessionId || !studentId) return false
       
-      const response = await fetch('/api/test-session/save-answer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId,
-          studentId,
-          questionIndex: -1,
-          selectedAnswer: null,
-          onlyCheckSession: true
-        })
-      })
+      // Sử dụng GET method giống như StudentTestsTab
+      const response = await fetch(
+        `/api/test-session/save-answer?sessionId=${sessionId}&studentId=${studentId}&testId=${testId}`
+      )
       
       if (response.ok) {
         const data = await response.json()
-        return data.session?.testId === testId && data.session?.status === 'ACTIVE'
+        return data.success && data.session && data.session.status === 'ACTIVE'
       }
       
       return false
@@ -396,30 +389,43 @@ export default function TestHistoryPage() {
                   <div className="col-span-2 md:col-span-1 flex justify-end gap-2">
                     {attempt.status === 'completed' && attempt.canViewDetails && (
                       <>
-                        <button
-                          onClick={() => router.push(`/test-result/${attempt.documentId}`)}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap"
-                        >
-                          <MdVisibility size={16} />
-                          Xem chi tiết
-                        </button>
-                        
-                        {/* Hiển thị nút Tiếp tục/Làm lại (API đã chỉ trả về attempt mới nhất) */}
-                        {activeSessions[attempt.testId] ? (
-                          <button
-                            onClick={() => handleRetake(attempt.testId, true)}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
-                          >
-                            Tiếp tục làm bài
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleRetake(attempt.testId, false)}
-                            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
-                          >
-                            Làm lại
-                          </button>
-                        )}
+                        {(() => {
+                          // Kiểm tra xem đây có phải là attempt mới nhất không
+                          const latestAttemptId = getLatestAttemptId(attempt.testId)
+                          const isLatest = latestAttemptId === attempt._id
+                          const hasRetakeButton = isLatest && (activeSessions[attempt.testId] || true)
+                          
+                          return (
+                            <div className={`flex ${hasRetakeButton ? 'flex-col' : 'flex-row'} gap-2 w-full justify-end`}>
+                              <button
+                                onClick={() => router.push(`/test-result/${attempt.documentId}`)}
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap min-w-[120px]"
+                              >
+                                <MdVisibility size={16} />
+                                Xem chi tiết
+                              </button>
+                              
+                              {/* Hiển thị nút Tiếp tục/Làm lại chỉ cho attempt mới nhất */}
+                              {isLatest && (
+                                activeSessions[attempt.testId] ? (
+                                  <button
+                                    onClick={() => handleRetake(attempt.testId, true)}
+                                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap min-w-[120px]"
+                                  >
+                                    Tiếp tục làm bài
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleRetake(attempt.testId, false)}
+                                    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap min-w-[120px]"
+                                  >
+                                    Làm lại
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          )
+                        })()}
                       </>
                     )}
                     

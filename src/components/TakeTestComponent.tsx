@@ -1839,6 +1839,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         isActive={!submissionResult}
         onViolation={handleViolation}
         onForceSubmit={handleForceSubmit}
+        initialViolationCount={sessionData.violationCount || 0}
       />
       </div>
     </div>

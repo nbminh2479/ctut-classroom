@@ -10,6 +10,7 @@ interface ExamSecurityMonitorProps {
   isActive: boolean
   onViolation: (type: 'TAB_SWITCH' | 'SCREENSHOT' | 'BROWSER_CLOSE', count: number) => void
   onForceSubmit: () => void
+  initialViolationCount?: number // Load từ session restore
 }
 
 export default function ExamSecurityMonitor({
@@ -18,22 +19,31 @@ export default function ExamSecurityMonitor({
   studentId,
   isActive,
   onViolation,
-  onForceSubmit
+  onForceSubmit,
+  initialViolationCount = 0
 }: ExamSecurityMonitorProps) {
   const [showScreenshotWarning, setShowScreenshotWarning] = useState(false)
   const [showTabSwitchWarning, setShowTabSwitchWarning] = useState(false)
-  const [violationCount, setViolationCount] = useState(0)
+  const [showAltF4Warning, setShowAltF4Warning] = useState(false)
+  const [showAltTabWarning, setShowAltTabWarning] = useState(false)
+  const [violationCount, setViolationCount] = useState(initialViolationCount)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const visibilityTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastVisibilityChangeRef = useRef<number>(0)
+  const lastViolationTimeRef = useRef<number>(0) // Debounce vi phạm
 
-  // Load violation count from sessionStorage on mount
+  // Load violation count from sessionStorage or initialViolationCount on mount
   useEffect(() => {
     const savedCount = sessionStorage.getItem(`violations_${sessionId}`)
     if (savedCount) {
       const count = parseInt(savedCount, 10)
       setViolationCount(count)
-      console.log('🔄 Restored violation count:', count)
+      console.log('🔄 Restored violation count from sessionStorage:', count)
+    } else if (initialViolationCount > 0) {
+      // Load from database if sessionStorage is empty
+      setViolationCount(initialViolationCount)
+      sessionStorage.setItem(`violations_${sessionId}`, initialViolationCount.toString())
+      console.log('🔄 Restored violation count from database:', initialViolationCount)
     }
 
     // Check current fullscreen state instead of forcing it
@@ -126,8 +136,19 @@ export default function ExamSecurityMonitor({
     }
   }, [sessionId])
 
-  // Handle tab switch violation
+  // Handle tab switch violation (với debounce để tránh tính 2 lần)
   const handleTabSwitchViolation = useCallback(async () => {
+    const now = Date.now()
+    const timeSinceLastViolation = now - lastViolationTimeRef.current
+    
+    // Nếu vi phạm trong vòng 300ms thì bỏ qua (cùng 1 hành động)
+    if (timeSinceLastViolation < 300) {
+      console.log('⏭️ Debounced violation (same action)')
+      return
+    }
+    
+    lastViolationTimeRef.current = now
+    
     const newCount = violationCount + 1
     setViolationCount(newCount)
     setShowTabSwitchWarning(true)
@@ -211,35 +232,21 @@ export default function ExamSecurityMonitor({
     }
   }, [isActive, requestFullscreen])
 
-  // 2. TAB SWITCH DETECTION
+  // 2. TAB SWITCH DETECTION (Tăng độ nhạy - xóa debounce và delay)
   useEffect(() => {
     if (!isActive) return
 
     const handleVisibilityChange = () => {
-      const now = Date.now()
-      const timeSinceLastChange = now - lastVisibilityChangeRef.current
-      
-      // Debounce rapid visibility changes (< 500ms)
-      if (timeSinceLastChange < 500) {
-        console.log('⏭️ Debounced visibility change (too fast)')
-        return
-      }
-
-      lastVisibilityChangeRef.current = now
-
       if (document.hidden) {
-        console.log('⚠️ Tab switched away or minimized')
+        console.log('🚨 Tab switched away or minimized - INSTANT violation')
         
         // Clear any existing timeout
         if (visibilityTimeoutRef.current) {
           clearTimeout(visibilityTimeoutRef.current)
         }
 
-        // Set timeout to detect if user stays away for more than 1 second
-        visibilityTimeoutRef.current = setTimeout(() => {
-          console.log('🚨 User stayed away - recording violation')
-          handleTabSwitchViolation()
-        }, 1000)
+        // Record violation IMMEDIATELY (no delay)
+        handleTabSwitchViolation()
       } else {
         console.log('✅ Tab returned to focus')
         
@@ -255,19 +262,12 @@ export default function ExamSecurityMonitor({
     }
 
     const handleBlur = () => {
-      console.log('⚠️ Window lost focus (Alt+Tab detected)')
+      console.log('🚨 Window lost focus (Alt+Tab/Win key) - INSTANT violation')
       
-      // Only count as violation if they stay away for more than 1 second
-      if (visibilityTimeoutRef.current) {
-        clearTimeout(visibilityTimeoutRef.current)
+      // Record violation IMMEDIATELY (no delay)
+      if (document.hidden || !document.hasFocus()) {
+        handleTabSwitchViolation()
       }
-
-      visibilityTimeoutRef.current = setTimeout(() => {
-        if (document.hidden || !document.hasFocus()) {
-          console.log('🚨 Window focus lost for >1s - recording violation')
-          handleTabSwitchViolation()
-        }
-      }, 1000)
     }
 
     const handleFocus = () => {
@@ -461,9 +461,38 @@ export default function ExamSecurityMonitor({
     }
   }, [isActive])
 
-  // 6. DETECT BROWSER CLOSE (beforeunload)
+  // 6. BLOCK ALT+F4, ALT+TAB, AND BROWSER CLOSE
   useEffect(() => {
     if (!isActive) return
+
+    // Chặn Alt+F4 và Alt+Tab
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Alt+Tab detection
+      if (e.altKey && e.key === 'Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        console.log('🚫 Alt+Tab blocked - showing warning')
+        setShowAltTabWarning(true)
+        return false
+      }
+      
+      // Alt+F4 detection
+      if (e.altKey && e.key === 'F4') {
+        e.preventDefault()
+        e.stopPropagation()
+        console.log('🚫 Alt+F4 blocked - showing warning')
+        setShowAltF4Warning(true)
+        return false
+      }
+      
+      // Windows key detection (phím Windows)
+      if (e.key === 'Meta' || e.metaKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        console.log('🚫 Windows key blocked')
+        return false
+      }
+    }
 
     const handleBeforeUnload = async (e: BeforeUnloadEvent) => {
       e.preventDefault()
@@ -487,13 +516,15 @@ export default function ExamSecurityMonitor({
       console.log('⚠️ Browser close detected - violation recorded:', newCount)
       
       // Show browser's native confirmation dialog
-      e.returnValue = 'Bạn có chắc muốn rời khỏi? Điều này sẽ bị tính là vi phạm.'
+      e.returnValue = 'Vui lòng nộp bài trước khi thoát trang. Điều này sẽ bị tính là vi phạm.'
       return e.returnValue
     }
 
+    document.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     return () => {
+      document.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('beforeunload', handleBeforeUnload)
     }
   }, [isActive, violationCount, sessionId, studentId, testId])
@@ -545,6 +576,26 @@ export default function ExamSecurityMonitor({
         type="error"
         title="🚨 Vi phạm phát hiện"
         message={`Bạn đã chuyển tab/cửa sổ! Đây là vi phạm lần ${violationCount}/3. ${violationCount >= 3 ? 'Bài làm sẽ tự động nộp.' : 'Nếu vi phạm 3 lần, bài làm sẽ tự động bị nộp.'}`}
+        confirmText="Đã hiểu"
+      />
+
+      {/* Alt+F4 Warning Modal */}
+      <GlassModal
+        isOpen={showAltF4Warning}
+        onClose={() => setShowAltF4Warning(false)}
+        type="warning"
+        title="🚫 Không thể thoát"
+        message="Vui lòng sử dụng nút 'Nộp bài' để hoàn thành bài kiểm tra. Tổ hợp phím Alt+F4 đã bị khóa."
+        confirmText="Đã hiểu"
+      />
+
+      {/* Alt+Tab Warning Modal */}
+      <GlassModal
+        isOpen={showAltTabWarning}
+        onClose={() => setShowAltTabWarning(false)}
+        type="error"
+        title="⚠️ Không được phép chuyển tab"
+        message="Không được phép chuyển sang ứng dụng/tab khác trong quá trình làm bài kiểm tra. Vui lòng tập trung vào bài làm!"
         confirmText="Đã hiểu"
       />
 
