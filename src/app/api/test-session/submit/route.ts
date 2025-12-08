@@ -426,7 +426,9 @@ export async function POST(request: NextRequest) {
       timeSpent: timeSpent,
       remainingTime: session.remainingTime || 0,
       submissionType: submissionType,
-      sessionId: sessionId
+      sessionId: sessionId,
+      warningCount: session.violationCount || 0, // *** LƯU SỐ LẦN VI PHẠM ***
+      violations: session.violations || [] // *** LƯU CHI TIẾT VI PHẠM ***
     }
 
     const testAttemptData = existingAttempt ? {

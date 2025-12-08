@@ -98,7 +98,10 @@ export async function GET(
         testTitle: attemptDoc.testTitle,
         studentName: attemptDoc.studentName,
         studentId: attemptDoc.studentId,
-        registeredUserId: attemptDoc.registeredUserId
+        registeredUserId: attemptDoc.registeredUserId,
+        // Giữ nguyên warningCount và violations từ attempt được chọn
+        warningCount: attempt.warningCount || 0,
+        violations: attempt.violations || []
       }
     } else {
       // Backward compatibility: document cũ không có field attempts

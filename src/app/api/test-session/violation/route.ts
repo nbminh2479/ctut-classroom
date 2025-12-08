@@ -40,11 +40,15 @@ export async function POST(request: NextRequest) {
       count: violationCount
     }
 
+    // Lấy violations hiện tại và thêm violation mới
+    const currentViolations = session.violations || []
+    const updatedViolations = [...currentViolations, violation]
+
     const updateResult = await db.collection('test_restore').updateOne(
       { _id: session._id },
       { 
-        $push: { violations: violation } as any,
         $set: { 
+          violations: updatedViolations,
           violationCount: violationCount,
           lastViolationTime: new Date(timestamp)
         }
