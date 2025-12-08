@@ -11,6 +11,8 @@ import MaterialManager from '../../components/classroom/MaterialManager'
 import ClassroomMaterialManager from '../../components/classroom/ClassroomMaterialManager'
 import AIChat from '../../components/classroom/AIChat'
 import JitsiMeeting from '../../components/classroom/JitsiMeeting'
+import TestDetailModal from '../../components/test/testDetailModal'
+import ExportScoreComponent from '../../components/ui/exportScoreComponent'
 import { 
   BookOpen, 
   Upload, 
@@ -29,6 +31,7 @@ import {
   Search,
   FileText
 } from 'lucide-react'
+import { MdTimer, MdPeople, MdPublic, MdLock, MdBarChart, MdFileDownload, MdPlayArrow, MdGrade, MdDelete } from 'react-icons/md'
 
 interface Classroom {
   _id: string
@@ -134,6 +137,11 @@ export default function OnlineClassroomContent() {
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
   const [tests, setTests] = useState<any[]>([])
   const [loadingTests, setLoadingTests] = useState(false)
+  const [selectedTest, setSelectedTest] = useState<any>(null)
+  const [showTestDetail, setShowTestDetail] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportTestId, setExportTestId] = useState<string>('')
+  const [exportTestTitle, setExportTestTitle] = useState<string>('')
   const [activeTab, setActiveTab] = useState<'lessons' | 'materials' | 'tests' | 'students' | 'announcements' | 'meetings' | 'settings'>('lessons')
   const [loadingMaterials, setLoadingMaterials] = useState(false)
   const [loadingClassrooms, setLoadingClassrooms] = useState(true)
@@ -150,6 +158,7 @@ export default function OnlineClassroomContent() {
   const [showCreateMeetingModal, setShowCreateMeetingModal] = useState(false)
   const [showJitsiModal, setShowJitsiModal] = useState(false)
   const [activeJitsiRoom, setActiveJitsiRoom] = useState<string | null>(null)
+  const [activeJitsiMeeting, setActiveJitsiMeeting] = useState<MeetingRoom | null>(null)
   const [showAddStudentModal, setShowAddStudentModal] = useState(false)
   const [importMode, setImportMode] = useState<'single' | 'excel'>('single')
   const [excelFile, setExcelFile] = useState<File | null>(null)
@@ -352,7 +361,10 @@ export default function OnlineClassroomContent() {
 
     try {
       setLoadingTests(true)
-      const response = await fetch(`/api/classroom/${selectedClassroom._id}/tests?teacherId=${user.id}`)
+      // Chỉ lấy các bài kiểm tra đã tạo trong lớp học này
+      const url = `/api/classroom/${selectedClassroom._id}/tests?teacherId=${user.id}`
+      
+      const response = await fetch(url)
       if (response.ok) {
         const data = await response.json()
         setTests(data)
@@ -885,6 +897,102 @@ export default function OnlineClassroomContent() {
   const handleCreateTest = () => {
     // Navigate to create test with classroom context
     router.push(`/new-test?classroomId=${selectedClassroom?._id}&classroomName=${encodeURIComponent(selectedClassroom?.name || '')}`)
+  }
+
+  const handleViewTestDetail = async (test: any) => {
+    try {
+      const testId = test._id || test.id
+      const response = await fetch(`/api/teacher/tests/${testId}`)
+      
+      if (response.ok) {
+        const data = await response.json()
+        setSelectedTest(data)
+        setShowTestDetail(true)
+      } else {
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: 'Không thể tải thông tin chi tiết bài kiểm tra'
+        })
+      }
+    } catch (error) {
+      console.error('Error fetching test detail:', error)
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi tải thông tin'
+      })
+    }
+  }
+
+  const handleExportScores = (test: any) => {
+    if (!user?.id) {
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Cảnh báo',
+        message: 'Bạn cần đăng nhập để xuất điểm'
+      })
+      return
+    }
+    const testId = test._id || test.id
+    setExportTestId(testId!)
+    setExportTestTitle(test.title)
+    setShowExportModal(true)
+  }
+
+  const handlePreviewTest = (test: any) => {
+    if (!user?.id) {
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Cảnh báo',
+        message: 'Bạn cần đăng nhập để xem thử bài kiểm tra'
+      })
+      return
+    }
+    
+    const testId = test._id || test.id
+    const previewUrl = `/take-test/${testId}?teacherOverride=true&userId=${user.id}`
+    window.open(previewUrl, '_blank')
+  }
+
+  const handleGradeTest = (test: any) => {
+    const testId = test._id || test.id
+    router.push(`/test-grading/${testId}`)
+  }
+
+  const getTestStatus = (test: any) => {
+    const now = new Date()
+    const startDate = test.startDate ? new Date(test.startDate) : null
+    const endDate = test.endDate ? new Date(test.endDate) : null
+    
+    if (startDate && now < startDate) {
+      return { status: 'upcoming', label: 'Chưa bắt đầu', color: 'blue' }
+    }
+    
+    if (endDate && now > endDate) {
+      return { status: 'expired', label: 'Đã kết thúc', color: 'gray' }
+    }
+    
+    if ((!startDate || now >= startDate) && (!endDate || now <= endDate)) {
+      return { status: 'active', label: 'Đang diễn ra', color: 'green' }
+    }
+    
+    return { status: 'active', label: 'Hoạt động', color: 'green' }
+  }
+
+  const formatDate = (date: Date | string) => {
+    const dateObj = typeof date === 'string' ? new Date(date) : date
+    return dateObj.toLocaleDateString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
   }
 
   const handleTakeTest = (testId: string) => {
@@ -1735,23 +1843,39 @@ export default function OnlineClassroomContent() {
 
                 {activeTab === 'tests' && (
                   <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                       <h3 className="text-lg font-semibold text-gray-900">Danh sách bài kiểm tra</h3>
                       {user?.role === 'teacher' && (
                         <button 
                           onClick={handleCreateTest}
-                          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
+                          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
                         >
                           <FileText className="w-4 h-4" />
-                          Tạo bài kiểm tra
+                          Tạo bài kiểm tra mới
                         </button>
                       )}
                     </div>
 
+                    {/* Search and Filter for Teachers */}
+                    {user?.role === 'teacher' && tests.length > 0 && (
+                      <div className="bg-white/70 backdrop-blur-sm rounded-lg p-4 mb-4 shadow-sm border border-white/20">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <input
+                            type="text"
+                            placeholder="Tìm kiếm bài kiểm tra..."
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                          />
+                          <div className="flex items-center text-gray-600">
+                            <span className="text-sm">{tests.length} bài kiểm tra</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {loadingTests ? (
-                      <div className="text-center py-8">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                        <p className="text-gray-600 mt-2">Đang tải bài kiểm tra...</p>
+                      <div className="text-center py-12">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                        <p className="text-gray-600 mt-4">Đang tải bài kiểm tra...</p>
                       </div>
                     ) : tests.length === 0 ? (
                       <div className="text-center py-12">
@@ -1773,164 +1897,135 @@ export default function OnlineClassroomContent() {
                         )}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {tests.map((test) => (
-                          <div
-                            key={test._id}
-                            className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all relative group"
-                          >
-                            {/* Action buttons - only show on hover and for teachers */}
-                            {user?.role === 'teacher' && (
-                              <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex gap-1">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleEditTest(test._id)
-                                  }}
-                                  className="bg-blue-600 text-white p-1.5 rounded-md hover:bg-blue-700 transition-colors"
-                                  title="Chỉnh sửa bài kiểm tra"
-                                >
-                                  <Edit3 className="w-3 h-3" />
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleToggleTestStatus(test._id, test.isActive)
-                                  }}
-                                  className={`${test.isActive ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-green-600 hover:bg-green-700'} text-white p-1.5 rounded-md transition-colors`}
-                                  title={test.isActive ? 'Đóng bài kiểm tra' : 'Mở bài kiểm tra'}
-                                >
-                                  {test.isActive ? '⏸️' : '▶️'}
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleDeleteTest(test._id, test.title)
-                                  }}
-                                  className="bg-red-600 text-white p-1.5 rounded-md hover:bg-red-700 transition-colors"
-                                  title="Xóa bài kiểm tra"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {tests.map((test) => {
+                          const status = getTestStatus(test)
+                          
+                          return (
+                            <div key={test._id} className="bg-white/70 backdrop-blur-sm rounded-lg shadow-sm border border-white/20 p-4 hover:shadow-md transition-shadow">
+                              <div className="flex items-start justify-between mb-3">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h3 className="text-base font-semibold text-gray-800 truncate">
+                                      {test.title}
+                                    </h3>
+                                    {test.isPublic ? (
+                                      <MdPublic className="text-green-600 flex-shrink-0" size={14} title="Công khai" />
+                                    ) : (
+                                      <MdLock className="text-gray-400 flex-shrink-0" size={14} title="Riêng tư" />
+                                    )}
+                                  </div>
+                                  
+                                  <p className="text-gray-600 text-xs mb-2 line-clamp-1">
+                                    {test.description || 'Không có mô tả'}
+                                  </p>
+                                  
+                                  <div className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-${status.color}-100 text-${status.color}-800`}>
+                                    {status.label}
+                                  </div>
+                                </div>
                               </div>
-                            )}
 
-                            <div className="flex items-start justify-between mb-3 pr-8">
-                              <div className="flex items-center gap-2">
-                                <FileText className="w-5 h-5 text-blue-600" />
-                                <span className="text-sm font-medium text-gray-900">{test.title}</span>
+                              {/* Thông tin chi tiết */}
+                              <div className="grid grid-cols-2 gap-2 mb-3 text-xs text-gray-600">
+                                <div className="flex items-center gap-1.5">
+                                  <MdTimer size={14} />
+                                  <span>{test.duration}p</span>
+                                </div>
+                                
+                                <div className="flex items-center gap-1.5">
+                                  <MdPeople size={14} />
+                                  <span>{test.totalQuestions} câu</span>
+                                </div>
                               </div>
-                              <div className={`px-2 py-1 rounded-full text-xs ${
-                                (() => {
-                                  // For teachers: show active/inactive status
-                                  if (user?.role === 'teacher') {
-                                    return test.isActive 
-                                      ? 'bg-green-100 text-green-700' 
-                                      : 'bg-gray-100 text-gray-700'
-                                  }
-                                  
-                                  // For students: check if test has ended based on endDate
-                                  if (user?.role === 'student') {
-                                    const now = new Date()
-                                    const hasEndDate = test.endDate
-                                    const isExpired = hasEndDate && now > new Date(test.endDate)
-                                    
-                                    if (isExpired) {
-                                      return 'bg-red-100 text-red-700'
-                                    } else if (test.isActive) {
-                                      return 'bg-green-100 text-green-700'
-                                    } else {
-                                      return 'bg-gray-100 text-gray-700'
-                                    }
-                                  }
-                                  
-                                  // Default fallback
-                                  return test.isActive 
-                                    ? 'bg-green-100 text-green-700' 
-                                    : 'bg-gray-100 text-gray-700'
-                                })()
-                              }`}>
-                                {(() => {
-                                  // For teachers: show active/inactive status
-                                  if (user?.role === 'teacher') {
-                                    return test.isActive ? 'Đang mở' : 'Đã đóng'
-                                  }
-                                  
-                                  // For students: check if test has ended based on endDate
-                                  if (user?.role === 'student') {
-                                    const now = new Date()
-                                    const hasEndDate = test.endDate
-                                    const isExpired = hasEndDate && now > new Date(test.endDate)
-                                    
-                                    if (isExpired) {
-                                      return 'Đã đóng'
-                                    } else if (test.isActive) {
-                                      return 'Đang mở'
-                                    } else {
-                                      return 'Chưa mở'
-                                    }
-                                  }
-                                  
-                                  // Default fallback
-                                  return test.isActive ? 'Đang mở' : 'Đã đóng'
-                                })()}
-                              </div>
-                            </div>
-                            
-                            <p className="text-sm text-gray-600 mb-3 line-clamp-2">{test.description || 'Không có mô tả'}</p>
-                            
-                            <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
-                              <div className="flex items-center gap-1">
-                                <Calendar className="w-3 h-3" />
-                                <span>{new Date(test.createdAt).toLocaleDateString('vi-VN')}</span>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <Users className="w-3 h-3" />
-                                <span>{test.totalQuestions || 0} câu</span>
-                              </div>
-                            </div>
 
-                            <div className="flex gap-2">
-                              {user?.role === 'student' ? (
-                                (() => {
-                                  const now = new Date()
-                                  const hasEndDate = test.endDate
-                                  const isExpired = hasEndDate && now > new Date(test.endDate)
-                                  const canTakeTest = test.isActive && !isExpired
-                                  
-                                  return (
+                              {/* Thời gian */}
+                              {(test.startDate || test.endDate) && (
+                                <div className="mb-3 p-2 bg-gray-50/70 backdrop-blur-sm rounded text-xs text-gray-600 space-y-0.5">
+                                  {test.startDate && (
+                                    <div className="truncate">Bắt đầu: {formatDate(test.startDate)}</div>
+                                  )}
+                                  {test.endDate && (
+                                    <div className="truncate">Kết thúc: {formatDate(test.endDate)}</div>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Hành động */}
+                              {user?.role === 'teacher' ? (
+                                <div className="flex items-center justify-start pt-3 border-t border-gray-100">
+                                  <div className="flex gap-1.5 flex-wrap">
                                     <button
-                                      onClick={() => handleTakeTest(test._id)}
-                                      className={`flex-1 px-3 py-2 rounded text-sm transition-colors ${
-                                        canTakeTest
-                                          ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                          : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                                      }`}
-                                      disabled={!canTakeTest}
+                                      onClick={() => handleViewTestDetail(test)}
+                                      className="text-blue-600 hover:text-blue-800 p-1.5 rounded hover:bg-blue-50 transition"
+                                      title="Xem chi tiết và kết quả"
                                     >
-                                      {isExpired ? 'Đã đóng' : (test.isActive ? 'Làm bài' : 'Chưa mở')}
+                                      <MdBarChart size={16} />
                                     </button>
-                                  )
-                                })()
+                                    
+                                    <button
+                                      onClick={() => handlePreviewTest(test)}
+                                      className="text-purple-600 hover:text-purple-800 p-1.5 rounded hover:bg-purple-50 transition"
+                                      title="Xem thử bài kiểm tra"
+                                    >
+                                      <MdPlayArrow size={16} />
+                                    </button>
+                                    
+                                    <button
+                                      onClick={() => handleExportScores(test)}
+                                      className="text-green-600 hover:text-green-800 p-1.5 rounded hover:bg-green-50 transition"
+                                      title="Xuất điểm Excel/PDF"
+                                    >
+                                      <MdFileDownload size={16} />
+                                    </button>
+                                    
+                                    {/* Chỉ hiển thị nút chấm điểm khi bài kiểm tra đã đóng */}
+                                    {status.status === 'expired' && (
+                                      <button
+                                        onClick={() => handleGradeTest(test)}
+                                        className="text-orange-600 hover:text-orange-800 p-1.5 rounded hover:bg-orange-50 transition"
+                                        title="Chấm điểm bài kiểm tra"
+                                      >
+                                        <MdGrade size={16} />
+                                      </button>
+                                    )}
+                                    
+                                    <button
+                                      onClick={() => handleDeleteTest(test._id, test.title)}
+                                      className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50 transition"
+                                      title="Xóa bài kiểm tra"
+                                    >
+                                      <MdDelete size={16} />
+                                    </button>
+                                  </div>
+                                </div>
                               ) : (
-                                <>
-                                  <button
-                                    onClick={() => handleViewTestResults(test._id)}
-                                    className="flex-1 bg-blue-600 text-white px-3 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
-                                  >
-                                    Xem kết quả
-                                  </button>
-                                  <button
-                                    onClick={() => router.push(`/test-management?testId=${test._id}`)}
-                                    className="flex-1 bg-gray-600 text-white px-3 py-2 rounded text-sm hover:bg-gray-700 transition-colors"
-                                  >
-                                    Quản lý
-                                  </button>
-                                </>
+                                <div className="pt-3 border-t border-gray-100">
+                                  {(() => {
+                                    const now = new Date()
+                                    const hasEndDate = test.endDate
+                                    const isExpired = hasEndDate && now > new Date(test.endDate)
+                                    const canTakeTest = test.isActive && !isExpired
+                                    
+                                    return (
+                                      <button
+                                        onClick={() => handleTakeTest(test._id)}
+                                        className={`w-full px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                          canTakeTest
+                                            ? 'bg-blue-600 text-white hover:bg-blue-700'
+                                            : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                        }`}
+                                        disabled={!canTakeTest}
+                                      >
+                                        {isExpired ? 'Đã đóng' : (test.isActive ? 'Làm bài' : 'Chưa mở')}
+                                      </button>
+                                    )
+                                  })()}
+                                </div>
                               )}
                             </div>
-                          </div>
-                        ))}
+                          )
+                        })}
                       </div>
                     )}
                   </div>
@@ -2153,6 +2248,7 @@ export default function OnlineClassroomContent() {
                                 <button
                                   onClick={() => {
                                     setActiveJitsiRoom(meeting.meetLink)
+                                    setActiveJitsiMeeting(meeting)
                                     setShowJitsiModal(true)
                                   }}
                                   className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm"
@@ -2875,17 +2971,35 @@ export default function OnlineClassroomContent() {
                   <label className="block text-sm font-semibold text-gray-800 mb-2">
                     {meetingForm.meetingType === 'google-meet' ? 'Link Google Meet' : 'Tên phòng Jitsi'}
                   </label>
-                  <input
-                    type={meetingForm.meetingType === 'google-meet' ? 'url' : 'text'}
-                    value={meetingForm.meetLink}
-                    onChange={(e) => setMeetingForm({...meetingForm, meetLink: e.target.value})}
-                    className="w-full px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
-                    placeholder={meetingForm.meetingType === 'google-meet' ? 'https://meet.google.com/xxx-xxx-xxx' : 'HTTT2211-BlockChain'}
-                    required
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type={meetingForm.meetingType === 'google-meet' ? 'url' : 'text'}
+                      value={meetingForm.meetLink}
+                      onChange={(e) => setMeetingForm({...meetingForm, meetLink: e.target.value})}
+                      className="flex-1 px-4 py-3 border border-gray-200/50 rounded-xl bg-white/70 backdrop-blur-sm focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all duration-200 text-sm md:text-base"
+                      placeholder={meetingForm.meetingType === 'google-meet' ? 'https://meet.google.com/xxx-xxx-xxx' : 'HTTT2211-BlockChain'}
+                      required
+                    />
+                    {meetingForm.meetingType === 'jitsi' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Generate unique room name
+                          const timestamp = Date.now().toString(36)
+                          const randomStr = Math.random().toString(36).substring(2, 8)
+                          const classroomPrefix = selectedClassroom?.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 10) || 'Room'
+                          const roomName = `${classroomPrefix}-${timestamp}-${randomStr}`
+                          setMeetingForm({...meetingForm, meetLink: roomName})
+                        }}
+                        className="px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
+                      >
+                        Tạo tên phòng
+                      </button>
+                    )}
+                  </div>
                   {meetingForm.meetingType === 'jitsi' && (
                     <p className="mt-2 text-xs text-gray-600">
-                      💡 Chỉ sử dụng chữ cái (A-Z, a-z), số (0-9), gạch ngang (-) và gạch dưới (_). Ví dụ: HTTT2211-BlockChain hoặc lop-toan-12a
+                      💡 Sử dụng nút "Tạo tên phòng" để tạo tên phòng duy nhất, tránh trùng lặp và bảo mật hơn. Hoặc tự nhập tên phòng (chỉ dùng chữ cái, số, gạch ngang và gạch dưới).
                     </p>
                   )}
                 </div>
@@ -3088,15 +3202,16 @@ export default function OnlineClassroomContent() {
       )}
 
       {/* Jitsi Meeting Modal */}
-      {showJitsiModal && activeJitsiRoom && (
+      {showJitsiModal && activeJitsiRoom && activeJitsiMeeting && (
         <div className="fixed inset-0 bg-black z-50">
           <div className="w-full h-full flex flex-col">
             <div className="flex items-center justify-between px-6 py-3 bg-gray-900 border-b border-gray-700">
-              <h3 className="text-lg font-semibold text-white">Phòng họp: {activeJitsiRoom}</h3>
+              <h3 className="text-lg font-semibold text-white">Phòng họp: {activeJitsiMeeting.title}</h3>
               <button
                 onClick={() => {
                   setShowJitsiModal(false)
                   setActiveJitsiRoom(null)
+                  setActiveJitsiMeeting(null)
                 }}
                 className="text-gray-300 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors"
               >
@@ -3109,6 +3224,8 @@ export default function OnlineClassroomContent() {
               <JitsiMeeting
                 roomName={activeJitsiRoom}
                 displayName={user?.fullName || 'Guest'}
+                userEmail={user?.email}
+                isModerator={user?.id === activeJitsiMeeting.createdBy || user?.role === 'teacher'}
               />
             </div>
           </div>
@@ -3124,6 +3241,37 @@ export default function OnlineClassroomContent() {
         message={modal.message}
         type={modal.type}
       />
+
+      {/* Test Detail Modal */}
+      {showTestDetail && selectedTest && (
+        <TestDetailModal 
+          testDetail={selectedTest}
+          onClose={() => setShowTestDetail(false)}
+          onTestUpdate={(updatedTest) => {
+            setTests(prev => prev.map(test => 
+              (test._id || test.id) === updatedTest.id ? { ...test, ...updatedTest } : test
+            ))
+            setSelectedTest((prev: any) => prev ? { 
+              ...prev, 
+              test: { ...prev.test, ...updatedTest }
+            } : null)
+          }}
+        />
+      )}
+
+      {/* Export Modal */}
+      {showExportModal && (
+        <div className="fixed inset-0 backdrop-blur-md bg-black/20 flex items-center justify-center z-50">
+          <div className="bg-white/95 backdrop-blur-sm rounded-lg max-w-lg w-full mx-4 shadow-2xl border border-white/20">
+            <ExportScoreComponent
+              testId={exportTestId}
+              teacherId={user?.id || ''}
+              testTitle={exportTestTitle}
+              onClose={() => setShowExportModal(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

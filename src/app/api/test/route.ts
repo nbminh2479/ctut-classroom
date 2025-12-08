@@ -127,6 +127,24 @@ export async function POST(request: NextRequest) {
     const testId = new ObjectId().toString()
     const testPassword = password || Math.random().toString(36).substr(2, 8).toUpperCase()
 
+    // Xử lý classroomId - đảm bảo nó là ObjectId hợp lệ hoặc null
+    let processedClassroomId = null
+    if (classroomId && typeof classroomId === 'string' && classroomId.trim() !== '') {
+      try {
+        processedClassroomId = new ObjectId(classroomId)
+        console.log('✅ ClassroomId processed:', {
+          input: classroomId,
+          output: processedClassroomId.toString(),
+          type: 'ObjectId'
+        })
+      } catch (error) {
+        console.error('❌ Invalid classroomId format:', classroomId)
+        processedClassroomId = null
+      }
+    } else {
+      console.log('⚠️ No classroomId provided or invalid:', classroomId)
+    }
+
     const testData = {
       _id: new ObjectId(testId),
       title,
@@ -144,7 +162,7 @@ export async function POST(request: NextRequest) {
       passingScore: passingScore || 0,
       isPublic: isPublic || false,
       createdBy,
-      classroomId: classroomId ? new ObjectId(classroomId) : null, // *** NEW: Liên kết với classroom ***
+      classroomId: processedClassroomId, // *** Sử dụng processedClassroomId ***
       sourceQuestionSetId: sourceQuestionSetId || null, // *** NEW: Liên kết với questionSet gốc ***
       // Copy trực tiếp questions từ questionSet (đã có [IMG:id] format)
       questions: questions.map((q: any) => ({
@@ -166,6 +184,13 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await testsCollection.insertOne(testData)
+
+    console.log('✅ Test created successfully:', {
+      testId: result.insertedId.toString(),
+      title: testData.title,
+      classroomId: testData.classroomId ? testData.classroomId.toString() : null,
+      createdBy: testData.createdBy
+    })
 
     return NextResponse.json({
       message: 'Tạo bài kiểm tra thành công',

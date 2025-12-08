@@ -173,10 +173,16 @@ export default function AdvancedTestConfig({
     const fullConfig: TestConfig = {
       ...config,
       id: Date.now().toString(),
-      classroomId: classroomContext?.classroomId || undefined,
+      classroomId: classroomContext?.classroomId || null,
       createdAt: new Date(),
       updatedAt: new Date()
     } as TestConfig
+
+    console.log('🔍 DEBUG - AdvancedTestConfig saving:')
+    console.log('- classroomContext:', classroomContext)
+    console.log('- classroomContext?.classroomId:', classroomContext?.classroomId)
+    console.log('- fullConfig.classroomId:', fullConfig.classroomId)
+    console.log('- fullConfig object:', fullConfig)
 
     // Tạo test từ việc chọn ngẫu nhiên câu hỏi từ từng mức độ theo phân bổ
     const selectedQuestions: Question[] = []

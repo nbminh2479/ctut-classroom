@@ -6,6 +6,7 @@ import { useAuth } from '../../../contexts/authContext'
 import MaterialManager from '../../../components/classroom/MaterialManager'
 import ClassroomMaterialManager from '../../../components/classroom/ClassroomMaterialManager'
 import AIChat from '../../../components/classroom/AIChat'
+import JitsiMeeting from '../../../components/classroom/JitsiMeeting'
 import { 
   BookOpen, 
   Users,
@@ -86,6 +87,7 @@ interface MeetingRoom {
   classroomId: string
   title: string
   description: string
+  meetingType?: 'google-meet' | 'jitsi'
   meetLink: string
   scheduledAt: string
   duration: number
@@ -109,6 +111,9 @@ export default function StudentClassroomDetailPage() {
   const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'materials'>('announcements')
   const [loading, setLoading] = useState(true)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
+  const [showJitsiModal, setShowJitsiModal] = useState(false)
+  const [activeJitsiRoom, setActiveJitsiRoom] = useState<string | null>(null)
+  const [activeJitsiMeeting, setActiveJitsiMeeting] = useState<MeetingRoom | null>(null)
 
   const fetchClassroom = useCallback(async () => {
     if (!classroomId) return
@@ -484,15 +489,29 @@ export default function StudentClassroomDetailPage() {
                           }`}>
                             {meeting.isActive ? 'Đang hoạt động' : 'Chưa bắt đầu'}
                           </span>
-                          <a
-                            href={meeting.meetLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            Tham gia
-                          </a>
+                          {meeting.meetingType === 'jitsi' ? (
+                            <button
+                              onClick={() => {
+                                setActiveJitsiRoom(meeting.meetLink)
+                                setActiveJitsiMeeting(meeting)
+                                setShowJitsiModal(true)
+                              }}
+                              className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                            >
+                              <Video className="w-3 h-3" />
+                              Tham gia
+                            </button>
+                          ) : (
+                            <a
+                              href={meeting.meetLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Tham gia
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -560,6 +579,37 @@ export default function StudentClassroomDetailPage() {
                   Rời lớp
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Jitsi Meeting Modal */}
+      {showJitsiModal && activeJitsiRoom && activeJitsiMeeting && (
+        <div className="fixed inset-0 bg-black z-50">
+          <div className="w-full h-full flex flex-col">
+            <div className="flex items-center justify-between px-6 py-3 bg-gray-900 border-b border-gray-700">
+              <h3 className="text-lg font-semibold text-white">Phòng họp: {activeJitsiMeeting.title}</h3>
+              <button
+                onClick={() => {
+                  setShowJitsiModal(false)
+                  setActiveJitsiRoom(null)
+                  setActiveJitsiMeeting(null)
+                }}
+                className="text-gray-300 hover:text-white p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="flex-1">
+              <JitsiMeeting
+                roomName={activeJitsiRoom}
+                displayName={user?.fullName || 'Guest'}
+                userEmail={user?.email}
+                isModerator={false}
+              />
             </div>
           </div>
         </div>

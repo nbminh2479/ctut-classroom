@@ -45,11 +45,35 @@ function NewTestContent() {
     const classroomId = searchParams.get('classroomId')
     const classroomName = searchParams.get('classroomName')
     
+    console.log('🔍 URL Params:', {
+      classroomId,
+      classroomName,
+      hasClassroomId: !!classroomId
+    })
+    
     if (classroomId) {
-      setClassroomContext({
+      const newContext = {
         classroomId,
         classroomName: classroomName ? decodeURIComponent(classroomName) : null
-      })
+      }
+      console.log('✅ Setting classroomContext from URL:', newContext)
+      setClassroomContext(newContext)
+      // Save to sessionStorage as backup
+      sessionStorage.setItem('classroomContext', JSON.stringify(newContext))
+    } else {
+      // Try to restore from sessionStorage if URL params are lost
+      const savedContext = sessionStorage.getItem('classroomContext')
+      if (savedContext) {
+        try {
+          const parsedContext = JSON.parse(savedContext)
+          console.log('✅ Restoring classroomContext from sessionStorage:', parsedContext)
+          setClassroomContext(parsedContext)
+        } catch (error) {
+          console.error('Failed to parse saved classroomContext:', error)
+        }
+      } else {
+        console.log('⚠️ No classroomId in URL params or sessionStorage')
+      }
     }
   }, [searchParams])
 
@@ -115,7 +139,27 @@ function NewTestContent() {
       // Navigate to point distribution page
       sessionStorage.setItem('questionsForPointDistribution', JSON.stringify(questions))
       sessionStorage.setItem('configType', configType)
-      router.push('/new-test/point-distribution')
+      
+      // Preserve classroomContext in sessionStorage
+      if (classroomContext?.classroomId) {
+        sessionStorage.setItem('classroomContext', JSON.stringify(classroomContext))
+      }
+      
+      // Preserve classroomId in URL params
+      const params = new URLSearchParams()
+      if (classroomContext?.classroomId) {
+        params.set('classroomId', classroomContext.classroomId)
+        if (classroomContext.classroomName) {
+          params.set('classroomName', classroomContext.classroomName)
+        }
+      }
+      
+      const url = params.toString() 
+        ? `/new-test/point-distribution?${params.toString()}`
+        : '/new-test/point-distribution'
+      
+      console.log('🔍 Navigating to point-distribution with classroomId:', classroomContext?.classroomId)
+      router.push(url)
     } else {
       // No WRITING/FORM questions, go straight to config
       setCurrentStep('config')
@@ -190,6 +234,14 @@ function NewTestContent() {
         questions: uploadedQuestions
       }
 
+      console.log('📑 Creating test with data:', {
+        title: testData.title,
+        classroomId: (testData as any).classroomId,
+        classroomIdType: typeof (testData as any).classroomId,
+        hasClassroomId: !!(testData as any).classroomId,
+        createdBy: userId
+      })
+
       const response = await fetch('/api/test', {
         method: 'POST',
         headers: {
@@ -212,8 +264,13 @@ function NewTestContent() {
         setUploadedQuestions([])
         setCurrentStep('upload')
         
+        // Clear sessionStorage
+        sessionStorage.removeItem('classroomContext')
+        sessionStorage.removeItem('questionsForPointDistribution')
+        sessionStorage.removeItem('configType')
+        
         // If created from classroom context, redirect back after showing success
-        if (classroomContext) {
+        if (classroomContext && classroomContext.classroomId) {
           setTimeout(() => {
             router.push(`/online-classroom?classroomId=${classroomContext.classroomId}&tab=tests`)
           }, 3000) // Give time to see success modal
@@ -248,6 +305,14 @@ function NewTestContent() {
         questions: uploadedQuestions
       }
 
+      console.log('📑 Creating test (advanced) with data:', {
+        title: testData.title,
+        classroomId: (testData as any).classroomId,
+        classroomIdType: typeof (testData as any).classroomId,
+        hasClassroomId: !!(testData as any).classroomId,
+        createdBy: userId
+      })
+
       const response = await fetch('/api/test', {
         method: 'POST',
         headers: {
@@ -269,6 +334,18 @@ function NewTestContent() {
         // Reset form
         setUploadedQuestions([])
         setCurrentStep('upload')
+        
+        // Clear sessionStorage
+        sessionStorage.removeItem('classroomContext')
+        sessionStorage.removeItem('questionsForPointDistribution')
+        sessionStorage.removeItem('configType')
+        
+        // If created from classroom context, redirect back after showing success
+        if (classroomContext && classroomContext.classroomId) {
+          setTimeout(() => {
+            router.push(`/online-classroom?classroomId=${classroomContext.classroomId}&tab=tests`)
+          }, 3000) // Give time to see success modal
+        }
       } else {
         console.error('Server error (advanced config):', result)
         alert(`Lỗi tạo bài kiểm tra: ${result.message}`)
@@ -482,23 +559,35 @@ function NewTestContent() {
 
                     {/* Configuration Forms */}
                     {useSimpleConfig ? (
-                      <SimpleTestConfig
-                        questions={uploadedQuestions}
-                        onConfigSave={handleSimpleConfigSave}
-                        currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
-                        hasWritingQuestions={hasWritingQuestions}
-                        classroomContext={classroomContext}
-                      />
+                      <>
+                        {console.log('🔍 Rendering SimpleTestConfig with:', {
+                          classroomContext,
+                          hasClassroomId: !!classroomContext?.classroomId
+                        })}
+                        <SimpleTestConfig
+                          questions={uploadedQuestions}
+                          onConfigSave={handleSimpleConfigSave}
+                          currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
+                          hasWritingQuestions={hasWritingQuestions}
+                          classroomContext={classroomContext}
+                        />
+                      </>
                     ) : (
-                      <AdvancedTestConfig
-                        understandQuestions={uploadedQuestions.filter(q => q.difficulty === 'easy')}
-                        applyQuestions={uploadedQuestions.filter(q => q.difficulty === 'medium')}
-                        analyzeQuestions={uploadedQuestions.filter(q => q.difficulty === 'hard')}
-                        unclassifiedQuestions={uploadedQuestions.filter(q => !q.difficulty)}
-                        onConfigSave={handleAdvancedConfigSave}
-                        hasWritingQuestions={hasWritingQuestions}
-                        classroomContext={classroomContext}
-                      />
+                      <>
+                        {console.log('🔍 Rendering AdvancedTestConfig with:', {
+                          classroomContext,
+                          hasClassroomId: !!classroomContext?.classroomId
+                        })}
+                        <AdvancedTestConfig
+                          understandQuestions={uploadedQuestions.filter(q => q.difficulty === 'easy')}
+                          applyQuestions={uploadedQuestions.filter(q => q.difficulty === 'medium')}
+                          analyzeQuestions={uploadedQuestions.filter(q => q.difficulty === 'hard')}
+                          unclassifiedQuestions={uploadedQuestions.filter(q => !q.difficulty)}
+                          onConfigSave={handleAdvancedConfigSave}
+                          hasWritingQuestions={hasWritingQuestions}
+                          classroomContext={classroomContext}
+                        />
+                      </>
                     )}
                   </div>
                 </div>

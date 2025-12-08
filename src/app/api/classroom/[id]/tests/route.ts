@@ -20,6 +20,7 @@ export async function GET(
   try {
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
+    const showAllTests = searchParams.get('showAllTests') === 'true'
     const { id: classroomId } = await params
 
     const mongoClient = await getMongoClient()
@@ -37,27 +38,56 @@ export async function GET(
       }, { status: 404 })
     }
 
-    // Chỉ lấy tests thuộc classroom này - không lấy tests chưa assign
     let query: any = {
-      $or: [
-        { classroomId: classroomId }, // String format
-        { classroomId: new ObjectId(classroomId) } // ObjectId format
-      ],
-      isDeleted: { $ne: true }
+      isDeleted: { $ne: true },
+      isHidden: { $ne: true }
+    }
+
+    // Nếu showAllTests = true, lấy TẤT CẢ test của giáo viên
+    // Nếu không, chỉ lấy test thuộc classroom này
+    if (showAllTests && teacherId) {
+      query.createdBy = teacherId
+      console.log('🔍 Query for ALL teacher tests:', { teacherId })
+    } else {
+      // Tạo ObjectId từ classroomId string để so sánh chính xác
+      const classroomObjectId = new ObjectId(classroomId)
+      
+      // Tìm test có classroomId khớp (bao gồm cả ObjectId và string format)
+      query.$or = [
+        { classroomId: classroomObjectId }, // ObjectId format
+        { classroomId: classroomId }, // String format (để đảm bảo)
+      ]
+      
+      console.log('🔍 Query for classroom tests:', { 
+        classroomId, 
+        classroomObjectId: classroomObjectId.toString(),
+        query: query.$or
+      })
     }
 
     console.log('🔍 Fetching tests for classroom:', {
       classroomId,
       teacherId,
+      showAllTests,
       query
     })
 
-    // Get tests for this classroom (removed expensive debug query)
+    // Get tests based on query
     const tests = await db.collection('test').find(query)
       .sort({ createdAt: -1 })
       .toArray()
 
     console.log('📋 Found tests:', tests.length)
+    
+    // Debug: Log first few tests with their classroomId types
+    if (tests.length > 0) {
+      console.log('📋 Sample tests classroomId:', tests.slice(0, 3).map(t => ({
+        title: t.title,
+        classroomId: t.classroomId,
+        classroomIdType: typeof t.classroomId,
+        isObjectId: t.classroomId instanceof ObjectId
+      })))
+    }
 
     return NextResponse.json(tests)
 

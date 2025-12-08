@@ -127,13 +127,16 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
       ...config,
       id: Date.now().toString(),
       createdBy: currentUser.id,
-      classroomId: classroomContext?.classroomId || undefined,
+      classroomId: classroomContext?.classroomId || null,
       createdAt: new Date(),
       updatedAt: new Date()
     } as SimpleTestConfig
     
-    // Debug logs để kiểm tra showResults
+    // Debug logs để kiểm tra showResults và classroomId
     console.log('🔍 DEBUG - SimpleTestConfig saving:')
+    console.log('- classroomContext:', classroomContext)
+    console.log('- classroomContext?.classroomId:', classroomContext?.classroomId)
+    console.log('- fullConfig.classroomId:', fullConfig.classroomId)
     console.log('- config.showResults:', config.showResults)
     console.log('- config.allowReview:', config.allowReview)
     console.log('- fullConfig.showResults:', fullConfig.showResults)

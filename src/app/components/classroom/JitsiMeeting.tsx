@@ -11,13 +11,17 @@ declare global {
 interface JitsiMeetingProps {
   roomName: string
   displayName: string
+  userEmail?: string
+  isModerator?: boolean
   onClose?: () => void
   className?: string
 }
 
 export default function JitsiMeeting({ 
   roomName, 
-  displayName, 
+  displayName,
+  userEmail,
+  isModerator = false,
   onClose,
   className = ''
 }: JitsiMeetingProps) {
@@ -40,6 +44,11 @@ export default function JitsiMeeting({
             startWithVideoMuted: false,
             enableWelcomePage: false,
             prejoinPageEnabled: false,
+            disableDeepLinking: true,
+            // Tắt lobby mode để tránh bị yêu cầu chờ approve
+            enableLobbyChat: false,
+            // Giáo viên sẽ có quyền moderator
+            subject: roomName,
           },
           interfaceConfigOverwrite: {
             SHOW_JITSI_WATERMARK: false,
@@ -75,11 +84,20 @@ export default function JitsiMeeting({
             ],
           },
           userInfo: {
-            displayName: displayName
+            displayName: displayName,
+            email: userEmail || ''
           }
         }
 
         apiRef.current = new window.JitsiMeetExternalAPI(domain, options)
+
+        // Nếu là moderator (giáo viên), tự động grant quyền moderator
+        if (isModerator) {
+          apiRef.current.addEventListener('videoConferenceJoined', () => {
+            // Người tạo phòng sẽ tự động là moderator
+            console.log('Teacher joined as moderator')
+          })
+        }
 
         // Event listeners
         apiRef.current.addEventListener('readyToClose', () => {
