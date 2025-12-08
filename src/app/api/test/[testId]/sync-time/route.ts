@@ -5,12 +5,12 @@ import { ObjectId } from 'mongodb'
 // GET - Đồng bộ thời gian bài kiểm tra mới nhất
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
-    const { id } = await params
+    const { testId } = await params
 
-    if (!id || !ObjectId.isValid(id)) {
+    if (!testId || !ObjectId.isValid(testId)) {
       return NextResponse.json(
         { message: 'ID bài kiểm tra không hợp lệ' },
         { status: 400 }
@@ -22,7 +22,7 @@ export async function GET(
 
     // Lấy thông tin thời gian mới nhất từ database
     const test = await testsCollection.findOne(
-      { _id: new ObjectId(id) },
+      { _id: new ObjectId(testId) },
       { 
         projection: { 
           duration: 1,

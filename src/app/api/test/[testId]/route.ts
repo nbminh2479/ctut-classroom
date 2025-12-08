@@ -302,13 +302,13 @@ export async function GET(
 // PUT - Cập nhật bài kiểm tra
 export async function PUT(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
-    const { id } = await params
+    const { testId } = await params
     const body = await request.json()
 
-    if (!ObjectId.isValid(id)) {
+    if (!ObjectId.isValid(testId)) {
       return NextResponse.json(
         { message: 'ID bài kiểm tra không hợp lệ' },
         { status: 400 }
@@ -324,7 +324,7 @@ export async function PUT(
     }
 
     const result = await testsCollection.updateOne(
-      { _id: new ObjectId(id) },
+      { _id: new ObjectId(testId) },
       { $set: updateData }
     )
 
@@ -351,12 +351,12 @@ export async function PUT(
 // DELETE - Xóa bài kiểm tra
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
-    const { id } = await params
+    const { testId } = await params
 
-    if (!ObjectId.isValid(id)) {
+    if (!ObjectId.isValid(testId)) {
       return NextResponse.json(
         { message: 'ID bài kiểm tra không hợp lệ' },
         { status: 400 }
@@ -366,7 +366,7 @@ export async function DELETE(
     const db = await connectDB()
     const testsCollection = db.collection('test')
 
-    const result = await testsCollection.deleteOne({ _id: new ObjectId(id) })
+    const result = await testsCollection.deleteOne({ _id: new ObjectId(testId) })
 
     if (result.deletedCount === 0) {
       return NextResponse.json(
