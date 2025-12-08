@@ -15,6 +15,8 @@ interface TestSubmissionResultProps {
 interface TestInfo {
   title: string
   duration: number
+  maxAttempts?: number
+  currentAttemptCount?: number
 }
 
 const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
@@ -34,7 +36,13 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
   useEffect(() => {
     const fetchTestInfo = async () => {
       try {
-        const response = await fetch(`/api/test/${testId}/info`)
+        // Get studentId from localStorage
+        const studentId = localStorage.getItem('studentId')
+        const url = studentId 
+          ? `/api/test/${testId}/info?studentId=${studentId}`
+          : `/api/test/${testId}/info`
+        
+        const response = await fetch(url)
         if (response.ok) {
           const data = await response.json()
           setTestInfo(data)
@@ -79,6 +87,64 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
     if (score >= 8) return 'bg-green-50 border-green-200'
     if (score >= 5) return 'bg-yellow-50 border-yellow-200'
     return 'bg-red-50 border-red-200'
+  }
+
+  // Check if retake is allowed
+  const canRetake = testInfo && (
+    testInfo.maxAttempts === -1 || 
+    (testInfo.currentAttemptCount !== undefined && testInfo.currentAttemptCount < testInfo.maxAttempts!)
+  )
+
+  // Handle retake test
+  const handleRetake = async () => {
+    if (!canRetake) return
+    
+    // Clear ALL session data for this test
+    const keys = Object.keys(sessionStorage)
+    keys.forEach(key => {
+      if (key.includes(testId)) {
+        sessionStorage.removeItem(key)
+      }
+    })
+    
+    // Clear localStorage session data (but keep password for auto-fill)
+    localStorage.removeItem('testSessionId')
+    localStorage.removeItem('studentId')
+    localStorage.removeItem('studentName')
+    // Keep password: localStorage.getItem(`testPassword_${testId}`)
+    
+    // Exit fullscreen safely before navigation
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {
+          // Ignore errors - fullscreen might have already exited
+        })
+        // Wait for fullscreen to fully exit
+        await new Promise(resolve => setTimeout(resolve, 150))
+      }
+    } catch (err) {
+      // Ignore permission errors
+    }
+    
+    // Use window.location.href to force full page reload
+    window.location.href = `/take-test/${testId}`
+  }
+
+  // Helper to exit fullscreen before navigation
+  const handleNavigateWithExitFullscreen = async (path: string) => {
+    // Exit fullscreen safely
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {})
+        // Wait for fullscreen to fully exit
+        await new Promise(resolve => setTimeout(resolve, 150))
+      }
+    } catch (err) {
+      // Ignore permission errors, continue navigation
+    }
+    
+    // Navigate regardless of fullscreen status
+    router.push(path)
   }
 
   return (
@@ -228,7 +294,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
         <div className="grid grid-cols-2 gap-3">
           {!hasEssayQuestions && (
             <button
-              onClick={() => router.push(`/test-result/${attemptId}`)}
+              onClick={() => handleNavigateWithExitFullscreen(`/test-result/${attemptId}`)}
               className="py-2.5 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -237,10 +303,27 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
               Xem chi tiết
             </button>
           )}
+
+          {canRetake && (
+            <button
+              onClick={handleRetake}
+              className={`py-2.5 px-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg font-medium hover:from-green-700 hover:to-emerald-700 transition-all flex items-center justify-center gap-2 text-sm shadow-md hover:shadow-lg ${
+                hasEssayQuestions && !canRetake ? 'col-span-2' : ''
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Làm lại
+            </button>
+          )}
           
           <button
-            onClick={() => router.push('/dashboard')}
-            className={`py-2.5 px-4 bg-gray-600 text-white rounded-lg font-medium hover:bg-gray-700 transition-colors flex items-center justify-center gap-2 text-sm ${!hasEssayQuestions ? '' : 'col-span-2'}`}
+            onClick={() => handleNavigateWithExitFullscreen('/dashboard')}
+            className={`py-2.5 px-4 bg-gray-600 text-white rounded-lg font-medium hover:bg-gray-700 transition-colors flex items-center justify-center gap-2 text-sm ${
+              !hasEssayQuestions && !canRetake ? 'col-span-2' : 
+              hasEssayQuestions && canRetake ? 'col-span-2' : ''
+            }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />

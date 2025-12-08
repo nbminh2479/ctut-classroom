@@ -316,6 +316,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
               let borderColor = 'border-gray-200'
               let textColor = 'text-gray-700'
               let icon = null
+              let badge = null
               
               if (isCorrectAnswer && isStudentChoice) {
                 // Student chose correct answer
@@ -323,6 +324,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 borderColor = 'border-green-400'
                 textColor = 'text-green-900'
                 icon = <MdCheckCircle className="text-green-600" size={20} />
+                badge = <span className="ml-2 px-2 py-0.5 bg-green-600 text-white text-xs rounded-full font-semibold">Đã chọn ✓</span>
               } else if (isCorrectAnswer) {
                 // Correct answer not chosen
                 bgColor = 'bg-green-50'
@@ -335,6 +337,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 borderColor = 'border-red-400'
                 textColor = 'text-red-900'
                 icon = <MdClose className="text-red-600" size={20} />
+                badge = <span className="ml-2 px-2 py-0.5 bg-red-600 text-white text-xs rounded-full font-semibold">Đã chọn ✗</span>
               }
               
               return (
@@ -346,6 +349,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                     {icon}
                   </div>
                   <span className="flex-1 font-medium">{ans}</span>
+                  {badge}
                 </div>
               )
             })}
@@ -431,17 +435,17 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div className="bg-blue-50 rounded-lg p-3">
                 <p className="text-xs text-blue-600">Trắc nghiệm</p>
-                <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(2)}đ</p>
+                <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(3)}đ</p>
               </div>
               <div className="bg-orange-50 rounded-lg p-3">
                 <p className="text-xs text-orange-600">Tự luận</p>
                 <p className="text-xl font-bold text-orange-700">
-                  {Object.values(scores).reduce((a, b) => a + b, 0).toFixed(2)}đ
+                  {Object.values(scores).reduce((a, b) => a + b, 0).toFixed(3)}đ
                 </p>
               </div>
               <div className="bg-green-50 rounded-lg p-3">
                 <p className="text-xs text-green-600">Tổng điểm</p>
-                <p className="text-xl font-bold text-green-700">{calculateTotalScore().toFixed(2)}đ</p>
+                <p className="text-xl font-bold text-green-700">{calculateTotalScore().toFixed(3)}đ</p>
               </div>
               <div className="bg-purple-50 rounded-lg p-3">
                 <p className="text-xs text-purple-600">Câu tự luận</p>
@@ -523,7 +527,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                     <div className="ml-4">
                       <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-bold">
                         <MdScore size={16} />
-                        {(question.autoScore ?? 0).toFixed(2)}đ
+                        {(question.autoScore ?? 0).toFixed(3)}đ
                       </span>
                     </div>
                   )}
@@ -542,7 +546,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">Tổng điểm cuối cùng</p>
-              <p className="text-3xl font-bold text-blue-600">{calculateTotalScore().toFixed(2)} / 10</p>
+              <p className="text-3xl font-bold text-blue-600">{calculateTotalScore().toFixed(3)} / 10</p>
             </div>
             <button
               onClick={handleSaveGrades}

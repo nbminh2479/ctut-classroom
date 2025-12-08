@@ -58,11 +58,13 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
   const [showJoinClassroom, setShowJoinClassroom] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  // Tab state - default to "joined" tab
+  const [activeTab, setActiveTab] = useState<'joined' | 'search'>('joined')
+
   // Search states
   const [searchTerm, setSearchTerm] = useState('')
   const [searchAcademicYear, setSearchAcademicYear] = useState('')
   const [searchSemester, setSearchSemester] = useState('')
-  const [showOnlyJoined, setShowOnlyJoined] = useState(false)
 
   // Pagination states  
   const [currentPage, setCurrentPage] = useState(1)
@@ -82,9 +84,25 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
     message: ''
   })
 
-  // Filter classrooms based on search criteria
+  // Filter classrooms based on active tab and search criteria
   const filteredClassrooms = useMemo(() => {
-    return classrooms.filter(classroom => {
+    let filtered = classrooms
+
+    // Filter by tab
+    if (activeTab === 'joined') {
+      // Show only joined classrooms
+      filtered = filtered.filter(classroom => 
+        classroom.students.includes(user?.id || '')
+      )
+    } else {
+      // Search tab: exclude already joined classrooms
+      filtered = filtered.filter(classroom => 
+        !classroom.students.includes(user?.id || '')
+      )
+    }
+    
+    // Apply search filters
+    filtered = filtered.filter(classroom => {
       const matchesSearchTerm = !searchTerm || 
         classroom.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         classroom.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -93,13 +111,11 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
       const matchesAcademicYear = !searchAcademicYear || classroom.academicYear === searchAcademicYear
       const matchesSemester = !searchSemester || classroom.semester === searchSemester
       
-      // Check if student has joined the classroom
-      const hasJoined = classroom.students.includes(user?.id || '')
-      const matchesJoinedFilter = !showOnlyJoined || hasJoined
-      
-      return matchesSearchTerm && matchesAcademicYear && matchesSemester && matchesJoinedFilter
+      return matchesSearchTerm && matchesAcademicYear && matchesSemester
     })
-  }, [classrooms, searchTerm, searchAcademicYear, searchSemester, showOnlyJoined, user?.id])
+
+    return filtered
+  }, [classrooms, activeTab, searchTerm, searchAcademicYear, searchSemester, user?.id])
 
   // Pagination logic
   const totalPages = Math.ceil(filteredClassrooms.length / itemsPerPage)
@@ -109,10 +125,10 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
     return filteredClassrooms.slice(startIndex, endIndex)
   }, [filteredClassrooms, currentPage, itemsPerPage])
 
-  // Reset to first page when filters change
+  // Reset to first page when filters or tab change
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchTerm, searchAcademicYear, searchSemester, showOnlyJoined])
+  }, [searchTerm, searchAcademicYear, searchSemester, activeTab])
 
   useEffect(() => {
     if (user) {
@@ -280,67 +296,92 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
         </button>
       </div>
 
-      {/* Search Filters */}
-      <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold text-gray-900">Tìm kiếm lớp học</h3>
-          
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm theo tên lớp, môn học..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-              />
-            </div>
-            <div className="flex gap-3">
-              <select
-                value={searchAcademicYear}
-                onChange={(e) => setSearchAcademicYear(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-              >
-                <option value="">Tất cả năm học</option>
-                {[...new Set(classrooms.map(c => c.academicYear).filter(Boolean))].map(year => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </select>
-              <select
-                value={searchSemester}
-                onChange={(e) => setSearchSemester(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-              >
-                <option value="">Tất cả học kỳ</option>
-                {[...new Set(classrooms.map(c => c.semester).filter(Boolean))].map(semester => (
-                  <option key={semester} value={semester}>{semester}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+      {/* Tabs Navigation */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+        <div className="border-b border-gray-200">
+          <nav className="flex -mb-px">
+            <button
+              onClick={() => setActiveTab('joined')}
+              className={`flex-1 py-4 px-6 text-center font-medium text-sm transition-colors ${
+                activeTab === 'joined'
+                  ? 'border-b-2 border-blue-600 text-blue-600'
+                  : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center justify-center gap-2">
+                <BookOpen className="w-4 h-4" />
+                <span>Lớp đã tham gia</span>
+              </div>
+            </button>
+            <button
+              onClick={() => setActiveTab('search')}
+              className={`flex-1 py-4 px-6 text-center font-medium text-sm transition-colors ${
+                activeTab === 'search'
+                  ? 'border-b-2 border-blue-600 text-blue-600'
+                  : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center justify-center gap-2">
+                <Search className="w-4 h-4" />
+                <span>Tìm kiếm lớp học</span>
+              </div>
+            </button>
+          </nav>
+        </div>
 
-          {/* Filter by joined status */}
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showOnlyJoined}
-                onChange={(e) => setShowOnlyJoined(e.target.checked)}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-              />
-              <span className="text-sm text-gray-700">Chỉ hiển thị lớp đã tham gia</span>
-            </label>
+        {/* Search Filters - Show for both tabs */}
+        <div className="p-6">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="text"
+                  placeholder="Tìm kiếm theo tên lớp, môn học..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                />
+              </div>
+              <div className="flex gap-3">
+                <select
+                  value={searchAcademicYear}
+                  onChange={(e) => setSearchAcademicYear(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                >
+                  <option value="">Tất cả năm học</option>
+                  {[...new Set(classrooms.map(c => c.academicYear).filter(Boolean))].map(year => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+                <select
+                  value={searchSemester}
+                  onChange={(e) => setSearchSemester(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                >
+                  <option value="">Tất cả học kỳ</option>
+                  {[...new Set(classrooms.map(c => c.semester).filter(Boolean))].map(semester => (
+                    <option key={semester} value={semester}>{semester}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Stats Info */}
             <div className="flex items-center gap-4 text-sm text-gray-500">
-              <span>Đã tham gia: {classrooms.filter(c => c.students.includes(user?.id || '')).length} lớp</span>
-              <span>Tổng cộng: {classrooms.length} lớp</span>
+              <span>
+                {activeTab === 'joined' 
+                  ? `Đã tham gia: ${classrooms.filter(c => c.students.includes(user?.id || '')).length} lớp`
+                  : `Tổng cộng: ${classrooms.length} lớp`
+                }
+              </span>
+              {filteredClassrooms.length !== (activeTab === 'joined' ? classrooms.filter(c => c.students.includes(user?.id || '')).length : classrooms.length) && (
+                <span>Hiển thị: {filteredClassrooms.length} lớp</span>
+              )}
             </div>
           </div>
         </div>
       </div>
-
-      
-      
 
       {/* Classroom Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -348,17 +389,31 @@ export default function StudentClassroomGrid({ onClassroomSelect, onLessonSelect
           <div className="col-span-full text-center py-12">
             <BookOpen className="w-16 h-16 mx-auto text-gray-300 mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">
-              {classrooms.length === 0 ? 'Chưa có lớp học nào' : 'Không tìm thấy lớp học phù hợp'}
+              {activeTab === 'joined'
+                ? (classrooms.filter(c => c.students.includes(user?.id || '')).length === 0
+                    ? 'Bạn chưa tham gia lớp học nào'
+                    : 'Không tìm thấy lớp học phù hợp')
+                : (classrooms.length === 0 
+                    ? 'Chưa có lớp học nào trong hệ thống'
+                    : 'Không tìm thấy lớp học phù hợp')
+              }
             </h3>
             <p className="text-gray-600 mb-4">
-              {classrooms.length === 0 ? 'Tham gia lớp học để bắt đầu học tập' : 'Thử thay đổi bộ lọc để tìm lớp học khác'}
+              {activeTab === 'joined'
+                ? (classrooms.filter(c => c.students.includes(user?.id || '')).length === 0
+                    ? 'Tham gia lớp học để bắt đầu học tập'
+                    : 'Thử thay đổi bộ lọc để tìm lớp học khác')
+                : (classrooms.length === 0
+                    ? 'Chưa có lớp học nào. Hãy liên hệ giáo viên hoặc quay lại sau'
+                    : 'Thử thay đổi bộ lọc để tìm lớp học khác')
+              }
             </p>
-            {classrooms.length === 0 && (
+            {activeTab === 'joined' && classrooms.filter(c => c.students.includes(user?.id || '')).length === 0 && (
               <button
-                onClick={() => setShowJoinClassroom(true)}
+                onClick={() => setActiveTab('search')}
                 className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
               >
-                Tham gia lớp học ngay
+                Tìm kiếm lớp học ngay
               </button>
             )}
           </div>

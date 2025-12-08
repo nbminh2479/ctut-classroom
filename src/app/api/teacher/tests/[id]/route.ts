@@ -35,7 +35,7 @@ export async function GET(
     console.log('Test creator (to exclude):', test.createdBy)
     
     // Sử dụng collection testAttempt, chỉ lấy attempt đã hoàn thành hoặc có điểm
-    const attempts = await db.collection('testAttempt').find({ 
+    const attemptDocuments = await db.collection('testAttempt').find({ 
       $and: [
         {
           $or: [
@@ -55,10 +55,33 @@ export async function GET(
         }
       ]
     }).sort({ startTime: 1 }).toArray()  // Sắp xếp từ cũ đến mới
-    console.log('Found meaningful attempts for this test (completed/scored only):', attempts.length)
+    console.log('Found meaningful attempt documents for this test:', attemptDocuments.length)
     
-    if (attempts.length > 0) {
-      console.log('Sample attempts for this test:', attempts.slice(0, 2).map(a => ({ 
+    // *** EXPAND: Chuyển đổi từ documents có field attempts thành array of attempts ***
+    const allAttempts: any[] = []
+    for (const doc of attemptDocuments) {
+      // Nếu có field attempts (object với keys là index)
+      if (doc.attempts && typeof doc.attempts === 'object') {
+        const attemptEntries = Object.entries(doc.attempts)
+        for (const [index, attemptData] of attemptEntries) {
+          allAttempts.push({
+            _id: new ObjectId(), // Generate unique ID cho mỗi attempt
+            documentId: doc._id,
+            studentId: doc.studentId,
+            studentName: doc.studentName,
+            ...(attemptData as any) // Spread attempt data
+          })
+        }
+      } else {
+        // Backward compatibility: document cũ không có field attempts
+        allAttempts.push(doc)
+      }
+    }
+    
+    console.log('Expanded to total attempts:', allAttempts.length)
+    
+    if (allAttempts.length > 0) {
+      console.log('Sample attempts for this test:', allAttempts.slice(0, 2).map(a => ({ 
         testId: a.testId, 
         studentName: a.studentName,
         studentId: a.studentId,
@@ -70,7 +93,7 @@ export async function GET(
     console.log('Returning all attempts for each student')
     
     // Chuyển đổi sang array và format dữ liệu - TẤT CẢ attempts
-    const formattedAttempts = attempts.map((attempt: any) => ({
+    const formattedAttempts = allAttempts.map((attempt: any) => ({
       id: attempt._id.toString(),
       studentId: attempt.studentId,
       studentName: attempt.studentName,

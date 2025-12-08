@@ -73,7 +73,7 @@ export default function TakeTestPage() {
         localStorage.setItem('testSessionId', startResult.session.sessionId)
         localStorage.setItem('studentId', studentId.trim())
         localStorage.setItem('studentName', studentName.trim())
-        localStorage.setItem('testPassword', password.trim())
+        localStorage.setItem(`testPassword_${testId}`, password.trim()) // Lưu theo testId
         
         setSessionData(startResult.session)
         setShowLoginForm(false)
@@ -160,6 +160,17 @@ export default function TakeTestPage() {
         } else if (savedStudentName) {
           setStudentName(savedStudentName)
           console.log('📝 Pre-filled student name:', savedStudentName)
+        }
+
+        // Auto-fill password CHỈ cho testId này (cho retake)
+        const savedPassword = localStorage.getItem(`testPassword_${testId}`)
+        if (savedPassword) {
+          setPassword(savedPassword)
+          console.log('🔑 Auto-filled password for testId:', testId)
+        } else {
+          // Clear password field nếu không có password cho test này
+          setPassword('')
+          console.log('🔑 No saved password for testId:', testId)
         }
 
         // Hiển thị form đăng nhập

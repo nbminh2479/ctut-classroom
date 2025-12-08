@@ -66,6 +66,7 @@ export default function MaterialManager({
   const [uploadQueue, setUploadQueue] = useState<string[]>([])
   const [abortControllers, setAbortControllers] = useState<{ [key: string]: AbortController }>({})
   const [processingProgress, setProcessingProgress] = useState<{ [materialId: string]: number }>({})
+  const [uploadStage, setUploadStage] = useState<{ [key: string]: string }>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
   
   // Modal state
@@ -89,61 +90,12 @@ export default function MaterialManager({
     )
 
     if (hasProcessingMaterials) {
-      // Initialize processing progress for new materials
-      materials.forEach(material => {
-        if ((material.processingStatus === 'processing' || material.processingStatus === 'pending') 
-            && !processingProgress[material._id]) {
-          setProcessingProgress(prev => ({
-            ...prev,
-            [material._id]: material.processingStatus === 'pending' ? 5 : 25 // Start at 5% for pending, 25% for processing
-          }))
-        }
-      })
-
       const interval = setInterval(() => {
         console.log('Auto-refreshing materials due to processing items...')
-        
-        // Update processing progress more realistically
-        setProcessingProgress(prev => {
-          const newProgress = { ...prev }
-          let hasUpdates = false
-          
-          materials.forEach(material => {
-            if (material.processingStatus === 'processing' && newProgress[material._id] < 90) {
-              // Gradually increase progress, slower at higher percentages
-              const currentProgress = newProgress[material._id] || 25
-              let increment
-              
-              if (currentProgress < 30) increment = Math.floor(Math.random() * 15) + 10 // 10-25%
-              else if (currentProgress < 60) increment = Math.floor(Math.random() * 10) + 5 // 5-15%
-              else if (currentProgress < 80) increment = Math.floor(Math.random() * 8) + 3 // 3-10%
-              else increment = Math.floor(Math.random() * 5) + 2 // 2-6%
-              
-              newProgress[material._id] = Math.min(90, currentProgress + increment)
-              hasUpdates = true
-            } else if (material.processingStatus === 'pending' && newProgress[material._id] < 20) {
-              // Slow progress for pending items
-              newProgress[material._id] = Math.min(20, (newProgress[material._id] || 5) + Math.floor(Math.random() * 3) + 1)
-              hasUpdates = true
-            } else if (material.processingStatus === 'completed') {
-              // Remove from progress tracking when completed
-              if (newProgress[material._id]) {
-                delete newProgress[material._id]
-                hasUpdates = true
-              }
-            }
-          })
-          
-          return hasUpdates ? newProgress : prev
-        })
-        
         onMaterialsUpdate()
-      }, 4000) // Check every 4 seconds for more realistic progress
+      }, 10000) // Check every 10 seconds
 
       return () => clearInterval(interval)
-    } else {
-      // Clear all progress when no processing materials
-      setProcessingProgress({})
     }
   }, [materials, onMaterialsUpdate])
 
@@ -187,14 +139,92 @@ export default function MaterialManager({
 
   const uploadFile = async (file: File) => {
     const fileId = Math.random().toString(36).substring(7)
-    const abortController = new AbortController()
     
     setUploadProgress(prev => ({ ...prev, [fileId]: 0 }))
+    setUploadStage(prev => ({ ...prev, [fileId]: 'Đang tải lên...' }))
     setUploadQueue(prev => [...prev, fileId])
-    setAbortControllers(prev => ({ ...prev, [fileId]: abortController }))
     setIsUploading(true)
 
-    try {
+    return new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      
+      // Track upload progress
+      xhr.upload.addEventListener('progress', (e) => {
+        if (e.lengthComputable) {
+          const percentComplete = (e.loaded / e.total) * 40 // Upload = 0-40%
+          setUploadProgress(prev => ({ ...prev, [fileId]: Math.round(percentComplete) }))
+        }
+      })
+
+      // Upload complete, waiting for server response
+      xhr.upload.addEventListener('load', () => {
+        setUploadProgress(prev => ({ ...prev, [fileId]: 40 }))
+        setUploadStage(prev => ({ ...prev, [fileId]: 'Đang lưu vào hệ thống...' }))
+      })
+
+      // Server response received
+      xhr.addEventListener('load', () => {
+        if (xhr.status === 201) {
+          const data = JSON.parse(xhr.responseText)
+          setUploadProgress(prev => ({ ...prev, [fileId]: 50 }))
+          setUploadStage(prev => ({ ...prev, [fileId]: 'Đang chuẩn bị phân tích...' }))
+          
+          // Start polling for processing status
+          if (data.materialId) {
+            pollProcessingStatus(fileId, data.materialId)
+          }
+          
+          setTimeout(() => {
+            setUploadQueue(prev => prev.filter(id => id !== fileId))
+          }, 1000)
+          
+          onMaterialsUpdate()
+          resolve()
+        } else {
+          const error = JSON.parse(xhr.responseText)
+          setModal({
+            isOpen: true,
+            type: 'error',
+            title: 'Lỗi upload',
+            message: `Lỗi upload ${file.name}: ${error.message}`
+          })
+          setUploadQueue(prev => prev.filter(id => id !== fileId))
+          setUploadProgress(prev => {
+            const newProgress = { ...prev }
+            delete newProgress[fileId]
+            return newProgress
+          })
+          setUploadStage(prev => {
+            const newStage = { ...prev }
+            delete newStage[fileId]
+            return newStage
+          })
+          reject(new Error(error.message))
+        }
+      })
+
+      xhr.addEventListener('error', () => {
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi upload',
+          message: `Lỗi upload ${file.name}`
+        })
+        setUploadQueue(prev => prev.filter(id => id !== fileId))
+        setUploadProgress(prev => {
+          const newProgress = { ...prev }
+          delete newProgress[fileId]
+          return newProgress
+        })
+        setUploadStage(prev => {
+          const newStage = { ...prev }
+          delete newStage[fileId]
+          return newStage
+        })
+        reject(new Error('Upload failed'))
+      })
+
+      // Prepare form data
       const formData = new FormData()
       formData.append('file', file)
       formData.append('lessonId', lessonId)
@@ -203,60 +233,97 @@ export default function MaterialManager({
       formData.append('description', '')
       formData.append('uploadedBy', user?.id || '')
 
-      const response = await fetch('/api/material', {
-        method: 'POST',
-        body: formData,
-        signal: abortController.signal
-      })
+      // Send request
+      xhr.open('POST', '/api/material')
+      xhr.send(formData)
 
-      if (response.ok) {
-        const data = await response.json()
-        setUploadProgress(prev => ({ ...prev, [fileId]: 100 }))
-        setTimeout(() => {
-          setUploadProgress(prev => {
-            const newProgress = { ...prev }
-            delete newProgress[fileId]
-            return newProgress
-          })
-          setUploadQueue(prev => prev.filter(id => id !== fileId))
-          setAbortControllers(prev => {
-            const newControllers = { ...prev }
-            delete newControllers[fileId]
-            return newControllers
-          })
-        }, 2000)
-        onMaterialsUpdate()
-      } else {
-        const error = await response.json()
-        setModal({
-          isOpen: true,
-          type: 'error',
-          title: 'Lỗi upload',
-          message: `Lỗi upload ${file.name}: ${error.message}`
-        })
-        setUploadQueue(prev => prev.filter(id => id !== fileId))
+      // Store xhr for potential cancellation
+      setAbortControllers(prev => ({ ...prev, [fileId]: { abort: () => xhr.abort() } as any }))
+    })
+  }
+
+  const pollProcessingStatus = async (fileId: string, materialId: string) => {
+    let pollCount = 0
+    const maxPolls = 60 // Max 5 minutes (60 * 5s)
+    
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/material/${materialId}/status`)
+        if (response.ok) {
+          const data = await response.json()
+          const { processingStatus, metadata } = data
+          
+          if (processingStatus === 'pending') {
+            setUploadProgress(prev => ({ ...prev, [fileId]: 50 }))
+            setUploadStage(prev => ({ ...prev, [fileId]: 'Đang chờ xử lý...' }))
+          } else if (processingStatus === 'processing') {
+            // Progress from 50% to 95% based on time elapsed
+            const progress = Math.min(95, 50 + (pollCount * 2))
+            setUploadProgress(prev => ({ ...prev, [fileId]: progress }))
+            setUploadStage(prev => ({ ...prev, [fileId]: 'Đang phân tích nội dung...' }))
+          } else if (processingStatus === 'completed') {
+            setUploadProgress(prev => ({ ...prev, [fileId]: 100 }))
+            setUploadStage(prev => ({ ...prev, [fileId]: 'Hoàn thành!' }))
+            setTimeout(() => {
+              setUploadProgress(prev => {
+                const newProgress = { ...prev }
+                delete newProgress[fileId]
+                return newProgress
+              })
+              setUploadStage(prev => {
+                const newStage = { ...prev }
+                delete newStage[fileId]
+                return newStage
+              })
+            }, 2000)
+            onMaterialsUpdate()
+            return // Stop polling
+          } else if (processingStatus === 'failed') {
+            setUploadStage(prev => ({ ...prev, [fileId]: 'Lỗi phân tích' }))
+            setTimeout(() => {
+              setUploadProgress(prev => {
+                const newProgress = { ...prev }
+                delete newProgress[fileId]
+                return newProgress
+              })
+              setUploadStage(prev => {
+                const newStage = { ...prev }
+                delete newStage[fileId]
+                return newStage
+              })
+            }, 3000)
+            onMaterialsUpdate()
+            return // Stop polling
+          }
+          
+          // Continue polling
+          pollCount++
+          if (pollCount < maxPolls) {
+            setTimeout(poll, 5000) // Poll every 5 seconds
+          } else {
+            // Timeout
+            setUploadStage(prev => ({ ...prev, [fileId]: 'Hết thời gian chờ' }))
+            setTimeout(() => {
+              setUploadProgress(prev => {
+                const newProgress = { ...prev }
+                delete newProgress[fileId]
+                return newProgress
+              })
+              setUploadStage(prev => {
+                const newStage = { ...prev }
+                delete newStage[fileId]
+                return newStage
+              })
+            }, 3000)
+          }
+        }
+      } catch (error) {
+        console.error('Error polling status:', error)
       }
-    } catch (error: any) {
-      if (error.name === 'AbortError') {
-        console.log('Upload cancelled:', file.name)
-      } else {
-        console.error('Upload error:', error)
-        setModal({
-          isOpen: true,
-          type: 'error',
-          title: 'Lỗi upload',
-          message: `Lỗi upload ${file.name}`
-        })
-      }
-      setUploadQueue(prev => prev.filter(id => id !== fileId))
-    } finally {
-      setAbortControllers(prev => {
-        const newControllers = { ...prev }
-        delete newControllers[fileId]
-        return newControllers
-      })
-      setIsUploading(uploadQueue.length > 1)
     }
+    
+    // Start polling after 2 seconds
+    setTimeout(poll, 2000)
   }
 
   const cancelUpload = (fileId: string) => {
@@ -443,25 +510,44 @@ export default function MaterialManager({
         {Object.keys(uploadProgress).length > 0 && (
           <div className="mt-4 space-y-2">
             {Object.entries(uploadProgress).map(([fileId, progress]) => (
-              <div key={fileId} className="bg-gray-100 rounded-lg p-3">
-                <div className="flex items-center justify-between text-sm mb-1">
-                  <span>Đang tải lên...</span>
-                  <div className="flex items-center gap-2">
-                    <span>{progress}%</span>
+              <div key={fileId} className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <Upload className="w-4 h-4 text-blue-600 animate-pulse" />
+                      <span className="text-sm font-semibold text-gray-800">
+                        {uploadStage[fileId] || 'Đang tải lên...'}
+                      </span>
+                    </div>
+                    <span className="text-xs text-gray-500 ml-6 mt-1 block">
+                      {progress < 40 ? 'Tải file lên server' :
+                       progress < 50 ? 'Lưu vào hệ thống' :
+                       progress < 100 ? 'AI đang phân tích nội dung' :
+                       'Hoàn tất'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-base font-bold text-blue-600">{Math.round(progress)}%</span>
                     <button
                       onClick={() => cancelUpload(fileId)}
-                      className="text-red-600 hover:text-red-700"
+                      className="text-gray-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50"
                       title="Hủy tải lên"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
+                <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
                   <div 
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                    className={`h-3 rounded-full transition-all duration-500 ease-out ${
+                      progress === 100 ? 'bg-gradient-to-r from-green-500 to-green-600' : 
+                      progress >= 50 ? 'bg-gradient-to-r from-blue-500 to-indigo-600' : 
+                      'bg-gradient-to-r from-blue-400 to-blue-500'
+                    }`}
                     style={{ width: `${progress}%` }}
-                  />
+                  >
+                    <div className="w-full h-full bg-white/20 animate-pulse"></div>
+                  </div>
                 </div>
               </div>
             ))}

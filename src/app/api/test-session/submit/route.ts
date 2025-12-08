@@ -179,15 +179,19 @@ export async function POST(request: NextRequest) {
             }))
           }
           
-          processedFinalAnswers[questionIndex] = processedAnswer
+          processedFinalAnswers[parseInt(questionIndex)] = processedAnswer
         } catch (error) {
           console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
-          processedFinalAnswers[questionIndex] = answer // Fallback to original
+          processedFinalAnswers[parseInt(questionIndex)] = answer // Fallback to original
         }
       }
       console.log('✅ Image processing complete')
     } else {
-      processedFinalAnswers = finalAnswers
+      // Convert string keys to number keys
+      processedFinalAnswers = {}
+      Object.entries(finalAnswers || {}).forEach(([key, value]) => {
+        processedFinalAnswers[parseInt(key)] = value
+      })
     }
 
     // Extract answer files for grading view
@@ -255,10 +259,19 @@ export async function POST(request: NextRequest) {
     let totalQuestions = session.shuffledQuestions.length
     const detailedResults: any[] = []
 
+    console.log('📊 Starting grading process:')
+    console.log('  - Total questions:', totalQuestions)
+    console.log('  - Processed answers count:', Object.keys(processedFinalAnswers).length)
+    console.log('  - Session answers count:', Object.keys(session.selectedAnswers || {}).length)
+
     session.shuffledQuestions.forEach((question: any, index: number) => {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const questionType = (question.type || '1A').toUpperCase()
+      
+      console.log(`\n📝 Question ${index} (Type: ${questionType}):`)
+      console.log('  - Student answer:', studentAnswer)
+      console.log('  - Correct answer:', correctAnswer)
       
       let isCorrect = false
       let partialScore = 0
@@ -269,29 +282,28 @@ export async function POST(request: NextRequest) {
         isCorrect = result.isCorrect
         partialScore = result.score
         
+        console.log('  - 2A Result:', { isCorrect, partialScore })
+        
         // Add to total score (0, 0.5, or 1)
         correctCount += partialScore
       } 
       // Handle WRITING questions (object with text and files)
       else if (questionType === 'WRITING') {
-        // For WRITING, we just check if student provided an answer
-        // Teachers will grade manually later
+        // WRITING questions need manual grading by teacher
+        // Don't count towards auto score - just mark as answered
         if (studentAnswer && typeof studentAnswer === 'object') {
           // Check if has text content or files
           const hasText = studentAnswer.text && studentAnswer.text.trim().length > 0
           const hasFiles = studentAnswer.files && studentAnswer.files.length > 0
-          // Mark as "answered" if has either text or files
-          isCorrect = hasText || hasFiles
-          partialScore = isCorrect ? 1 : 0
+          // Mark as "answered" if has either text or files (but don't count as correct)
+          isCorrect = false // Always false for WRITING - needs manual grading
+          partialScore = 0 // Don't give auto score for WRITING
         } else if (typeof studentAnswer === 'string' && studentAnswer.trim().length > 0) {
-          // If it's a string (old format), check if not empty
-          isCorrect = true
-          partialScore = 1
+          // If it's a string (old format), still needs manual grading
+          isCorrect = false
+          partialScore = 0
         }
-        
-        if (isCorrect) {
-          correctCount++
-        }
+        // Don't add to correctCount - WRITING questions need manual grading
       }
       // Handle FORM questions (can be object or string)
       else if (questionType === 'FORM') {
@@ -322,6 +334,8 @@ export async function POST(request: NextRequest) {
           isCorrect = false
         }
         
+        console.log('  - 1A Result:', { isCorrect, studentType: typeof studentAnswer, correctType: typeof correctAnswer })
+        
         partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
@@ -337,6 +351,10 @@ export async function POST(request: NextRequest) {
       })
     })
 
+    console.log('\n✅ Grading completed:')
+    console.log('  - Correct count:', correctCount)
+    console.log('  - Total questions:', totalQuestions)
+
     const score = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 10 * 100) / 100 : 0
     const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100 * 100) / 100 : 0
 
@@ -346,22 +364,34 @@ export async function POST(request: NextRequest) {
     )
 
     // 5. Tính thời gian làm bài
-    // Sử dụng remainingTime để tính thời gian thực tế đã làm bài
-    // remainingTime được cập nhật liên tục khi học sinh làm bài
+    // *** FIX: Tính dựa trên thời gian thực tế từ startTime đến currentTime ***
+    // Điều này đảm bảo thời gian luôn được tính chính xác, ngay cả khi không chọn đáp án nào
+    const currentTime = new Date()
+    const startTime = new Date(session.startTime)
+    const actualTimeSpentMs = currentTime.getTime() - startTime.getTime() // milliseconds
+    const actualTimeSpentSeconds = Math.floor(actualTimeSpentMs / 1000) // seconds
+    
+    // Tính thời gian từ remainingTime (để so sánh)
     const testDurationSeconds = session.testDuration * 60 // Tổng thời gian qui định (giây)
     const remainingTimeSeconds = session.remainingTime || 0 // Thời gian còn lại (giây)
-    const timeSpent = testDurationSeconds - remainingTimeSeconds // Thời gian thực tế đã dùng (giây)
+    const timeSpentFromRemaining = testDurationSeconds - remainingTimeSeconds
+    
+    // Sử dụng thời gian thực tế (actual) để đảm bảo chính xác
+    // Giới hạn tối đa bằng testDuration để tránh trường hợp vượt quá
+    const timeSpent = Math.min(actualTimeSpentSeconds, testDurationSeconds)
     
     console.log('⏱️ Time calculation:', {
       testDurationSeconds,
       remainingTimeSeconds,
-      timeSpent,
-      timeSpentMinutes: Math.floor(timeSpent / 60)
+      actualTimeSpentSeconds,
+      timeSpentFromRemaining,
+      timeSpentFinal: timeSpent,
+      timeSpentMinutes: Math.floor(timeSpent / 60),
+      startTime: startTime.toISOString(),
+      currentTime: currentTime.toISOString()
     })
 
     // 6. Cập nhật hoặc tạo record trong testAttempt
-    const currentTime = new Date()
-    const startTime = new Date(session.startTime)
     
     const existingAttempt = await db.collection('testAttempt').findOne({
       studentId: new ObjectId(studentId), // Dùng ObjectId

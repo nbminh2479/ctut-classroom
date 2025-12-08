@@ -112,6 +112,18 @@ interface AnswerFile {
   type: string
 }
 
+interface AttemptHistoryItem {
+  attemptNumber: number
+  score: number
+  correctAnswers: number
+  totalQuestions: number
+  timeSpent: number
+  startTime: string
+  submitTime: string
+  status: string
+  isCurrentAttempt: boolean
+}
+
 interface TestResult {
   _id: string
   testId: string
@@ -151,11 +163,19 @@ export default function TestResultPage() {
   const router = useRouter()
   const { user } = useAuth()
   const [result, setResult] = useState<TestResult | null>(null)
+  const [attemptHistory, setAttemptHistory] = useState<AttemptHistoryItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [imageModal, setImageModal] = useState<{ src: string; alt: string } | null>(null)
+  const [retakeLoading, setRetakeLoading] = useState(false)
+  const [showAttemptHistory, setShowAttemptHistory] = useState(false)
+  const [hasActiveSession, setHasActiveSession] = useState(false)
   const questionsPerPage = 10
+  
+  // *** Lấy attemptNumber từ URL query params ***
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+  const attemptNumber = searchParams?.get('attemptNumber') || null
 
   useEffect(() => {
     console.log('🔍 Test result page - User info:', {
@@ -182,7 +202,14 @@ export default function TestResultPage() {
   const fetchTestResult = async (attemptId: string) => {
     try {
       const userId = user?.id || (user as any)?._id
-      const response = await fetch(`/api/test-attempt/result/${attemptId}?userId=${userId}`)
+      
+      // *** Thêm attemptNumber vào URL nếu có ***
+      let apiUrl = `/api/test-attempt/result/${attemptId}?userId=${userId}`
+      if (attemptNumber) {
+        apiUrl += `&attemptNumber=${attemptNumber}`
+      }
+      
+      const response = await fetch(apiUrl)
       
       if (response.ok) {
         const data = await response.json()
@@ -202,6 +229,10 @@ export default function TestResultPage() {
         }
         
         setResult(data.result)
+        setAttemptHistory(data.attemptHistory || [])
+        
+        // *** Kiểm tra xem có session đang active không ***
+        checkActiveSession(data.result.testId, userId)
       } else {
         const errorData = await response.json()
         setError(errorData.message || 'Không thể tải kết quả bài kiểm tra')
@@ -211,6 +242,38 @@ export default function TestResultPage() {
       setError('Có lỗi xảy ra khi tải dữ liệu')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const checkActiveSession = async (testId: string, userId: string) => {
+    try {
+      const sessionId = localStorage.getItem('testSessionId')
+      const studentId = localStorage.getItem('studentId')
+      
+      if (!sessionId || !studentId) {
+        setHasActiveSession(false)
+        return
+      }
+      
+      // Kiểm tra session có còn active không
+      const response = await fetch(
+        `/api/test-session/save-answer?sessionId=${sessionId}&studentId=${studentId}&testId=${testId}`
+      )
+      const result = await response.json()
+      
+      if (result.success && result.session && result.session.status === 'ACTIVE') {
+        console.log('✅ Found active session:', {
+          sessionId,
+          remainingTime: result.session.remainingTime
+        })
+        setHasActiveSession(true)
+      } else {
+        console.log('❌ No active session found')
+        setHasActiveSession(false)
+      }
+    } catch (error) {
+      console.error('Error checking active session:', error)
+      setHasActiveSession(false)
     }
   }
 
@@ -251,13 +314,96 @@ export default function TestResultPage() {
   // Show score if: no essay questions OR all essay questions are graded
   const canShowScore = !hasEssayQuestions || !hasUngradedEssay
 
+  // Check if retake is allowed
+  const canRetake = result && (
+    result.maxAttempts === -1 || 
+    result.attemptCount < result.maxAttempts
+  )
+
   console.log('📊 Score display logic:', {
     hasEssayQuestions,
     hasUngradedEssay,
     canShowScore,
     score: result?.score,
-    detailedResults: result?.detailedResults
+    detailedResults: result?.detailedResults,
+    canRetake,
+    maxAttempts: result?.maxAttempts,
+    attemptCount: result?.attemptCount
   })
+
+  // Handle retake test
+  const handleRetake = async () => {
+    if (!result) return
+    
+    const testId = result.testId
+    
+    // Nếu có session active, chỉ cần navigate (giữ session)
+    if (hasActiveSession) {
+      console.log('📝 Continuing active session')
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => {})
+          await new Promise(resolve => setTimeout(resolve, 150))
+        }
+      } catch (err) {}
+      
+      window.location.href = `/take-test/${testId}`
+      return
+    }
+    
+    // Nếu không có session active hoặc đã hết lần làm, xóa data và tạo mới
+    if (!canRetake) {
+      alert('Bạn đã hết số lần làm bài cho phép')
+      return
+    }
+    
+    console.log('🔄 Creating new test session')
+    
+    // Clear ALL session data for this test
+    const keys = Object.keys(sessionStorage)
+    keys.forEach(key => {
+      if (key.includes(testId)) {
+        sessionStorage.removeItem(key)
+      }
+    })
+    
+    // Clear localStorage session data (but keep password for auto-fill)
+    localStorage.removeItem('testSessionId')
+    localStorage.removeItem('studentId')
+    localStorage.removeItem('studentName')
+    // Keep password: localStorage.getItem(`testPassword_${testId}`)
+    
+    // Exit fullscreen safely before navigation
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {})
+        // Wait for fullscreen to fully exit
+        await new Promise(resolve => setTimeout(resolve, 150))
+      }
+    } catch (err) {
+      // Ignore permission errors
+    }
+    
+    // Use window.location.href to force full page reload
+    window.location.href = `/take-test/${testId}`
+  }
+
+  // Helper to exit fullscreen before navigation
+  const handleNavigateWithExitFullscreen = async (path: string) => {
+    // Exit fullscreen safely
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {})
+        // Wait for fullscreen to fully exit
+        await new Promise(resolve => setTimeout(resolve, 150))
+      }
+    } catch (err) {
+      // Ignore permission errors, continue navigation
+    }
+    
+    // Navigate regardless of fullscreen status
+    router.push(path)
+  }
 
   // 📊 Calculate score for each question
   const getQuestionScore = (question: Question, userAnswer: string | any, index: number) => {
@@ -383,9 +529,9 @@ export default function TestResultPage() {
       
       <main className='flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 md:mr-3 overflow-auto rounded-4xl shadow-lg'>
         {/* Header */}
-        <div className="mb-6 flex items-center gap-4">
+        <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <button
-            onClick={() => router.push('/test-history')}
+            onClick={() => handleNavigateWithExitFullscreen('/test-history')}
             className="flex items-center gap-2 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition"
           >
             <MdArrowBack size={20} />
@@ -396,6 +542,42 @@ export default function TestResultPage() {
             <h1 className="text-2xl font-bold text-gray-800">Chi tiết kết quả bài kiểm tra</h1>
             <p className="text-gray-600">{result.studentName}</p>
           </div>
+
+          {(canRetake || hasActiveSession) && (
+            <button
+              onClick={handleRetake}
+              disabled={retakeLoading}
+              className={`flex items-center gap-2 px-6 py-2.5 ${
+                hasActiveSession 
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700' 
+                  : 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700'
+              } text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg ${
+                retakeLoading ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
+            >
+              {retakeLoading ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Đang tải...
+                </>
+              ) : hasActiveSession ? (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Tiếp tục làm bài
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  Làm lại
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Summary Card - REDESIGNED with Icons */}
@@ -437,7 +619,7 @@ export default function TestResultPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-green-600 font-medium mb-1">Điểm số</p>
                 <p className="text-2xl font-bold text-green-800">
-                  {canShowScore ? result.score.toFixed(1) : 'Chưa chấm'}
+                  {canShowScore ? result.score.toFixed(2) : 'Chưa chấm'}
                 </p>
               </div>
             </div>
@@ -480,6 +662,108 @@ export default function TestResultPage() {
             </div>
           </div>
         </div>
+
+        {/* Lịch sử các lần làm bài - NEW SECTION */}
+        {attemptHistory.length > 1 && (
+          <div className="bg-white rounded-4xl shadow-md border border-gray-200 p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                Lịch sử các lần làm ({attemptHistory.length} lần)
+              </h2>
+              <button
+                onClick={() => setShowAttemptHistory(!showAttemptHistory)}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition font-medium"
+              >
+                {showAttemptHistory ? (
+                  <>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                    </svg>
+                    Ẩn
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                    Hiển thị
+                  </>
+                )}
+              </button>
+            </div>
+
+            {showAttemptHistory && (
+              <div className="space-y-3">
+                {attemptHistory.map((attempt) => (
+                  <div
+                    key={attempt.attemptNumber}
+                    className={`p-4 rounded-xl border-2 transition ${
+                      attempt.isCurrentAttempt
+                        ? 'border-blue-400 bg-blue-50'
+                        : 'border-gray-200 bg-gray-50'
+                    }`}
+                  >
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                      {/* Lần làm */}
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-white ${
+                          attempt.isCurrentAttempt ? 'bg-blue-500' : 'bg-gray-400'
+                        }`}>
+                          #{attempt.attemptNumber}
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-600">Lần làm</p>
+                          <p className="font-semibold text-gray-800">{attempt.attemptNumber}</p>
+                        </div>
+                      </div>
+
+                      {/* Điểm số */}
+                      <div>
+                        <p className="text-xs text-gray-600 mb-1">Điểm số</p>
+                        <p className="text-lg font-bold text-green-600">{attempt.score.toFixed(2)}</p>
+                        <p className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} đúng</p>
+                      </div>
+
+                      {/* Thời gian làm */}
+                      <div>
+                        <p className="text-xs text-gray-600 mb-1">Thời gian</p>
+                        <p className="font-semibold text-orange-600">{formatDuration(attempt.timeSpent)}</p>
+                      </div>
+
+                      {/* Ngày làm */}
+                      <div>
+                        <p className="text-xs text-gray-600 mb-1">Ngày làm</p>
+                        <p className="text-sm font-medium text-gray-700">
+                          {new Date(attempt.startTime).toLocaleDateString('vi-VN')}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {new Date(attempt.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+
+                      {/* Trạng thái */}
+                      
+                    </div>
+                    
+                    {attempt.isCurrentAttempt && (
+                      <div className="mt-2 pt-2 border-t border-blue-200">
+                        <p className="text-xs text-blue-600 font-medium flex items-center gap-1">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                          Đang xem lần làm này
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Questions Review - REDESIGNED */}
         <div className="space-y-6">

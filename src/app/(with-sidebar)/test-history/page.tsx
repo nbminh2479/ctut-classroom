@@ -7,6 +7,7 @@ import { MdHistory, MdAccessTime, MdScore, MdVisibility, MdSearch, MdCheckCircle
 
 interface TestAttempt {
   _id: string
+  documentId: string // ID của document gốc trong DB để navigate
   testId: string
   testTitle: string
   studentName: string
@@ -38,6 +39,9 @@ export default function TestHistoryPage() {
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
   const [attemptsPerPage] = useState(6) // 6 attempts per page
+  
+  // Track active sessions for each test
+  const [activeSessions, setActiveSessions] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     if (user?.role !== 'student') {
@@ -63,6 +67,9 @@ export default function TestHistoryPage() {
         const data = await response.json()
         console.log('Received test history:', data)
         setAttempts(data.attempts || [])
+        
+        // Check active sessions for each test
+        checkActiveSessions(data.attempts || [])
       } else {
         console.error('Failed to fetch test history:', response.status)
         const errorData = await response.json()
@@ -72,6 +79,72 @@ export default function TestHistoryPage() {
       console.error('Error fetching test history:', error)
     } finally {
       setLoading(false)
+    }
+  }
+  
+  const checkActiveSessions = async (attempts: TestAttempt[]) => {
+    const sessions: Record<string, boolean> = {}
+    
+    // Get unique testIds
+    const uniqueTestIds = Array.from(new Set(attempts.map(a => a.testId)))
+    
+    for (const testId of uniqueTestIds) {
+      const hasSession = await checkActiveSession(testId)
+      sessions[testId] = hasSession
+    }
+    
+    setActiveSessions(sessions)
+  }
+  
+  // Get latest attempt for each test
+  const getLatestAttemptId = (testId: string): string => {
+    const testAttempts = attempts
+      .filter(a => a.testId === testId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    return testAttempts[0]?._id || ''
+  }
+  
+  const checkActiveSession = async (testId: string): Promise<boolean> => {
+    try {
+      const sessionId = localStorage.getItem('testSessionId') || localStorage.getItem('sessionId')
+      const studentId = localStorage.getItem('studentId')
+      
+      if (!sessionId || !studentId) return false
+      
+      const response = await fetch('/api/test-session/save-answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          studentId,
+          questionIndex: -1,
+          selectedAnswer: null,
+          onlyCheckSession: true
+        })
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        return data.session?.testId === testId && data.session?.status === 'ACTIVE'
+      }
+      
+      return false
+    } catch (error) {
+      console.error('Error checking session:', error)
+      return false
+    }
+  }
+  
+  const handleRetake = (testId: string, hasActiveSession: boolean) => {
+    if (hasActiveSession) {
+      // Continue with existing session - preserve session data
+      router.push(`/take-test/${testId}`)
+    } else {
+      // Start new test - clear previous session
+      localStorage.removeItem('sessionId')
+      localStorage.removeItem('studentId')
+      localStorage.removeItem('testPassword')
+      router.push(`/take-test/${testId}`)
     }
   }
 
@@ -111,9 +184,11 @@ export default function TestHistoryPage() {
     return `${minutes} phút ${remainingSeconds} giây`
   }
 
-  const filteredAttempts = attempts.filter(attempt =>
-    attempt.testTitle.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredAttempts = attempts
+    .filter(attempt =>
+      attempt.testTitle.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   // Reset page when search changes
   useEffect(() => {
@@ -248,7 +323,14 @@ export default function TestHistoryPage() {
               <div className="p-5">
                 {/* Header: Tên bài kiểm tra và trạng thái */}
                 <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
-                  <h3 className="text-lg font-bold text-gray-800 flex-1">{attempt.testTitle}</h3>
+                  <div className="flex items-center gap-2 flex-1">
+                    <h3 className="text-lg font-bold text-gray-800">{attempt.testTitle}</h3>
+                    {attempt.attemptNumber > 1 && (
+                      <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold">
+                        Lần {attempt.attemptNumber}
+                      </span>
+                    )}
+                  </div>
                   <span className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${getStatusColor(attempt.status)}`}>
                     {getStatusText(attempt.status)}
                   </span>
@@ -304,27 +386,50 @@ export default function TestHistoryPage() {
                         </div>
                       ) : (
                         <p className="text-lg font-bold text-orange-600">
-                          {attempt.score !== null ? attempt.score.toFixed(1) : '-'}
+                          {attempt.score !== null ? attempt.score.toFixed(2) : '-'}
                         </p>
                       )}
                     </div>
                   </div>
 
                   {/* Nút hành động */}
-                  <div className="col-span-2 md:col-span-1 flex justify-end">
-                    {attempt.status === 'completed' && attempt.canViewDetails ? (
-                      <button
-                        onClick={() => router.push(`/test-result/${attempt._id}`)}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap"
-                      >
-                        <MdVisibility size={16} />
-                        Xem chi tiết
-                      </button>
-                    ) : attempt.status === 'completed' && !attempt.canViewDetails ? (
+                  <div className="col-span-2 md:col-span-1 flex justify-end gap-2">
+                    {attempt.status === 'completed' && attempt.canViewDetails && (
+                      <>
+                        <button
+                          onClick={() => router.push(`/test-result/${attempt.documentId}`)}
+                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <MdVisibility size={16} />
+                          Xem chi tiết
+                        </button>
+                        
+                        {/* Hiển thị nút Tiếp tục/Làm lại (API đã chỉ trả về attempt mới nhất) */}
+                        {activeSessions[attempt.testId] ? (
+                          <button
+                            onClick={() => handleRetake(attempt.testId, true)}
+                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                          >
+                            Tiếp tục làm bài
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleRetake(attempt.testId, false)}
+                            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                          >
+                            Làm lại
+                          </button>
+                        )}
+                      </>
+                    )}
+                    
+                    {attempt.status === 'completed' && !attempt.canViewDetails && (
                       <div className="px-4 py-2 bg-gray-100 text-gray-500 rounded-lg text-xs font-medium text-center">
                         Không cho xem lại
                       </div>
-                    ) : (
+                    )}
+                    
+                    {attempt.status !== 'completed' && (
                       <div className="px-4 py-2 bg-red-50 text-red-600 rounded-lg text-xs font-medium text-center">
                         Bị chấm dứt
                       </div>

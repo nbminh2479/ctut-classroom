@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { Question } from '@/app/types'
 import { generateImageId, convertIdFormatToImgTag } from '@/lib/answerImageId'
+import MathEditor from '@/components/MathEditor'
 
 interface QuestionEditCardProps {
   question: Question
@@ -128,17 +129,13 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
         {/* Edit Question Text */}
         <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1.5">Câu hỏi:</label>
-            <textarea
+            <MathEditor
               value={editedQuestion.questionText || editedQuestion.question || ''}
-              onChange={(e) => autoSave({ 
-                questionText: e.target.value,
-                question: e.target.value 
+              onChange={(value) => autoSave({ 
+                questionText: value,
+                question: value 
               })}
-              onKeyDown={(e) => e.stopPropagation()}
-              onKeyPress={(e) => e.stopPropagation()}
-              className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all resize-none"
-              rows={3}
-              placeholder="Nhập nội dung câu hỏi..."
+              placeholder="Nhập nội dung câu hỏi... (Có thể sử dụng ký hiệu toán học)"
             />
           </div>
 

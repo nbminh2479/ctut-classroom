@@ -19,6 +19,181 @@ interface TestAttempt {
   userAgent?: string
 }
 
+// Component riêng cho mỗi học sinh để tránh hook violation
+interface StudentCardProps {
+  student: {
+    studentName: string
+    studentId: string
+    attempts: TestAttempt[]
+  }
+  testTotalQuestions: number
+  formatDateTime: (date: string | Date) => string
+  getStatusColor: (status: string) => string
+  getStatusText: (status: string) => string
+}
+
+function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusColor, getStatusText }: StudentCardProps) {
+  const [showAllAttempts, setShowAllAttempts] = useState(false)
+  
+  const scores = student.attempts
+    .filter(a => a.score !== undefined)
+    .map(a => a.score || 0)
+  const highestScore = scores.length > 0 ? Math.max(...scores) : 0
+  const averageScore = scores.length > 0 
+    ? scores.reduce((a, b) => a + b, 0) / scores.length 
+    : 0
+
+  // Lần làm gần nhất
+  const latestAttempt = student.attempts[student.attempts.length - 1]
+  // Các lần làm trước đó
+  const previousAttempts = student.attempts.slice(0, -1)
+
+  return (
+    <div className="bg-white border-2 border-gray-200 rounded-xl overflow-hidden">
+      {/* Header - Student Info */}
+      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 border-b border-gray-200">
+        <div className="flex items-center justify-between">
+          <div className="flex-1">
+            <h4 className="font-bold text-gray-800 text-lg">{student.studentName}</h4>
+            <p className="text-sm text-gray-600">ID: {student.studentId}</p>
+          </div>
+          <div className="flex items-center gap-4">
+            {/* Số lần làm */}
+            <div className="text-center bg-white px-4 py-2 rounded-lg border border-blue-200">
+              <div className="text-xs text-gray-600">Số lần làm</div>
+              <div className="text-xl font-bold text-blue-600">{student.attempts.length}</div>
+            </div>
+            
+            {/* Điểm cao nhất */}
+            <div className="text-center bg-white px-4 py-2 rounded-lg border border-green-200">
+              <div className="text-xs text-gray-600">Điểm cao nhất</div>
+              <div className="text-xl font-bold text-green-600">{highestScore.toFixed(1)}/10</div>
+            </div>
+            
+            {/* Điểm trung bình */}
+            <div className="text-center bg-white px-4 py-2 rounded-lg border border-orange-200">
+              <div className="text-xs text-gray-600">Điểm TB</div>
+              <div className="text-xl font-bold text-orange-600">{averageScore.toFixed(1)}/10</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Latest Attempt - Always Show */}
+      <div className="p-4 bg-blue-50 border-b border-blue-100">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <span className="px-3 py-1 bg-blue-500 text-white rounded-full text-xs font-bold">
+              Lần #{student.attempts.length} (Gần nhất)
+            </span>
+            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(latestAttempt.status)}`}>
+              {getStatusText(latestAttempt.status)}
+            </span>
+          </div>
+          
+          {/* Toggle button - chỉ hiện khi có > 1 lần làm */}
+          {student.attempts.length > 1 && (
+            <button
+              onClick={() => setShowAllAttempts(!showAllAttempts)}
+              className="px-4 py-2 bg-white border-2 border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold flex items-center gap-2"
+            >
+              {showAllAttempts ? (
+                <>
+                  <span>▲</span>
+                  <span>Ẩn {previousAttempts.length} lần trước</span>
+                </>
+              ) : (
+                <>
+                  <span>▼</span>
+                  <span>Xem {previousAttempts.length} lần trước</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+        
+        <div className="grid grid-cols-4 gap-4">
+          <div>
+            <div className="text-xs text-gray-600 mb-1">Điểm</div>
+            <div className="text-lg font-bold text-gray-800">
+              {latestAttempt.score !== undefined ? `${latestAttempt.score}/10` : '-'}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-600 mb-1">Đúng/Tổng</div>
+            <div className="text-lg font-bold text-gray-800">
+              {latestAttempt.correctAnswers || 0}/{latestAttempt.totalQuestions || testTotalQuestions}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-600 mb-1">Thời gian làm</div>
+            <div className="text-sm font-medium text-gray-700">
+              {formatDateTime(latestAttempt.startTime)}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-600 mb-1">Cảnh báo</div>
+            <div className={`text-lg font-bold flex items-center gap-1 ${
+              latestAttempt.warningCount > 0 ? 'text-red-600' : 'text-green-600'
+            }`}>
+              {latestAttempt.warningCount > 0 && <MdWarning size={18} />}
+              {latestAttempt.warningCount || 0}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Previous Attempts - Collapsible */}
+      {showAllAttempts && previousAttempts.length > 0 && (
+        <div className="p-4 space-y-3 bg-gray-50">
+          <h5 className="font-semibold text-gray-700 text-sm mb-2">Lịch sử các lần làm trước:</h5>
+          {previousAttempts.map((attempt, index) => {
+            const attemptNumber = index + 1
+            
+            return (
+              <div key={attempt.id} className="bg-white p-3 rounded-lg border border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold">
+                      Lần #{attemptNumber}
+                    </span>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(attempt.status)}`}>
+                      {getStatusText(attempt.status)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-6 text-sm">
+                    <div>
+                      <span className="text-gray-600">Điểm: </span>
+                      <span className="font-bold text-gray-800">
+                        {attempt.score !== undefined ? `${attempt.score}/10` : '-'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-600">Đúng: </span>
+                      <span className="font-bold text-gray-800">
+                        {attempt.correctAnswers || 0}/{attempt.totalQuestions || testTotalQuestions}
+                      </span>
+                    </div>
+                    <div className="text-gray-600">
+                      {formatDateTime(attempt.startTime)}
+                    </div>
+                    {attempt.warningCount > 0 && (
+                      <div className="text-red-600 font-medium flex items-center gap-1">
+                        <MdWarning size={16} />
+                        {attempt.warningCount}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface TestStats {
   totalStudents: number
   inProgress: number
@@ -62,6 +237,9 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
   const [editedTest, setEditedTest] = useState<TestConfig>(testDetail.test)
   const [copiedLink, setCopiedLink] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [forceSubmitLoading, setForceSubmitLoading] = useState<{[key: string]: boolean}>({})
+  const [forceSubmitSuccess, setForceSubmitSuccess] = useState<{[key: string]: boolean}>({})
+  const [forceSubmitError, setForceSubmitError] = useState<{[key: string]: string}>({})
 
   // Utility function to format date for datetime-local input
   const formatDateForInput = (date?: Date | string): string => {
@@ -255,6 +433,51 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
     } catch (error) {
       console.error('Error updating test:', error)
       alert('Có lỗi xảy ra khi cập nhật')
+    }
+  }
+
+  // Force submit student's test
+  const handleForceSubmit = async (attempt: TestAttempt) => {
+    if (!confirm(`Bạn có chắc muốn thu bài của ${attempt.studentName}? Hành động này không thể hoàn tác.`)) {
+      return
+    }
+
+    setForceSubmitLoading({ ...forceSubmitLoading, [attempt.id]: true })
+    setForceSubmitError({ ...forceSubmitError, [attempt.id]: '' })
+
+    try {
+      // Get current user ID (teacher)
+      const teacherId = localStorage.getItem('userId') || 'unknown'
+      
+      const response = await fetch('/api/test-session/force-submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: attempt.id, // Use attempt ID as session ID
+          studentId: attempt.studentId,
+          testId: testDetail.test.id,
+          teacherId: teacherId,
+          reason: `Vi phạm: ${attempt.violations?.length || 0} lần, Cảnh báo: ${attempt.warningCount || 0} lần`
+        })
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setForceSubmitSuccess({ ...forceSubmitSuccess, [attempt.id]: true })
+        alert(`✅ Đã thu bài của ${attempt.studentName} thành công!`)
+        // Reload page to update data
+        window.location.reload()
+      } else {
+        throw new Error(result.message || 'Không thể thu bài')
+      }
+    } catch (error) {
+      console.error('Force submit error:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Lỗi khi thu bài'
+      setForceSubmitError({ ...forceSubmitError, [attempt.id]: errorMessage })
+      alert(`❌ Lỗi: ${errorMessage}`)
+    } finally {
+      setForceSubmitLoading({ ...forceSubmitLoading, [attempt.id]: false })
     }
   }
 
@@ -622,78 +845,39 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
 
           {activeTab === 'students' && (
             <div className="space-y-4">
-              <div className="overflow-x-auto">
+              {/* Tổng hợp theo học sinh */}
+              <div className="space-y-4">
                 {(() => {
                   // Nhóm attempts theo studentId
                   const groupedAttempts = testDetail.attempts.reduce((acc, attempt) => {
                     if (!acc[attempt.studentId]) {
-                      acc[attempt.studentId] = []
+                      acc[attempt.studentId] = {
+                        studentName: attempt.studentName,
+                        studentId: attempt.studentId,
+                        attempts: []
+                      }
                     }
-                    acc[attempt.studentId].push(attempt)
+                    acc[attempt.studentId].attempts.push(attempt)
                     return acc
-                  }, {} as Record<string, TestAttempt[]>)
+                  }, {} as Record<string, { studentName: string; studentId: string; attempts: TestAttempt[] }>)
 
                   // Sắp xếp attempts của mỗi học sinh theo thời gian
-                  Object.keys(groupedAttempts).forEach(studentId => {
-                    groupedAttempts[studentId].sort((a, b) => 
+                  Object.values(groupedAttempts).forEach(student => {
+                    student.attempts.sort((a, b) => 
                       new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
                     )
                   })
 
-                  return (
-                    <table className="w-full border-collapse border border-gray-200">
-                      <thead>
-                        <tr className="bg-gray-50">
-                          <th className="border border-gray-200 px-4 py-2 text-left">Tên học sinh</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">ID</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Lần làm</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Trạng thái</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Điểm</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Bắt đầu</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Kết thúc</th>
-                          <th className="border border-gray-200 px-4 py-2 text-left">Cảnh báo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.entries(groupedAttempts).map(([studentId, attempts]) => (
-                          attempts.map((attempt, attemptIndex) => (
-                            <tr key={attempt.id} className="hover:bg-gray-50">
-                              <td className="border border-gray-200 px-4 py-2">
-                                {attemptIndex === 0 ? attempt.studentName : ''}
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                {attemptIndex === 0 ? attempt.studentId : ''}
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
-                                  Lần {attemptIndex + 1}
-                                </span>
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(attempt.status)}`}>
-                                  {getStatusText(attempt.status)}
-                                </span>
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                {attempt.score !== undefined ? `${attempt.score}/10` : '-'}
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                {formatDateTime(attempt.startTime)}
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                {attempt.endTime ? formatDateTime(attempt.endTime) : '-'}
-                              </td>
-                              <td className="border border-gray-200 px-4 py-2">
-                                {attempt.warningCount > 0 && (
-                                  <span className="text-red-600 font-medium">{attempt.warningCount}</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))
-                        ))}
-                      </tbody>
-                    </table>
-                  )
+                  return Object.values(groupedAttempts).map((student) => (
+                    <StudentCard
+                      key={student.studentId}
+                      student={student}
+                      testTotalQuestions={testDetail.test.totalQuestions}
+                      formatDateTime={formatDateTime}
+                      getStatusColor={getStatusColor}
+                      getStatusText={getStatusText}
+                    />
+                  ))
                 })()}
               </div>
             </div>
@@ -710,7 +894,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 studentsWithViolations.map((attempt) => (
                   <div key={attempt.id} className="bg-red-50 border border-red-200 rounded-lg p-4">
                     <div className="flex items-start justify-between">
-                      <div>
+                      <div className="flex-1">
                         <h4 className="font-medium text-red-800">
                           {attempt.studentName} (ID: {attempt.studentId})
                         </h4>
@@ -725,7 +909,36 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                           )}
                         </div>
                       </div>
-                      <MdFlag className="text-red-500" size={24} />
+                      <div className="flex items-center gap-2">
+                        <MdFlag className="text-red-500" size={24} />
+                        {attempt.status === 'in-progress' && (
+                          <button
+                            onClick={() => handleForceSubmit(attempt)}
+                            disabled={forceSubmitLoading[attempt.id]}
+                            className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
+                              forceSubmitLoading[attempt.id]
+                                ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                                : 'bg-red-600 text-white hover:bg-red-700 shadow-md hover:shadow-lg'
+                            }`}
+                          >
+                            {forceSubmitLoading[attempt.id] ? (
+                              <span className="flex items-center gap-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                Đang thu...
+                              </span>
+                            ) : forceSubmitSuccess[attempt.id] ? (
+                              '✅ Đã thu bài'
+                            ) : (
+                              '🚨 Thu bài ngay'
+                            )}
+                          </button>
+                        )}
+                        {attempt.status === 'completed' && (
+                          <span className="px-4 py-2 bg-green-100 text-green-700 rounded-lg text-sm font-medium">
+                            ✅ Đã nộp bài
+                          </span>
+                        )}
+                      </div>
                     </div>
                     
                     {/* Render violations đúng format */}

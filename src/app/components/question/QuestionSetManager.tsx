@@ -113,6 +113,26 @@ export default function QuestionSetManager({
     setQuestions(newQuestions)
   }
 
+  // Quay lại giao diện upload
+  const handleBackToUpload = () => {
+    setModal({
+      isOpen: true,
+      type: 'confirm',
+      title: 'Xác nhận quay lại',
+      message: 'Bạn có chắc chắn muốn quay lại? Các câu hỏi đang soạn sẽ bị xóa.',
+      onConfirm: () => {
+        setQuestions([])
+        setShowQuestionsList(false)
+        setModal({
+          isOpen: true,
+          type: 'info',
+          title: 'Đã quay lại',
+          message: 'Bạn có thể tải lên file mới hoặc soạn thủ công'
+        })
+      }
+    })
+  }
+
   // Tiếp tục đến bước điền thông tin
   const handleContinueToInfo = () => {
     if (questions.length === 0) {
@@ -753,6 +773,14 @@ Type: 1A`}
               </p>
             </div>
             <div className="flex gap-2">
+              {!isEditing && (
+                <button
+                  onClick={handleBackToUpload}
+                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-semibold transition-colors text-sm flex items-center gap-1"
+                >
+                  ← Trở lại
+                </button>
+              )}
               <button
                 onClick={handleAddQuestion}
                 className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold transition-colors text-sm"
@@ -782,6 +810,14 @@ Type: 1A`}
 
           <div className="flex flex-col sm:flex-row justify-between gap-3 pt-4 border-t">
             <div className="flex gap-2">
+              {!isEditing && (
+                <button
+                  onClick={handleBackToUpload}
+                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-semibold transition-colors text-sm flex items-center gap-1"
+                >
+                  ← Trở lại
+                </button>
+              )}
               <button
                 onClick={handleAddQuestion}
                 className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold transition-colors text-sm"

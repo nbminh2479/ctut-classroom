@@ -179,6 +179,87 @@ export async function GET(
     
     XLSX.utils.book_append_sheet(workbook, statsSheet, 'Thống kê')
 
+    // *** NEW: Sheet tổng hợp điểm theo sinh viên (với điểm từng lần làm) ***
+    const studentScoresMap = new Map()
+    
+    attempts.forEach((attempt: any) => {
+      const studentId = attempt.studentId?.toString()
+      if (!studentScoresMap.has(studentId)) {
+        const studentInfo = studentMap.get(studentId)
+        studentScoresMap.set(studentId, {
+          studentName: attempt.studentName || studentInfo?.fullName || 'Unknown',
+          email: studentInfo?.email || '',
+          studentCode: studentInfo?.studentCode || '',
+          attempts: []
+        })
+      }
+      
+      studentScoresMap.get(studentId).attempts.push({
+        attemptNumber: attempt.attemptNumber || 1,
+        score: attempt.score || 0,
+        correctAnswers: attempt.correctAnswers || 0,
+        timeSpent: attempt.timeSpent || 0,
+        startTime: attempt.startTime,
+        status: attempt.status
+      })
+    })
+
+    // Tạo data cho sheet tổng hợp
+    const studentSummaryData: any[] = []
+    let sttCounter = 1
+    
+    studentScoresMap.forEach((studentData, studentId) => {
+      // Sort attempts by attemptNumber
+      studentData.attempts.sort((a: any, b: any) => a.attemptNumber - b.attemptNumber)
+      
+      // Tính điểm cao nhất
+      const scores = studentData.attempts.map((a: any) => a.score || 0)
+      const highestScore = Math.max(...scores)
+      const averageScore = scores.reduce((a: number, b: number) => a + b, 0) / scores.length
+      
+      // Thêm row tổng hợp cho sinh viên
+      const summaryRow: any = {
+        'STT': sttCounter++,
+        'Họ và tên': studentData.studentName,
+        'Email': studentData.email,
+        'Mã sinh viên': studentData.studentCode,
+        'Số lần làm': studentData.attempts.length,
+        'Điểm cao nhất': highestScore.toFixed(2),
+        'Điểm trung bình': averageScore.toFixed(2)
+      }
+      
+      // Thêm điểm từng lần làm (tối đa 10 lần)
+      studentData.attempts.slice(0, 10).forEach((attempt: any, index: number) => {
+        summaryRow[`Lần ${index + 1}`] = attempt.score.toFixed(2)
+        summaryRow[`Thời gian L${index + 1}`] = attempt.timeSpent ? 
+          `${Math.floor(attempt.timeSpent / 60)}:${(attempt.timeSpent % 60).toString().padStart(2, '0')}` : ''
+      })
+      
+      studentSummaryData.push(summaryRow)
+    })
+
+    const studentSummarySheet = XLSX.utils.json_to_sheet(studentSummaryData)
+    
+    // Tính column widths động
+    const summaryColumnWidths = [
+      { wch: 5 },  // STT
+      { wch: 25 }, // Họ và tên
+      { wch: 30 }, // Email
+      { wch: 15 }, // Mã sinh viên
+      { wch: 12 }, // Số lần làm
+      { wch: 12 }, // Điểm cao nhất
+      { wch: 15 }  // Điểm trung bình
+    ]
+    
+    // Add widths for attempt columns (max 10 attempts shown)
+    for (let i = 0; i < 10; i++) {
+      summaryColumnWidths.push({ wch: 10 }) // Lần X
+      summaryColumnWidths.push({ wch: 12 }) // Thời gian LX
+    }
+    
+    studentSummarySheet['!cols'] = summaryColumnWidths
+    XLSX.utils.book_append_sheet(workbook, studentSummarySheet, 'Tổng hợp theo sinh viên')
+
     // Convert workbook to buffer
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' })
 

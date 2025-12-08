@@ -10,6 +10,7 @@ export async function GET(
   try {
     const { id: attemptId } = await params
     const userId = request.nextUrl.searchParams.get('userId')
+    const attemptNumber = request.nextUrl.searchParams.get('attemptNumber')
 
     if (!userId) {
       return NextResponse.json(
@@ -46,13 +47,62 @@ export async function GET(
       ]
     }
 
-    const attempt = await attemptsCollection.findOne(attemptQuery)
+    const attemptDoc = await attemptsCollection.findOne(attemptQuery)
 
-    if (!attempt) {
+    if (!attemptDoc) {
       return NextResponse.json(
         { message: 'Không tìm thấy bài làm hoặc bạn không có quyền xem' },
         { status: 404 }
       )
+    }
+
+    // *** XỬ LÝ: Lấy attempt data từ field attempts ***
+    let attempt: any
+    
+    if (attemptDoc.attempts && typeof attemptDoc.attempts === 'object') {
+      // Document có field attempts
+      const attemptEntries = Object.entries(attemptDoc.attempts)
+      
+      if (attemptNumber) {
+        // Lấy attempt cụ thể theo attemptNumber
+        const attemptKey = (parseInt(attemptNumber) - 1).toString() // attempts indexed from 0
+        attempt = attemptDoc.attempts[attemptKey]
+        
+        if (!attempt) {
+          return NextResponse.json(
+            { message: `Không tìm thấy lần làm bài thứ ${attemptNumber}` },
+            { status: 404 }
+          )
+        }
+      } else {
+        // Không có attemptNumber - lấy attempt mới nhất (attemptCount cao nhất)
+        let latestAttempt: any = null
+        let latestAttemptNumber = 0
+        
+        for (const [index, attemptData] of attemptEntries) {
+          const attemptCount = (attemptData as any).attemptCount || parseInt(index) + 1
+          if (attemptCount > latestAttemptNumber) {
+            latestAttemptNumber = attemptCount
+            latestAttempt = attemptData
+          }
+        }
+        
+        attempt = latestAttempt
+      }
+      
+      // Merge với thông tin document gốc
+      attempt = {
+        ...attempt,
+        _id: attemptDoc._id,
+        testId: attemptDoc.testId,
+        testTitle: attemptDoc.testTitle,
+        studentName: attemptDoc.studentName,
+        studentId: attemptDoc.studentId,
+        registeredUserId: attemptDoc.registeredUserId
+      }
+    } else {
+      // Backward compatibility: document cũ không có field attempts
+      attempt = attemptDoc
     }
 
     // Lấy thông tin bài kiểm tra
@@ -128,10 +178,10 @@ export async function GET(
       duration: test.duration || 0,
       timeTaken: timeTaken,
       timeSpent: attempt.timeSpent || timeTaken, // Thời gian thực tế đã làm bài
-      status: attempt.status,
+      status: attempt.status || 'completed',
       startTime: attempt.startTime,
-      endTime: attempt.endTime,
-      attemptNumber: attempt.attemptNumber || 1,
+      endTime: attempt.submitTime || attempt.endTime,
+      attemptNumber: attemptNumber ? parseInt(attemptNumber) : (attempt.attemptNumber || 1),
       attemptCount: attempt.attemptCount || 1, // Số lần đã làm
       maxAttempts: test.maxAttempts ?? -1, // Giới hạn số lần làm (-1 = không giới hạn)
       warningCount: attempt.warningCount || 0,
@@ -143,8 +193,47 @@ export async function GET(
       allowReview: test.allowReview
     }
 
+    // *** LẤY TẤT CẢ ATTEMPTS CỦA SINH VIÊN CHO BÀI TEST NÀY ***
+    let attemptHistory: any[] = []
+    
+    if (attemptDoc.attempts && typeof attemptDoc.attempts === 'object') {
+      // Document có field attempts - expand tất cả attempts
+      const attemptEntries = Object.entries(attemptDoc.attempts)
+      attemptHistory = attemptEntries.map(([index, attData]: [string, any], arrayIndex: number) => ({
+        attemptNumber: arrayIndex + 1,
+        score: attData.score || 0,
+        correctAnswers: attData.correctAnswers || 0,
+        totalQuestions: attData.totalQuestions || test.totalQuestions,
+        timeSpent: attData.timeSpent || 0,
+        startTime: attData.startTime,
+        submitTime: attData.submitTime || attData.endTime,
+        status: attData.status,
+        isCurrentAttempt: attemptNumber ? (arrayIndex + 1) === parseInt(attemptNumber) : (arrayIndex === 0)
+      }))
+    } else {
+      // Backward compatibility: document cũ không có field attempts
+      // Tìm tất cả documents của student cho test này
+      const allAttemptsForTest = await attemptsCollection.find({
+        studentId: attemptDoc.studentId,
+        testId: attemptDoc.testId
+      }).sort({ startTime: 1 }).toArray()
+
+      attemptHistory = allAttemptsForTest.map((att: any, index: number) => ({
+        attemptNumber: index + 1,
+        score: att.score || 0,
+        correctAnswers: att.correctAnswers || 0,
+        totalQuestions: att.totalQuestions || test.totalQuestions,
+        timeSpent: att.timeSpent || 0,
+        startTime: att.startTime,
+        submitTime: att.submitTime || att.endTime,
+        status: att.status,
+        isCurrentAttempt: att._id.toString() === attemptId
+      }))
+    }
+
     return NextResponse.json({
-      result: result
+      result: result,
+      attemptHistory: attemptHistory // Lịch sử tất cả các lần làm
     }, { status: 200 })
 
   } catch (error) {

@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
     // Lấy danh sách các lần làm bài của học sinh
     // Tìm theo studentId (ObjectId) hoặc registeredUserId (string)
-    const attempts = await attemptsCollection.find(
+    const attemptDocuments = await attemptsCollection.find(
       { 
         $or: [
           { studentId: new ObjectId(userId) }, // Tìm theo studentId (ObjectId)
@@ -36,27 +36,74 @@ export async function GET(request: NextRequest) {
         projection: {
           testId: 1,
           studentName: 1,
-          score: 1,
-          answers: 1,
-          startTime: 1,
-          submitTime: 1,
-          timeSpent: 1,
-          submissionType: 1,
-          attemptCount: 1,
-          violations: 1,
+          testTitle: 1,
+          attempts: 1, // *** LẤY FIELD ATTEMPTS ***
+          scoresPublished: 1,
           createdAt: 1,
-          updatedAt: 1,
-          totalQuestions: 1,
-          correctAnswers: 1,
-          percentage: 1,
-          scoresPublished: 1 // Thêm field này
+          updatedAt: 1
         }
       }
     ).sort({ createdAt: -1 }).toArray()
 
-    console.log('Found attempts:', attempts.length)
+    console.log('Found attempt documents:', attemptDocuments.length)
 
-    if (attempts.length === 0) {
+    // *** CHỈ LẤY ATTEMPT MỚI NHẤT CHO MỖI TEST ***
+    const latestAttempts: any[] = []
+    for (const doc of attemptDocuments) {
+      // Nếu có field attempts (object với keys là index)
+      if (doc.attempts && typeof doc.attempts === 'object') {
+        const attemptEntries = Object.entries(doc.attempts)
+        
+        // Lấy attempt có attemptCount cao nhất (lần làm mới nhất)
+        let latestAttempt: any = null
+        let latestAttemptNumber = 0
+        
+        for (const [index, attemptData] of attemptEntries) {
+          const attemptCount = (attemptData as any).attemptCount || parseInt(index) + 1
+          if (attemptCount > latestAttemptNumber) {
+            latestAttemptNumber = attemptCount
+            latestAttempt = attemptData
+          }
+        }
+        
+        if (latestAttempt) {
+          latestAttempts.push({
+            _id: doc._id, // Dùng ID document gốc
+            documentId: doc._id, // ID của document gốc
+            testId: doc.testId,
+            testTitle: doc.testTitle,
+            studentName: doc.studentName,
+            scoresPublished: doc.scoresPublished,
+            ...(latestAttempt as any), // Spread attempt data mới nhất
+            attemptNumber: latestAttemptNumber // Ghi đè attemptNumber
+          })
+        }
+      } else {
+        // Backward compatibility: document cũ không có field attempts
+        latestAttempts.push({
+          _id: doc._id,
+          documentId: doc._id,
+          testId: doc.testId,
+          testTitle: doc.testTitle,
+          studentName: doc.studentName,
+          score: (doc as any).score,
+          totalQuestions: (doc as any).totalQuestions,
+          correctAnswers: (doc as any).correctAnswers,
+          startTime: (doc as any).startTime,
+          submitTime: (doc as any).submitTime,
+          timeSpent: (doc as any).timeSpent,
+          submissionType: (doc as any).submissionType,
+          violations: (doc as any).violations,
+          attemptNumber: 1,
+          createdAt: doc.createdAt,
+          scoresPublished: doc.scoresPublished
+        })
+      }
+    }
+
+    console.log('Latest attempts for each test:', latestAttempts.length)
+
+    if (latestAttempts.length === 0) {
       return NextResponse.json({
         attempts: [],
         count: 0
@@ -64,7 +111,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Lấy thông tin chi tiết của các bài kiểm tra
-    const testIds = attempts.map(attempt => {
+    const testIds = latestAttempts.map(attempt => {
       // attempt.testId có thể là ObjectId hoặc string
       return attempt.testId instanceof ObjectId 
         ? attempt.testId 
@@ -94,7 +141,7 @@ export async function GET(request: NextRequest) {
     }, {} as Record<string, any>)
     
     // Thêm thông tin bài kiểm tra vào kết quả
-    const attemptsWithTestInfo = attempts
+    const attemptsWithTestInfo = latestAttempts
       .map(attempt => {
         const testIdStr = attempt.testId instanceof ObjectId 
           ? attempt.testId.toString() 
@@ -139,6 +186,7 @@ export async function GET(request: NextRequest) {
 
         return {
           _id: attempt._id,
+          documentId: attempt.documentId, // ID của document gốc để navigate
           testId: attempt.testId,
           testTitle: test.title || test.testName || 'Bài kiểm tra',
           studentName: attempt.studentName,

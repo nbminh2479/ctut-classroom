@@ -319,6 +319,7 @@ function AcademicPeriodsManager() {
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [isNewYear, setIsNewYear] = useState(false)
+  const [isNewSemester, setIsNewSemester] = useState(false)
   const [newPeriod, setNewPeriod] = useState({
     academicYear: '',
     semester: '1'
@@ -611,14 +612,60 @@ function AcademicPeriodsManager() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Học kỳ *
                   </label>
-                  <select
-                    value={newPeriod.semester}
-                    onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900"
-                  >
-                    <option value="1">Học kỳ 1</option>
-                    <option value="2">Học kỳ 2</option>
-                  </select>
+                  
+                  {/* Toggle between preset semester and custom semester */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNewSemester(false)
+                        setNewPeriod({ ...newPeriod, semester: '1' })
+                      }}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                        !isNewSemester 
+                          ? 'bg-blue-600 text-white shadow-md' 
+                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                      }`}
+                    >
+                      Chọn có sẵn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNewSemester(true)
+                        setNewPeriod({ ...newPeriod, semester: '' })
+                      }}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                        isNewSemester 
+                          ? 'bg-green-600 text-white shadow-md' 
+                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                      }`}
+                    >
+                      Tạo mới
+                    </button>
+                  </div>
+
+                  {isNewSemester ? (
+                    <input
+                      type="text"
+                      required
+                      value={newPeriod.semester}
+                      onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
+                      placeholder="Ví dụ: Học kỳ 3, Học kỳ hè..."
+                      className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 placeholder-gray-500"
+                    />
+                  ) : (
+                    <select
+                      value={newPeriod.semester}
+                      onChange={(e) => setNewPeriod({ ...newPeriod, semester: e.target.value })}
+                      className="w-full px-4 py-3 bg-white/60 backdrop-blur-sm border border-white/40 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900"
+                    >
+                      <option value="1">Học kỳ 1</option>
+                      <option value="2">Học kỳ 2</option>
+                      <option value="3">Học kỳ 3</option>
+                      <option value="Học kỳ hè">Học kỳ hè</option>
+                    </select>
+                  )}
                 </div>
                 <div className="flex gap-3 pt-4">
                   <button
@@ -627,6 +674,7 @@ function AcademicPeriodsManager() {
                       setShowCreateForm(false)
                       setNewPeriod({ academicYear: '', semester: '1' })
                       setIsNewYear(false)
+                      setIsNewSemester(false)
                     }}
                     className="flex-1 px-5 py-3 bg-white/60 backdrop-blur-sm border border-white/40 text-gray-700 font-medium rounded-xl hover:bg-white/80 transition-all"
                   >

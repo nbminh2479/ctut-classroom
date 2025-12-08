@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const uri = process.env.MONGODB_URI!
-const client = new MongoClient(uri)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 export async function GET(
   request: NextRequest,
@@ -10,8 +8,7 @@ export async function GET(
 ) {
   try {
     const resolvedParams = await params
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
     const announcements = db.collection('announcements')
 
     const classroomId = resolvedParams.id
@@ -30,8 +27,6 @@ export async function GET(
       { success: false, message: 'Lỗi khi tải thông báo' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }
 
@@ -51,8 +46,7 @@ export async function POST(
       )
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
     const announcements = db.collection('announcements')
 
     const newAnnouncement = {
@@ -77,7 +71,5 @@ export async function POST(
       { success: false, message: 'Lỗi khi tạo thông báo' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }

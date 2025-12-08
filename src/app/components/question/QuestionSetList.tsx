@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import QuestionSetManager from './QuestionSetManager'
 import GlassModal from '@/app/components/common/GlassModal'
 import { convertIdFormatToImgTag } from '@/lib/answerImageId'

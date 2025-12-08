@@ -46,6 +46,26 @@ export async function GET(
       testId: testId
     }).toArray()
 
+    // Get active/paused sessions from test_restore to include violation info for in-progress tests
+    const activeSessions = await db.collection('test_restore').find({
+      testId: testId,
+      status: { $in: ['ACTIVE', 'PAUSED'] }
+    }).toArray()
+
+    // Create a map of active sessions by studentId
+    const sessionMap = new Map()
+    activeSessions.forEach(session => {
+      const studentId = session.studentId?.toString()
+      if (studentId) {
+        sessionMap.set(studentId, {
+          violations: session.violations || [],
+          violationCount: session.violationCount || 0,
+          status: 'in-progress',
+          sessionId: session.sessionId
+        })
+      }
+    })
+
     // Create a map of questions from the test with their correct answers
     const questionsMap = new Map()
     if (test.questions) {
@@ -99,7 +119,11 @@ export async function GET(
         // Ensure score is a number
         score: typeof attempt.score === 'number' ? attempt.score : 0,
         // Add student email if available (you might need to join with users collection)
-        studentEmail: attempt.studentEmail || null
+        studentEmail: attempt.studentEmail || null,
+        // Add violation info
+        violations: attempt.violations || [],
+        violationCount: attempt.violationCount || 0,
+        warningCount: attempt.violationCount || 0 // For backward compatibility
       }
     })
 
@@ -121,10 +145,24 @@ export async function GET(
     // Add student info to attempts
     const enrichedAttempts = processedAttempts.map((attempt: any) => {
       const studentInfo = studentMap.get(attempt.studentId?.toString())
+      const sessionInfo = sessionMap.get(attempt.studentId?.toString())
+      
+      // Determine status: if there's an active session, use session status, otherwise use attempt status
+      const status = sessionInfo ? sessionInfo.status : (attempt.isSubmitted ? 'completed' : 'in-progress')
+      
+      // Get violations from session (for in-progress) or attempt (for completed)
+      const violations = sessionInfo?.violations || attempt.violations || []
+      const violationCount = sessionInfo?.violationCount || attempt.violationCount || 0
+      
       return {
         ...attempt,
+        id: sessionInfo?.sessionId || attempt._id?.toString() || attempt.sessionId,
         studentEmail: studentInfo?.email || null,
-        studentName: attempt.studentName || studentInfo?.fullName || 'Unknown Student'
+        studentName: attempt.studentName || studentInfo?.fullName || 'Unknown Student',
+        status: status,
+        violations: violations,
+        violationCount: violationCount,
+        warningCount: violationCount // For backward compatibility
       }
     })
 

@@ -7,6 +7,7 @@ import MaterialManager from '../../../components/classroom/MaterialManager'
 import ClassroomMaterialManager from '../../../components/classroom/ClassroomMaterialManager'
 import AIChat from '../../../components/classroom/AIChat'
 import JitsiMeeting from '../../../components/classroom/JitsiMeeting'
+import StudentTestsTab from '../../../components/classroom/StudentTestsTab'
 import { 
   BookOpen, 
   Users,
@@ -20,6 +21,7 @@ import {
   LogOut,
   ExternalLink
 } from 'lucide-react'
+import { MdAssignment } from 'react-icons/md'
 
 interface Classroom {
   _id: string
@@ -96,6 +98,37 @@ interface MeetingRoom {
   createdAt: string
 }
 
+interface TestAttempt {
+  _id: string
+  attemptNumber: number
+  score: number | null
+  totalQuestions: number
+  correctAnswers: number | null
+  status: 'completed' | 'terminated-cheating' | 'terminated-time'
+  timeTaken: number
+  createdAt: string
+  hasEssayQuestions?: boolean
+  scoresPublished?: boolean
+  canViewDetails: boolean
+}
+
+interface Test {
+  _id: string
+  title: string
+  description: string
+  duration: number
+  totalQuestions: number
+  passScore: number
+  allowReview: boolean
+  allowRetake: boolean
+  maxAttempts: number
+  isActive: boolean
+  startDate: string | null
+  endDate: string | null
+  createdAt: string
+  attempts: TestAttempt[]
+}
+
 export default function StudentClassroomDetailPage() {
   const { user } = useAuth()
   const router = useRouter()
@@ -108,8 +141,10 @@ export default function StudentClassroomDetailPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
   const [classroomMaterials, setClassroomMaterials] = useState<any[]>([])
-  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'materials'>('announcements')
+  const [tests, setTests] = useState<Test[]>([])
+  const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'materials' | 'tests'>('announcements')
   const [loading, setLoading] = useState(true)
+  const [testsLoading, setTestsLoading] = useState(false)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
   const [showJitsiModal, setShowJitsiModal] = useState(false)
   const [activeJitsiRoom, setActiveJitsiRoom] = useState<string | null>(null)
@@ -166,17 +201,17 @@ export default function StudentClassroomDetailPage() {
     if (!classroomId) return
 
     try {
-      console.log('Fetching announcements for classroom:', classroomId)
       const response = await fetch(`/api/classroom/${classroomId}/announcements`)
       if (response.ok) {
         const data = await response.json()
-        console.log('Announcements data:', data)
         setAnnouncements(data.announcements || [])
       } else {
-        console.error('Failed to fetch announcements:', response.status)
+        // Không cần log lỗi ra console, chỉ set empty array
+        setAnnouncements([])
       }
     } catch (error) {
-      console.error('Error fetching announcements:', error)
+      // Bỏ qua lỗi, set empty array
+      setAnnouncements([])
     }
   }, [classroomId])
 
@@ -208,6 +243,30 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId])
 
+  const fetchTests = useCallback(async () => {
+    if (!classroomId || !user?.id) return
+
+    try {
+      setTestsLoading(true)
+      const userId = user?.id || (user as any)?._id
+      console.log('Fetching tests for classroom:', classroomId, 'user:', userId)
+      const response = await fetch(`/api/classroom/${classroomId}/student-tests?userId=${userId}`)
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Fetched tests:', data)
+        setTests(data.tests || [])
+      } else {
+        console.error('Failed to fetch tests:', response.status)
+        const errorData = await response.json()
+        console.error('Error details:', errorData)
+      }
+    } catch (error) {
+      console.error('Error fetching tests:', error)
+    } finally {
+      setTestsLoading(false)
+    }
+  }, [classroomId, user])
+
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true)
@@ -217,7 +276,8 @@ export default function StudentClassroomDetailPage() {
         fetchStudents(),
         fetchAnnouncements(),
         fetchMeetings(),
-        fetchClassroomMaterials()
+        fetchClassroomMaterials(),
+        fetchTests()
       ])
       setLoading(false)
     }
@@ -225,7 +285,7 @@ export default function StudentClassroomDetailPage() {
     if (classroomId && user) {
       fetchData()
     }
-  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchClassroomMaterials])
+  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchClassroomMaterials, fetchTests])
 
   const handleLessonSelect = (lesson: Lesson) => {
     router.push(`/lesson/${lesson._id}`)
@@ -246,6 +306,27 @@ export default function StudentClassroomDetailPage() {
       console.error('Error leaving classroom:', error)
       alert('Lỗi khi rời khỏi lớp học')
     }
+  }
+
+  // Tính số bài kiểm tra chưa làm (bao gồm cả chưa bắt đầu và đang khả dụng)
+  const getAvailableTestsCount = () => {
+    const now = new Date()
+    return tests.filter(test => {
+      // Kiểm tra đã làm chưa
+      if (test.attempts.length > 0) return false
+      
+      // Kiểm tra trạng thái active
+      if (!test.isActive) return false
+      
+      // Kiểm tra thời gian kết thúc (chỉ loại bỏ bài đã hết hạn)
+      if (test.endDate) {
+        const endDate = new Date(test.endDate)
+        if (now > endDate) return false
+      }
+      
+      // Không kiểm tra startDate - cho phép hiển thị cả bài chưa bắt đầu
+      return true
+    }).length
   }
 
   const getPriorityColor = (priority: string) => {
@@ -343,24 +424,28 @@ export default function StudentClassroomDetailPage() {
                 { id: 'announcements', label: 'Thông báo', icon: Bell, count: announcements.length },
                 { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
                 { id: 'materials', label: 'Tài liệu chung', icon: FileText, count: classroomMaterials.length },
+                { id: 'tests', label: 'Kiểm tra', icon: MdAssignment, count: getAvailableTestsCount() },
                 { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length },
                 { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
             
                 
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  }`}
-                >
-                  <tab.icon className="w-4 h-4" />
-                  {tab.label} ({tab.count})
-                </button>
-              ))}
+              ].map((tab) => {
+                const Icon = tab.icon
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                      activeTab === tab.id
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {tab.label} ({tab.count})
+                  </button>
+                )
+              })}
             </nav>
           </div>
 
@@ -526,6 +611,13 @@ export default function StudentClassroomDetailPage() {
                 materials={classroomMaterials}
                 onMaterialsUpdate={fetchClassroomMaterials}
                 isTeacherView={false}
+              />
+            )}
+
+            {activeTab === 'tests' && (
+              <StudentTestsTab
+                tests={tests}
+                loading={testsLoading}
               />
             )}
           </div>

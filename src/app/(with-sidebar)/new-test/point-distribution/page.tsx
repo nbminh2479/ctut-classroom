@@ -91,7 +91,7 @@ export default function PointDistributionPage() {
     }))
   }
 
-  const isValid = Math.abs(currentTotal - totalPoints) < 0.01
+  const isValid = currentTotal === totalPoints
 
   const handleSaveAndContinue = () => {
     if (!isValid) {

@@ -446,10 +446,10 @@ function TestResultContent() {
                       <td className="px-3 sm:px-6 py-4">
                         <div>
                           <div className={`text-lg font-bold ${getScoreColor(attempt.score, testInfo?.totalQuestions || 10)}`}>
-                            {attempt.score.toFixed(1)}/{testInfo?.totalQuestions}
+                            {attempt.score.toFixed(2)}/{testInfo?.totalQuestions}
                           </div>
                           <div className="text-sm text-gray-500">
-                            {((attempt.score / (testInfo?.totalQuestions || 10)) * 100).toFixed(1)}%
+                            {((attempt.score / (testInfo?.totalQuestions || 10)) * 100).toFixed(2)}%
                           </div>
                           {attempt.needsGrading && (
                             <div className="text-xs text-orange-600 flex items-center gap-1 mt-1">

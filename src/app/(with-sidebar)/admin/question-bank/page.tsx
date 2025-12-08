@@ -3,7 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
 import GlassModal from '@/app/components/common/GlassModal'
-import { MdBook, MdSearch, MdVisibility, MdPublic, MdLock, MdLockOpen, MdSchool, MdClose, MdAdd, MdCloudUpload, MdFileUpload, MdEdit } from 'react-icons/md'
+import FileUploadModal from '@/app/components/FileUploadModal'
+import QuestionSetManager from '@/app/components/question/QuestionSetManager'
+import { Question } from '@/app/types'
+import { MdBook, MdSearch, MdVisibility, MdPublic, MdLock, MdLockOpen, MdSchool, MdClose, MdAdd, MdCloudUpload, MdFileUpload, MdEdit, MdCreate } from 'react-icons/md'
 import { useMediaQuery } from '@mui/material'
 
 interface QuestionSet {
@@ -64,6 +67,8 @@ export default function AdminQuestionBankPage() {
 
   // Upload states
   const [showUploadModal, setShowUploadModal] = useState(false)
+  const [showFileUploadModal, setShowFileUploadModal] = useState(false)
+  const [showCreateForm, setShowCreateForm] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [newQuestionSet, setNewQuestionSet] = useState({
@@ -87,6 +92,107 @@ export default function AdminQuestionBankPage() {
     title: '',
     message: ''
   })
+
+  // Handle success from QuestionSetManager
+  const handleQuestionSetSuccess = () => {
+    setShowCreateForm(false)
+    fetchQuestionSets()
+    setModal({
+      isOpen: true,
+      type: 'success',
+      title: 'Thành công',
+      message: 'Bộ câu hỏi đã được tạo/cập nhật thành công!'
+    })
+  }
+
+  // Handle questions from FileUploadModal
+  const handleQuestionsUploaded = async (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
+    console.log('📝 Questions received from FileUploadModal:', {
+      count: questions.length,
+      configType,
+      hasWritingQuestions
+    })
+    
+    if (!user) {
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập để tải lên câu hỏi'
+      })
+      return
+    }
+
+    // Show modal to get metadata for creating question set
+    const title = prompt('Nhập tên bộ câu hỏi:')
+    if (!title || !title.trim()) {
+      setModal({
+        isOpen: true,
+        type: 'warning',
+        title: 'Thiếu thông tin',
+        message: 'Tên bộ câu hỏi không được để trống'
+      })
+      return
+    }
+
+    const subject = prompt('Nhập môn học:') || 'Chung'
+    const description = prompt('Nhập mô tả (tùy chọn):') || ''
+    const tags = prompt('Nhập thẻ tag (cách nhau bằng dấu phẩy, tùy chọn):') || ''
+    const isPublic = confirm('Bạn có muốn công khai bộ câu hỏi này không?')
+
+    try {
+      // Create question set with questions - convert to API format
+      const questionSetData = {
+        title: title.trim(),
+        description: description.trim(),
+        subject: subject.trim(),
+        tags: tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
+        isPublic: isPublic,
+        teacherId: user.id,
+        questions: questions.map(q => ({
+          question: q.question,
+          questionType: q.type || '1A',
+          answer: q.answer || [],
+          correctAnswer: Array.isArray(q.correctAnswer) ? q.correctAnswer[0] : q.correctAnswer,
+          formAnswer: q.formAnswer || '',
+          level: q.level || 'understand',
+          subject: q.subject || subject,
+          difficulty: q.difficulty || 'medium',
+          image: q.image || ''
+        }))
+      }
+
+      const response = await fetch('/api/question-set', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(questionSetData)
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.message || 'Lỗi khi tạo bộ câu hỏi')
+      }
+
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Tạo bộ câu hỏi thành công!'
+      })
+      fetchQuestionSets() // Refresh the list
+      setShowFileUploadModal(false)
+    } catch (error: any) {
+      console.error('Error creating question set:', error)
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: error.message || 'Không thể tạo bộ câu hỏi'
+      })
+    }
+  }
 
   // Fetch all question sets from database (metadata only for performance)
   const fetchQuestionSets = useCallback(async () => {
@@ -467,6 +573,25 @@ export default function AdminQuestionBankPage() {
     )
   }
 
+  // Render QuestionSetManager nếu đang soạn câu hỏi
+  if (showCreateForm) {
+    return (
+      <div className="h-screen flex">
+        <main className={isMobile 
+          ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
+          : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
+        }>
+          <QuestionSetManager
+            teacherId={user?.id || ''}
+            teacherName={user?.fullName || 'Admin'}
+            onSuccess={handleQuestionSetSuccess}
+            onCancel={() => setShowCreateForm(false)}
+          />
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="h-screen flex">
       <main className={isMobile 
@@ -481,8 +606,8 @@ export default function AdminQuestionBankPage() {
           </div>
           
           <button
-            onClick={() => setShowUploadModal(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+            onClick={() => setShowCreateForm(true)}
+            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2"
           >
             <MdCloudUpload size={20} />
             Tải lên bộ câu hỏi
@@ -921,54 +1046,74 @@ export default function AdminQuestionBankPage() {
                         <div className="space-y-4">
                           {currentQuestions.map((question: any, index: number) => {
                             const questionNumber = startIndex + index + 1
-                            const answers = [question.answer1, question.answer2, question.answer3, question.answer4].filter(Boolean)
+                            // API returns question.answer as ARRAY, not answer1/answer2/answer3/answer4
+                            const answers = Array.isArray(question.answer) ? question.answer : []
                             
                             return (
-                              <div key={question._id || index} className="bg-white border border-gray-200 rounded-lg p-6">
+                              <div key={question._id || index} className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
                                 {/* Question Header */}
-                                <div className="flex items-start gap-3 mb-4">
+                                <div className="flex items-start gap-3 mb-3">
                                   <span className="bg-blue-600 text-white text-sm font-medium px-3 py-1 rounded-full flex-shrink-0">
-                                    {questionNumber}
+                                    Câu {questionNumber}
                                   </span>
                                   <div className="flex-1">
-                                    <p className="text-gray-800 font-medium">{question.questionText}</p>
+                                    <h6 className="font-medium text-gray-800 text-sm sm:text-base mb-2">
+                                      {question.question || question.questionText}
+                                    </h6>
+                                    
+                                    {/* Image - exactly like questionBankManager */}
+                                    {question.image && (
+                                      <div className="mb-3 flex justify-center">
+                                        <img 
+                                          src={question.image} 
+                                          alt={`Câu ${questionNumber}`}
+                                          className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
+                                          style={{ 
+                                            maxHeight: '120px',
+                                            width: 'auto' 
+                                          }}
+                                        />
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
-
-                                {/* Image - Centered with appropriate size */}
-                                {question.image && (
-                                  <div className="flex justify-center mb-4">
-                                    <img 
-                                      src={question.image} 
-                                      alt="Question" 
-                                      className="max-w-md max-h-64 rounded-lg border shadow-sm"
-                                    />
+                                
+                                {/* Answers - exactly like questionBankManager */}
+                                {answers.length > 0 ? (
+                                  <div className="grid grid-cols-1 gap-2 ml-12">
+                                    {answers.map((answer: string, ansIndex: number) => {
+                                      // correctAnswer can be string or array
+                                      const isCorrect = question.correctAnswer && 
+                                        (typeof question.correctAnswer === 'string' 
+                                          ? answer.trim() === question.correctAnswer.trim()
+                                          : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
+                                        )
+                                      
+                                      return (
+                                        <div 
+                                          key={ansIndex} 
+                                          className={`p-3 rounded-lg text-sm border-2 transition-all ${
+                                            isCorrect
+                                              ? 'bg-green-50 border-green-300 text-green-900 font-medium' 
+                                              : 'bg-gray-50 border-gray-200 text-gray-700'
+                                          }`}
+                                        >
+                                          <div className="flex items-center justify-between">
+                                            {/* Use dangerouslySetInnerHTML for answers with <img> tags */}
+                                            <span dangerouslySetInnerHTML={{ __html: answer }} />
+                                            {isCorrect && (
+                                              <span className="ml-2 text-green-600 font-bold text-lg">✓</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="ml-12 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
+                                    ⚠️ Câu hỏi này chưa có đáp án
                                   </div>
                                 )}
-                                
-                                {/* Answers */}
-                                <div className="grid grid-cols-1 gap-2 ml-12">
-                                  {answers.map((answer: string, ansIndex: number) => {
-                                    const isCorrect = answer === question.correctAnswer
-                                    return (
-                                      <div 
-                                        key={ansIndex} 
-                                        className={`p-3 rounded-lg text-sm border ${
-                                          isCorrect
-                                            ? 'bg-green-50 text-green-800 border-green-200' 
-                                            : 'bg-gray-50 text-gray-700 border-gray-200'
-                                        }`}
-                                      >
-                                        <div className="flex items-center justify-between">
-                                          <span>{answer}</span>
-                                          {isCorrect && (
-                                            <span className="text-green-600 font-bold">✓</span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )
-                                  })}
-                                </div>
                               </div>
                             )
                           })}
@@ -1150,6 +1295,13 @@ export default function AdminQuestionBankPage() {
           </div>
         </div>
       )}
+
+      {/* FileUploadModal */}
+      <FileUploadModal
+        isOpen={showFileUploadModal}
+        onClose={() => setShowFileUploadModal(false)}
+        onQuestionsUploaded={handleQuestionsUploaded}
+      />
 
       {/* Glass Modal */}
       <GlassModal

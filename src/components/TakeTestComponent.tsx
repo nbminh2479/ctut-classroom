@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation'
 import MathEditor from './MathEditor'
 import TestSubmissionResult from './TestSubmissionResult'
 import GlassModal from '../app/components/common/GlassModal'
+import ExamSecurityMonitor from './ExamSecurityMonitor'
 
 // 🖼️ Utility function to render HTML content with images (GridFS + Base64 support)
 const renderHTMLContent = (content: string) => {
@@ -192,7 +193,28 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         keys: Object.keys(sessionData.selectedAnswers),
         types: Object.entries(sessionData.selectedAnswers).map(([k, v]) => [k, typeof v, Array.isArray(v)])
       })
-      setSelectedAnswers(sessionData.selectedAnswers)
+      
+      // 🔧 CRITICAL FIX: Parse JSON strings back to objects/arrays before setting state
+      const parsedAnswers: {[key: number]: any} = {}
+      Object.entries(sessionData.selectedAnswers).forEach(([key, value]) => {
+        let parsedValue = value
+        
+        // Parse JSON strings
+        if (typeof value === 'string') {
+          try {
+            parsedValue = JSON.parse(value)
+            console.log(`✅ Parsed answer ${key}:`, { from: typeof value, to: typeof parsedValue, isArray: Array.isArray(parsedValue) })
+          } catch {
+            // Not a JSON string, keep as is
+            parsedValue = value
+          }
+        }
+        
+        parsedAnswers[parseInt(key)] = parsedValue
+      })
+      
+      console.log('📦 Setting parsed answers:', parsedAnswers)
+      setSelectedAnswers(parsedAnswers)
 
       // 🔧 Khôi phục writingTexts từ selectedAnswers
       const restoredWritingTexts: {[key: number]: string} = {}
@@ -227,9 +249,90 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [sessionData.selectedAnswers, questions])
 
+  // 🖥️ REMOVED: Auto fullscreen handled by ExamSecurityMonitor now
+  // ExamSecurityMonitor will restore fullscreen state from session
+
+  // 🔄 Sync thời gian với server khi component mount và định kỳ
+  useEffect(() => {
+    const syncTimeWithServer = async () => {
+      try {
+        const response = await fetch(
+          `/api/test-session/save-answer?sessionId=${sessionData.sessionId}&studentId=${sessionData.studentId}&testId=${testId}`
+        )
+        const result = await response.json()
+        
+        if (result.success && result.session) {
+          const serverRemainingTime = result.session.remainingTime || 0
+          
+          setTimeRemaining((currentTime: number) => {
+            console.log('⏰ Server time sync:', {
+              serverTime: serverRemainingTime,
+              clientTime: currentTime,
+              diff: Math.abs(serverRemainingTime - currentTime)
+            })
+            
+            // Cập nhật thời gian từ server nếu chênh lệch > 5 giây
+            if (Math.abs(serverRemainingTime - currentTime) > 5) {
+              console.log('⏰ Time difference detected, syncing with server')
+              return serverRemainingTime
+            }
+            return currentTime
+          })
+          
+          // Nếu server báo hết giờ, tự động submit
+          if (serverRemainingTime <= 0) {
+            console.log('⏰ Time is up from server - auto submitting')
+            if (!isSubmitting) {
+              setIsSubmitting(true)
+              try {
+                const submitResponse = await fetch('/api/auto-submit', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    sessionId: sessionData.sessionId,
+                    studentId: sessionData.studentId,
+                    testId: testId,
+                    reason: 'TIME_EXPIRED'
+                  })
+                })
+                const submitResult = await submitResponse.json()
+                if (submitResult.success) {
+                  setSubmissionResult({
+                    attemptId: submitResult.resultId || 'auto',
+                    hasEssayQuestions: submitResult.result?.hasEssayQuestions || false,
+                    score: submitResult.result?.score,
+                    correctAnswers: submitResult.result?.correctAnswers,
+                    totalQuestions: submitResult.result?.totalQuestions || (sessionData.shuffledQuestions?.length || 0),
+                    timeSpent: submitResult.result?.timeSpent || (sessionData.testDuration * 60)
+                  })
+                }
+              } catch (error) {
+                console.error('Auto submit error:', error)
+              }
+            }
+            return
+          }
+        }
+      } catch (error) {
+        console.error('Failed to sync time with server:', error)
+      }
+    }
+
+    // Sync ngay khi mount
+    syncTimeWithServer()
+    
+    // Sync mỗi 30 giây
+    const syncInterval = setInterval(syncTimeWithServer, 30000)
+    
+    return () => clearInterval(syncInterval)
+  }, [sessionData.sessionId, sessionData.studentId, sessionData.testDuration, testId, isSubmitting])
+
   // ⏰ Timer countdown
   useEffect(() => {
-    if (timeRemaining <= 0) return
+    if (timeRemaining <= 0) {
+      handleAutoSubmit()
+      return
+    }
 
     const timer = setInterval(() => {
       setTimeRemaining((prev: number) => {
@@ -854,6 +957,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [isSubmitting, sessionData, testId, totalQuestions])
 
+  // 🚨 Handle security violations
+  const handleViolation = useCallback((type: 'TAB_SWITCH' | 'SCREENSHOT' | 'BROWSER_CLOSE', count: number) => {
+    console.log(`🚨 Security violation detected: ${type}, count: ${count}`)
+  }, [])
+
   // 📤 Manual submit
   const handleManualSubmit = useCallback(async () => {
     if (isSubmitting) return
@@ -935,6 +1043,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       setIsSubmitting(false)
     }
   }, [isSubmitting, selectedAnswers, sessionData, testId, router])
+
+  // 🚨 Force submit due to violations
+  const handleForceSubmit = useCallback(async () => {
+    console.log('🚨 Force submitting due to violations...')
+    await handleManualSubmit()
+  }, [handleManualSubmit])
 
   // 🎨 Format time display
   const formatTime = (seconds: number) => {
@@ -1716,6 +1830,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           </div>
         </div>
       )}
+
+      {/* Security Monitor */}
+      <ExamSecurityMonitor
+        testId={testId}
+        sessionId={sessionData.sessionId}
+        studentId={sessionData.studentId}
+        isActive={!submissionResult}
+        onViolation={handleViolation}
+        onForceSubmit={handleForceSubmit}
+      />
       </div>
     </div>
   )

@@ -10,6 +10,8 @@ export async function GET(
 ) {
   try {
     const { testId } = await params
+    const { searchParams } = new URL(request.url)
+    const studentId = searchParams.get('studentId')
 
     if (!testId || !ObjectId.isValid(testId)) {
       return NextResponse.json(
@@ -30,7 +32,8 @@ export async function GET(
           startDate: 1,
           endDate: 1,
           totalQuestions: 1,
-          questions: 1
+          questions: 1,
+          maxAttempts: 1
         }
       }
     )
@@ -45,12 +48,24 @@ export async function GET(
     // Tính số câu hỏi thực tế
     const actualQuestionCount = testConfig.questions?.length || testConfig.totalQuestions || 0
 
+    // Get current attempt count for student if studentId provided
+    let currentAttemptCount = 0
+    if (studentId && ObjectId.isValid(studentId)) {
+      const attempt = await db.collection('testAttempt').findOne({
+        studentId: new ObjectId(studentId),
+        testId: new ObjectId(testId)
+      })
+      currentAttemptCount = attempt?.attemptCount || 0
+    }
+
     return NextResponse.json({
       title: testConfig.title || 'Bài kiểm tra',
       duration: testConfig.duration || 30,
       startDate: testConfig.startDate || null,
       endDate: testConfig.endDate || null,
-      totalQuestions: actualQuestionCount
+      totalQuestions: actualQuestionCount,
+      maxAttempts: testConfig.maxAttempts ?? -1,
+      currentAttemptCount: currentAttemptCount
     })
 
   } catch (error) {

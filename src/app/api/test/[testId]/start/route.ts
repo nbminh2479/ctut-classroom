@@ -492,6 +492,7 @@ export async function POST(
       // *** Thông tin session ***
       currentQuestionIndex: 0,
       violations: [],
+      violationCount: 0,
       deviceFingerprint: request.headers.get('user-agent') || '',
       
       // *** TTL ***
