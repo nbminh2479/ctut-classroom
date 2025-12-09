@@ -435,7 +435,23 @@ export async function POST(request: NextRequest) {
       // Update existing document
       $set: {
         // *** Cập nhật thông tin attempt mới nhất ***
-        ...latestAttemptData,
+        // Spread latestAttemptData but exclude violations to avoid conflict with $setOnInsert
+        score: latestAttemptData.score,
+        percentage: latestAttemptData.percentage,
+        correctAnswers: latestAttemptData.correctAnswers,
+        totalQuestions: latestAttemptData.totalQuestions,
+        answers: latestAttemptData.answers,
+        answerFiles: latestAttemptData.answerFiles,
+        detailedResults: latestAttemptData.detailedResults,
+        shuffledQuestions: latestAttemptData.shuffledQuestions,
+        startTime: latestAttemptData.startTime,
+        submitTime: latestAttemptData.submitTime,
+        timeSpent: latestAttemptData.timeSpent,
+        remainingTime: latestAttemptData.remainingTime,
+        submissionType: latestAttemptData.submissionType,
+        sessionId: latestAttemptData.sessionId,
+        warningCount: latestAttemptData.warningCount,
+        violations: latestAttemptData.violations,
         studentName: session.studentName,
         isSubmitted: true,
         attemptCount: newAttemptCount,
@@ -447,15 +463,6 @@ export async function POST(request: NextRequest) {
           attemptNumber: newAttemptCount,
           createdAt: currentTime
         }
-      },
-      $setOnInsert: {
-        _id: new ObjectId(),
-        studentId: new ObjectId(studentId), // Dùng ObjectId
-        testId: new ObjectId(testId),
-        testTitle: session.testTitle,
-        deviceFingerprint: session.deviceFingerprint,
-        violations: session.violations || [],
-        createdAt: existingAttempt?.createdAt || currentTime
       }
     } : {
       // Create new document

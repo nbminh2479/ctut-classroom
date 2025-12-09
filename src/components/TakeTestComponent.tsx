@@ -20,15 +20,15 @@ const renderHTMLContent = (content: string) => {
       (match, attrs) => {
         // Check if it already has style
         if (!attrs.includes('style=')) {
-          return `<img${attrs} style="max-width:100%; max-height:200px; height:auto; pointer-events: auto;" class="rounded-lg border shadow-sm my-2">`;
+          return `<img${attrs} style="max-width:100%; max-height:200px; height:auto;" class="rounded-lg border shadow-sm my-2">`;
         }
         return match;
       }
     );
     
     return (
-      <div 
-        className="space-y-2"
+      <span 
+        className="inline-block"
         dangerouslySetInnerHTML={{ __html: processedContent }}
       />
     );
@@ -343,6 +343,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     let finalAnswer = answerValue
 
+    console.log('🎯 handleAnswerSelect called:', {
+      answerValue,
+      questionType,
+      normalizedType,
+      questionIndex,
+      currentSelectedAnswer: selectedAnswers[questionIndex]
+    })
+
     if (normalizedType === '2A') {
       // Multiple choice - toggle selection (ensure clean array)
       let currentAnswers = selectedAnswers[questionIndex] || []
@@ -402,7 +410,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       // Writing - combine text and files
       const currentWriting = selectedAnswers[questionIndex] || {}
       finalAnswer = { ...currentWriting, ...answerValue }
+    } else {
+      // 1A or default - single selection
+      console.log('✅ Single choice (1A):', {
+        questionIndex,
+        answerValue,
+        finalAnswer
+      })
     }
+
+    console.log('💾 Final answer to save:', {
+      questionIndex,
+      finalAnswer,
+      type: typeof finalAnswer,
+      isArray: Array.isArray(finalAnswer)
+    })
 
     // Cập nhật local state
     setSelectedAnswers(prev => ({
@@ -628,18 +650,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => {
-                const isSelected = currentAnswer === question.answers[answerIndex]
+                const answerContent = question.answers[answerIndex]
+                const isSelected = String(currentAnswer) === String(answerContent)
+                const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
+                
                 return (
               <div
                 key={answerIndex}
                 onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
-                className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
+                className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
                   isSelected
-                    ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-400 shadow-md'
-                    : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/30'
+                    ? 'bg-blue-50 border-blue-400 shadow-sm'
+                    : 'border-gray-200'
                 }`}
               >
-                <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${
                   isSelected
                     ? 'border-blue-500 bg-blue-500'
                     : 'border-gray-300'
@@ -648,20 +673,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
                   )}
                 </div>
-                <input
-                  type="radio"
-                  name={`question-${questionIndex}`}
-                  value={answerIndex}
-                  checked={isSelected}
-                  onChange={() => {}}
-                  className="hidden"
-                />
-                <div className="flex-1 text-gray-800 select-none font-medium">
-                  <span className="inline-flex items-center justify-center w-6 h-6 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg text-xs font-bold mr-2">
-                    {String.fromCharCode(65 + answerIndex)}
-                  </span>
-                  {renderHTMLContent(question.answers[answerIndex])}
-                </div>
+                {hasHTML ? (
+                  <div 
+                    className="flex-1 text-gray-800"
+                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                  />
+                ) : (
+                  <div className="flex-1 text-gray-800">
+                    {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                  </div>
+                )}
               </div>
             )})}
             </div>
@@ -696,18 +717,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => {
-                const isSelected = Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                const answerContent = question.answers[answerIndex]
+                const isSelected = Array.isArray(currentAnswer) && currentAnswer.some(ans => String(ans) === String(answerContent))
+                const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
+                
                 return (
               <div
                 key={answerIndex}
                 onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
-                className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
+                className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
                   isSelected
-                    ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-400 shadow-md'
-                    : 'border-gray-200 hover:border-green-300 hover:bg-green-50/30'
+                    ? 'bg-green-50 border-green-400 shadow-sm'
+                    : 'border-gray-200'
                 }`}
               >
-                <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${
                   isSelected
                     ? 'border-green-500 bg-green-500'
                     : 'border-gray-300'
@@ -718,19 +742,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     </svg>
                   )}
                 </div>
-                <input
-                  type="checkbox"
-                  value={answerIndex}
-                  checked={isSelected}
-                  onChange={() => {}}
-                  className="hidden"
-                />
-                <div className="flex-1 text-gray-800 select-none font-medium">
-                  <span className="inline-flex items-center justify-center w-6 h-6 bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-lg text-xs font-bold mr-2">
-                    {String.fromCharCode(65 + answerIndex)}
-                  </span>
-                  {renderHTMLContent(question.answers[answerIndex])}
-                </div>
+                {hasHTML ? (
+                  <div 
+                    className="flex-1 text-gray-800"
+                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                  />
+                ) : (
+                  <div className="flex-1 text-gray-800">
+                    {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                  </div>
+                )}
               </div>
             )})}
             </div>
@@ -1043,9 +1064,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     // 🖼️ Lấy ảnh câu hỏi từ session data
     const questionImage = sessionData.questionImages?.[currentQuestionIndex]
 
-    console.log('🎨 Render answer debug:', {
+    console.log('🎨 Render question debug:', {
       questionIndex: currentQuestionIndex,
       questionType,
+      questionText: currentQuestion.questionText || currentQuestion.question,
+      answers: currentQuestion.answers,
+      answersDetail: currentQuestion.answers?.map((ans: string, idx: number) => ({
+        index: idx,
+        content: ans,
+        hasHTML: ans && (ans.includes('<sup>') || ans.includes('<sub>') || ans.includes('<img'))
+      })),
       rawAnswer,
       currentAnswer,
       rawType: typeof rawAnswer,
@@ -1075,28 +1103,59 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => {
-                const isSelected = currentAnswer === currentQuestion.answers[answerIndex]
+                // Convert both to string for comparison to avoid type mismatch
+                const answerContent = currentQuestion.answers[answerIndex]
+                const isSelected = String(currentAnswer) === String(answerContent)
+                const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
+                
+                console.log('🔍 [1A] Answer render debug:', {
+                  questionIndex: currentQuestionIndex,
+                  answerIndex,
+                  answerContent,
+                  currentAnswer,
+                  isSelected,
+                  hasHTML,
+                  comparison: `String("${currentAnswer}") === String("${answerContent}") = ${isSelected}`,
+                  answerType: typeof answerContent,
+                  currentAnswerType: typeof currentAnswer
+                })
+                
                 return (
                 <div
                   key={answerIndex}
-                  onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
-                  className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  onClick={() => {
+                    console.log('🖱️ [1A] Click event:', {
+                      answerIndex,
+                      answerContent: currentQuestion.answers[answerIndex],
+                      hasHTML
+                    })
+                    handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')
+                  }}
+                  className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
                     isSelected
-                      ? 'bg-blue-50 border-blue-300'
+                      ? 'bg-blue-50 border-blue-400 shadow-sm'
                       : 'border-gray-200'
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name={`question-${currentQuestionIndex}`}
-                    value={answerIndex}
-                    checked={isSelected}
-                    onChange={() => {}}
-                    className="mt-1"
-                  />
-                  <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
+                  <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${
+                    isSelected
+                      ? 'border-blue-500 bg-blue-500'
+                      : 'border-gray-300'
+                  }`}>
+                    {isSelected && (
+                      <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                    )}
                   </div>
+                  {hasHTML ? (
+                    <div 
+                      className="flex-1 text-gray-800"
+                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                    />
+                  ) : (
+                    <div className="flex-1 text-gray-800">
+                      {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                    </div>
+                  )}
                 </div>
               )})}
             </div>
@@ -1128,27 +1187,60 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => {
-                const isSelected = Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
+                // Convert to string for comparison to handle type mismatch
+                const answerContent = currentQuestion.answers[answerIndex]
+                const isSelected = Array.isArray(currentAnswer) && currentAnswer.some(ans => String(ans) === String(answerContent))
+                const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
+                
+                console.log('🔍 [2A] Answer render debug:', {
+                  questionIndex: currentQuestionIndex,
+                  answerIndex,
+                  answerContent,
+                  currentAnswer,
+                  isArray: Array.isArray(currentAnswer),
+                  isSelected,
+                  hasHTML,
+                  answerType: typeof answerContent
+                })
+                
                 return (
                 <div
                   key={answerIndex}
-                  onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
-                  className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  onClick={() => {
+                    console.log('🖱️ [2A] Click event:', {
+                      answerIndex,
+                      answerContent: currentQuestion.answers[answerIndex],
+                      hasHTML
+                    })
+                    handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')
+                  }}
+                  className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
                     isSelected
-                      ? 'bg-green-50 border-green-300'
+                      ? 'bg-green-50 border-green-400 shadow-sm'
                       : 'border-gray-200'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    value={answerIndex}
-                    checked={isSelected}
-                    onChange={() => {}}
-                    className="mt-1"
-                  />
-                  <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
+                  <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${
+                    isSelected
+                      ? 'border-green-500 bg-green-500'
+                      : 'border-gray-300'
+                  }`}>
+                    {isSelected && (
+                      <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
+                        <path d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    )}
                   </div>
+                  {hasHTML ? (
+                    <div 
+                      className="flex-1 text-gray-800"
+                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                    />
+                  ) : (
+                    <div className="flex-1 text-gray-800">
+                      {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                    </div>
+                  )}
                 </div>
               )})}
             </div>
