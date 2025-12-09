@@ -130,7 +130,9 @@ export async function GET(
       warningCount: attempt.warningCount || 0,
       violations: Array.isArray(attempt.violations) ? attempt.violations : (attempt.violations ? [attempt.violations] : []),
       ipAddress: attempt.ipAddress,
-      userAgent: attempt.userAgent
+      userAgent: attempt.userAgent,
+      hasEssayQuestions: attempt.hasEssayQuestions || false,
+      scoresPublished: test.scoresPublished || false
     }))
 
     // Đếm số học sinh duy nhất (để thống kê chính xác)

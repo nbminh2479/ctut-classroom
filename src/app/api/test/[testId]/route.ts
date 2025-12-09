@@ -348,7 +348,7 @@ export async function PUT(
   }
 }
 
-// DELETE - Xóa bài kiểm tra
+// DELETE - Xóa bài kiểm tra (xóa thật nếu chưa có ai làm, ẩn nếu đã có học sinh làm)
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ testId: string }> }
@@ -365,20 +365,72 @@ export async function DELETE(
 
     const db = await connectDB()
     const testsCollection = db.collection('test')
+    const attemptsCollection = db.collection('testAttempt')
 
-    const result = await testsCollection.deleteOne({ _id: new ObjectId(testId) })
-
-    if (result.deletedCount === 0) {
+    // Lấy thông tin bài kiểm tra để biết ai là người tạo
+    const test = await testsCollection.findOne({ _id: new ObjectId(testId) })
+    
+    if (!test) {
       return NextResponse.json(
         { message: 'Không tìm thấy bài kiểm tra' },
         { status: 404 }
       )
     }
 
-    return NextResponse.json({
-      message: 'Xóa bài kiểm tra thành công'
-    }, { status: 200 })
+    // Kiểm tra xem có học sinh nào (đừợc định nghĩa là không phải giáo viên tạo bài) đã làm bài này chưa
+    const attemptCount = await attemptsCollection.countDocuments({ 
+      $or: [
+        { testId: testId },
+        { testId: new ObjectId(testId) }
+      ],
+      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giáo viên ra đề
+    })
+    
+    console.log('Found attempts count (excluding test creator):', attemptCount)
 
+    if (attemptCount === 0) {
+      // Không có học sinh nào làm (chỉ có giáo viên hoặc không ai làm) -> xóa hoàn toàn
+      const result = await testsCollection.deleteOne({ _id: new ObjectId(testId) })
+
+      if (result.deletedCount === 0) {
+        return NextResponse.json(
+          { message: 'Không tìm thấy bài kiểm tra' },
+          { status: 404 }
+        )
+      }
+
+      console.log('Test deleted permanently (no student attempts)')
+      return NextResponse.json({
+        message: 'Xóa bài kiểm tra thành công',
+        type: 'deleted'
+      }, { status: 200 })
+    } else {
+      // Có học sinh đã làm -> chỉ ẩn đi
+      const result = await testsCollection.updateOne(
+        { _id: new ObjectId(testId) },
+        { 
+          $set: {
+            isHidden: true,
+            hiddenAt: new Date(),
+            updatedAt: new Date()
+          }
+        }
+      )
+
+      if (result.matchedCount === 0) {
+        return NextResponse.json(
+          { message: 'Không tìm thấy bài kiểm tra' },
+          { status: 404 }
+        )
+      }
+
+      console.log('Test hidden from view (has student attempts)')
+      return NextResponse.json({
+        message: 'Bài kiểm tra đã được ẩn vì có học sinh đã làm bài',
+        type: 'hidden',
+        attemptCount
+      }, { status: 200 })
+    }
   } catch (error) {
     console.error('Error deleting test:', error)
     return NextResponse.json(

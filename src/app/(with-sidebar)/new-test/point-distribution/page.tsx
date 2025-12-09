@@ -134,23 +134,23 @@ function PointDistributionContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 p-8">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="mb-6">
-          <BackButton />
-        </div>
+    <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
+      <div className="max-w-4xl mx-auto">
+            {/* Header */}
+            <div className="mb-6">
+              <BackButton />
+            </div>
 
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          {/* Title */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-blue-800 mb-2">
-              📊 Phân bố điểm số
-            </h1>
-            <p className="text-gray-600">
-              Thiết lập điểm số cho từng loại câu hỏi (Tổng điểm: {totalPoints} điểm)
-            </p>
-          </div>
+            <div className="bg-white rounded-2xl shadow-xl p-8">
+              {/* Title */}
+              <div className="text-center mb-8">
+                <h1 className="text-3xl font-bold text-blue-800 mb-2">
+                  📊 Phân bố điểm số
+                </h1>
+                <p className="text-gray-600">
+                  Thiết lập điểm số cho từng loại câu hỏi (Tổng điểm: {totalPoints} điểm)
+                </p>
+              </div>
 
           {/* Statistics */}
           <div className="grid grid-cols-3 gap-4 mb-8">
@@ -202,13 +202,33 @@ function PointDistributionContent() {
                 <div className="flex items-center gap-4">
                   <label className="text-blue-800 font-semibold">Điểm mỗi câu:</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max={totalPoints}
+                    type="text"
+                    inputMode="decimal"
                     value={multipleChoicePoint}
-                    onChange={(e) => setMultipleChoicePoint(e.target.value)}
-                    className="w-32 px-4 py-2 border-2 border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg font-bold"
+                    onChange={(e) => {
+                      const value = e.target.value
+                      if (value === '') {
+                        setMultipleChoicePoint('0')
+                        return
+                      }
+                      const cleanValue = value.replace(',', '.')
+                      if (/^\d*\.?\d*$/.test(cleanValue)) {
+                        setMultipleChoicePoint(cleanValue)
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const value = e.target.value.replace(',', '.')
+                      const numValue = parseFloat(value)
+                      if (isNaN(numValue) || numValue < 0) {
+                        setMultipleChoicePoint('0')
+                      } else if (numValue > totalPoints) {
+                        setMultipleChoicePoint(totalPoints.toString())
+                      } else {
+                        setMultipleChoicePoint(numValue.toFixed(2))
+                      }
+                    }}
+                    className="w-32 px-4 py-2 border-2 border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg font-bold text-center"
+                    placeholder="0.00"
                   />
                   <span className="text-gray-600">
                     = {(multipleChoiceQuestions.length * parseFloat(multipleChoicePoint || '0')).toFixed(2)} điểm tổng
@@ -285,13 +305,36 @@ function PointDistributionContent() {
                           <div className="flex-shrink-0">
                             <label className="text-sm text-gray-600 block mb-1">Điểm số:</label>
                             <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              max={totalPoints}
-                              value={writingFormPoints[index] || 0}
-                              onChange={(e) => handleWritingPointChange(index, e.target.value)}
-                              className="w-24 px-3 py-2 border-2 border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-lg font-bold"
+                              type="text"
+                              inputMode="decimal"
+                              value={writingFormPoints[index] ?? ''}
+                              onChange={(e) => {
+                                const value = e.target.value
+                                if (value === '') {
+                                  handleWritingPointChange(index, '0')
+                                  return
+                                }
+                                const cleanValue = value.replace(',', '.')
+                                if (/^\d*\.?\d*$/.test(cleanValue)) {
+                                  setWritingFormPoints(prev => ({
+                                    ...prev,
+                                    [index]: parseFloat(cleanValue) || 0
+                                  }))
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const value = e.target.value.replace(',', '.')
+                                const numValue = parseFloat(value)
+                                if (isNaN(numValue) || numValue < 0) {
+                                  handleWritingPointChange(index, '0')
+                                } else if (numValue > totalPoints) {
+                                  handleWritingPointChange(index, totalPoints.toString())
+                                } else {
+                                  handleWritingPointChange(index, numValue.toString())
+                                }
+                              }}
+                              className="w-24 px-3 py-2 border-2 border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-lg font-bold text-center"
+                              placeholder="0.00"
                             />
                           </div>
                         </div>
@@ -303,53 +346,37 @@ function PointDistributionContent() {
             </div>
           )}
 
-          {/* Validation Message */}
-          <div className="mb-6">
-            {!isValid && (
-              <div className="bg-red-50 border-2 border-red-300 rounded-lg p-4 flex items-center gap-3">
-                <span className="text-2xl">⚠️</span>
-                <div>
-                  <p className="text-red-800 font-semibold">Tổng điểm chưa hợp lệ!</p>
-                  <p className="text-red-700 text-sm">
-                    {currentTotal > totalPoints 
-                      ? `Vượt quá ${(currentTotal - totalPoints).toFixed(2)} điểm`
-                      : `Còn thiếu ${(totalPoints - currentTotal).toFixed(2)} điểm`
-                    }
-                  </p>
-                </div>
-              </div>
-            )}
-            {isValid && (
-              <div className="bg-green-50 border-2 border-green-300 rounded-lg p-4 flex items-center gap-3">
-                <span className="text-2xl">✅</span>
-                <p className="text-green-800 font-semibold">Tổng điểm hợp lệ! Bạn có thể tiếp tục.</p>
-              </div>
-            )}
-          </div>
-
           {/* Action Buttons */}
-          <div className="flex justify-between items-center pt-6 border-t-2 border-gray-200">
+          <div className="mt-8 flex gap-4 justify-center">
             <button
-              onClick={handleCancel}
-              className="px-6 py-3 border-2 border-gray-300 rounded-lg hover:bg-gray-100 transition text-gray-700 font-semibold"
+              onClick={handleAutoDistribute}
+              className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-lg hover:shadow-xl"
             >
-              ❌ Hủy
+              🔄 Tự động phân bố điểm
             </button>
+            
             <button
               onClick={handleSaveAndContinue}
               disabled={!isValid}
-              className={`px-8 py-3 rounded-lg font-semibold transition shadow-lg ${
+              className={`px-6 py-3 rounded-lg font-semibold transition shadow-lg ${
                 isValid
-                  ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white'
+                  ? 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white'
                   : 'bg-gray-300 text-gray-500 cursor-not-allowed'
               }`}
             >
-              ✅ Lưu và tiếp tục →
+              ✅ Lưu và tiếp tục
+            </button>
+
+            <button
+              onClick={handleCancel}
+              className="px-6 py-3 border-2 border-gray-300 bg-white rounded-lg hover:bg-gray-100 transition text-gray-700 font-semibold"
+            >
+              ❌ Hủy
             </button>
           </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </main>
   )
 }
 

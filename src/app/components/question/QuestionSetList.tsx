@@ -686,9 +686,7 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
           </div>
         </div>
 
-        <div className="mt-4 text-sm text-gray-600 flex items-center">
-          Tổng: <strong className="ml-1 text-blue-600">{filteredQuestionSets.length}</strong> bộ câu hỏi
-        </div>
+       
       </div>
 
       {/* Stats Summary - Giống Admin */}

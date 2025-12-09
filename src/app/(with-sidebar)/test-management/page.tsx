@@ -100,6 +100,11 @@ function Page() {
     fetchTests()
   }, [user?.id, showHidden])
 
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, filterStatus, showHidden])
+
   // Kiểm tra quyền truy cập - chỉ hiển thị cho giáo viên
   if (!user) {
     return (
@@ -160,11 +165,6 @@ function Page() {
           return true
       }
     })
-
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [searchTerm, filterStatus, showHidden])
 
   const handleViewTestDetail = async (test: TestConfig) => {
     try {

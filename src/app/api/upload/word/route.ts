@@ -480,9 +480,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Create uploads directory if it doesn't exist
-    const uploadsDir = path.join(process.cwd(), 'uploads', 'word')
-    if (!fs.existsSync(uploadsDir)) {
+    // Use /tmp directory for Vercel serverless environment
+    const uploadsDir = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'uploads', 'word')
+    if (!process.env.VERCEL && !fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true })
     }
 

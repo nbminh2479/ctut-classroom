@@ -1020,7 +1020,17 @@ export default function OnlineClassroomContent() {
           })
 
           if (response.ok) {
-            setSuccessMessage('Xóa bài kiểm tra thành công!')
+            const data = await response.json()
+            
+            // Hiển thị thông báo tùy theo loại kết quả
+            if (data.type === 'deleted') {
+              setSuccessMessage('Xóa bài kiểm tra thành công!')
+            } else if (data.type === 'hidden') {
+              setSuccessMessage(`Bài kiểm tra đã được ẩn vì có ${data.attemptCount} học sinh đã làm bài`)
+            } else {
+              setSuccessMessage(data.message || 'Xóa bài kiểm tra thành công!')
+            }
+            
             setShowSuccessModal(true)
             fetchTests() // Refresh tests list
           } else {
@@ -1029,7 +1039,7 @@ export default function OnlineClassroomContent() {
               isOpen: true,
               type: 'error',
               title: 'Lỗi',
-              message: `Lỗi: ${errorData.error || 'Không thể xóa bài kiểm tra'}`
+              message: `Lỗi: ${errorData.message || 'Không thể xóa bài kiểm tra'}`
             })
           }
         } catch (error) {

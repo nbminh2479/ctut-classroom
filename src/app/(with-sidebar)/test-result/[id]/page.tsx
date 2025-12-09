@@ -166,6 +166,11 @@ interface TestResult {
     partialScore: number
     questionType: string
   }>
+  manualGrades?: Array<{
+    questionIndex: number
+    manualScore?: number
+    teacherComment?: string
+  }>
   questions: Question[]
   allowReview: boolean
 }

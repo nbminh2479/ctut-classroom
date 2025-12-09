@@ -47,6 +47,10 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
   const latestAttempt = student.attempts[student.attempts.length - 1]
   // Các lần làm trước đó
   const previousAttempts = student.attempts.slice(0, -1)
+  
+  // Check if has essay questions and scores not published
+  const hasEssay = (latestAttempt as any)?.hasEssayQuestions
+  const scoresPublished = (latestAttempt as any)?.scoresPublished
 
   return (
     <div className="bg-white border-2 border-gray-200 rounded-xl overflow-hidden">
@@ -67,13 +71,17 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
             {/* Điểm cao nhất */}
             <div className="text-center bg-white px-4 py-2 rounded-lg border border-green-200">
               <div className="text-xs text-gray-600">Điểm cao nhất</div>
-              <div className="text-xl font-bold text-green-600">{highestScore.toFixed(1)}/10</div>
+              <div className="text-xl font-bold text-green-600">
+                {hasEssay && !scoresPublished ? 'Chưa chấm' : `${highestScore.toFixed(1)}/10`}
+              </div>
             </div>
             
             {/* Điểm trung bình */}
             <div className="text-center bg-white px-4 py-2 rounded-lg border border-orange-200">
               <div className="text-xs text-gray-600">Điểm TB</div>
-              <div className="text-xl font-bold text-orange-600">{averageScore.toFixed(1)}/10</div>
+              <div className="text-xl font-bold text-orange-600">
+                {hasEssay && !scoresPublished ? 'Chưa chấm' : `${averageScore.toFixed(1)}/10`}
+              </div>
             </div>
           </div>
         </div>
@@ -116,7 +124,10 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
           <div>
             <div className="text-xs text-gray-600 mb-1">Điểm</div>
             <div className="text-lg font-bold text-gray-800">
-              {latestAttempt.score !== undefined ? `${latestAttempt.score}/10` : '-'}
+              {hasEssay && !scoresPublished 
+                ? 'Chưa chấm' 
+                : latestAttempt.score !== undefined ? `${latestAttempt.score}/10` : '-'
+              }
             </div>
           </div>
           <div>
@@ -165,7 +176,10 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                     <div>
                       <span className="text-gray-600">Điểm: </span>
                       <span className="font-bold text-gray-800">
-                        {attempt.score !== undefined ? `${attempt.score}/10` : '-'}
+                        {hasEssay && !scoresPublished 
+                          ? 'Chưa chấm' 
+                          : attempt.score !== undefined ? `${attempt.score}/10` : '-'
+                        }
                       </span>
                     </div>
                     <div>

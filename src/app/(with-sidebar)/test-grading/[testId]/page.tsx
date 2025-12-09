@@ -176,7 +176,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
   const allGraded = attempts.every(a => !a.hasEssayQuestions || a.isGraded)
 
   return (
-    <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 p-8">
+    <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-6">
@@ -438,6 +438,6 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }

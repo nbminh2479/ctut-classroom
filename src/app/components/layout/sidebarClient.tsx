@@ -64,8 +64,8 @@ export default function SidebarClient() {
         className={`
           ${isOpen ? 'fixed z-50 flex' : 'hidden md:flex'}
           shadow-md bg-blue-800 min-h-screen flex-col
-          overflow-y-auto overflow-x-hidden transition-all
-          ${isOpen ? 'w-60 left-0 top-0' : 'w-20'}
+          overflow-y-auto overflow-x-hidden transition-all flex-shrink-0
+          ${isOpen ? 'w-60 max-w-60 left-0 top-0' : 'w-20 max-w-20'}
         `}
       >
         <div className="flex justify-center items-center h-20">

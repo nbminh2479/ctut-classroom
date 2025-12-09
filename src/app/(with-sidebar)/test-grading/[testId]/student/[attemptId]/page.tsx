@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { MdArrowBack, MdCheckCircle, MdClose, MdImage, MdSave, MdScore } from 'react-icons/md'
+import GlassmorphismModal from '@/app/components/GlassmorphismModal'
 
 interface QuestionAnswer {
   questionIndex: number
@@ -47,6 +48,8 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   const [comments, setComments] = useState<{ [key: number]: string }>({})
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'all' | 'essay' | 'choice'>('essay') // Default to essay for grading
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [modalMessage, setModalMessage] = useState('')
 
   useEffect(() => {
     fetchSubmission()
@@ -126,8 +129,13 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
       })
 
       if (response.ok) {
-        alert('Đã lưu điểm thành công!')
-        router.push(`/test-grading/${testId}`)
+        const result = await response.json()
+        setModalMessage(`Đã lưu điểm thành công! Tổng điểm: ${result.totalScore?.toFixed(2) || calculateTotalScore().toFixed(2)}/10`)
+        setShowSuccessModal(true)
+        // Auto redirect after modal closes
+        setTimeout(() => {
+          router.push(`/test-grading/${testId}`)
+        }, 2000)
       } else {
         const error = await response.json()
         alert('Lỗi khi lưu điểm: ' + error.message)
@@ -533,23 +541,25 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
     : submission.questions
 
   return (
-    <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-6">
-          <button
-            onClick={() => router.push(`/test-grading/${testId}`)}
-            className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4 transition"
-          >
-            <MdArrowBack size={20} />
-            <span>Quay lại danh sách</span>
-          </button>
-          
-          <div className="bg-white rounded-2xl shadow-xl p-6">
-            <h1 className="text-2xl font-bold text-gray-800 mb-2">
-              Chấm bài: {submission.studentName}
-            </h1>
-            <p className="text-gray-600 mb-4">{submission.testTitle}</p>
+    <>
+    <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-4 md:p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
+      <div className="pb-32">
+          <div className="max-w-5xl mx-auto">
+            {/* Header */}
+            <div className="mb-6">
+              <button
+                onClick={() => router.push(`/test-grading/${testId}`)}
+                className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4 transition"
+              >
+                <MdArrowBack size={20} />
+                <span>Quay lại danh sách</span>
+              </button>
+              
+              <div className="bg-white rounded-2xl shadow-xl p-6">
+                <h1 className="text-2xl font-bold text-gray-800 mb-2">
+                  Chấm bài: {submission.studentName}
+                </h1>
+                <p className="text-gray-600 mb-4">{submission.testTitle}</p>
             
             {/* Display violations if any */}
             {submission.warningCount && submission.warningCount > 0 && (
@@ -689,28 +699,34 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           ))}
         </div>
 
-        {/* Save button */}
-        <div className="mt-8 sticky bottom-4 bg-white rounded-xl shadow-2xl p-6 border-2 border-blue-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Tổng điểm cuối cùng</p>
-              <p className="text-3xl font-bold text-blue-600">{calculateTotalScore().toFixed(3)} / 10</p>
-            </div>
-            <button
-              onClick={handleSaveGrades}
-              disabled={saving}
-              className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold text-white transition ${
-                saving
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }`}
-            >
-              <MdSave size={20} />
-              {saving ? 'Đang lưu...' : 'Lưu điểm'}
-            </button>
-          </div>
+        {/* Save Button */}
+        <div className="mt-8 flex justify-center">
+          <button
+            onClick={handleSaveGrades}
+            disabled={saving}
+            className={`flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white transition-all transform hover:scale-105 shadow-lg ${
+              saving
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700'
+            }`}
+          >
+            <MdSave size={24} />
+            {saving ? 'Đang lưu...' : 'Lưu điểm'}
+          </button>
         </div>
-      </div>
+        </div>
+        </div>
+      </main>
+
+      {/* Success Modal */}
+      <GlassmorphismModal
+        isOpen={showSuccessModal}
+        onClose={() => setShowSuccessModal(false)}
+        title="Lưu điểm thành công!"
+        message={modalMessage}
+        type="success"
+        autoClose={2000}
+      />
 
       {/* Image Modal */}
       {selectedImage && (
@@ -728,7 +744,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 Đóng
               </button>
               <a
-                href={selectedImage}
+                href={selectedImage || '#'}
                 download
                 className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg font-medium transition"
               >
@@ -737,7 +753,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
             </div>
             <div className="bg-white rounded-lg p-2 max-w-full max-h-[70vh] overflow-auto">
               <img
-                src={selectedImage}
+                src={selectedImage || ''}
                 alt="Preview"
                 className="max-w-full h-auto"
                 style={{ maxHeight: '65vh' }}
@@ -746,6 +762,6 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
