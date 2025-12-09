@@ -27,7 +27,7 @@ interface QuestionSetListProps {
   teacherName: string
 }
 
-// Helper to convert [IMG:uuid] to <img> tags for display
+// Helper to convert [IMG:uuid] to <img> tags for display and preserve HTML formatting (sup, sub)
 const renderWithImages = (content: string, imageMap?: Record<string, string>) => {
   if (!content) return ''
   
@@ -36,7 +36,7 @@ const renderWithImages = (content: string, imageMap?: Record<string, string>) =>
     return convertIdFormatToImgTag(content, imageMap || {})
   }
   
-  // Already has <img> tags or plain text
+  // Already has <img> tags, <sup>, <sub>, or plain text - return as-is to be rendered with dangerouslySetInnerHTML
   return content
 }
 

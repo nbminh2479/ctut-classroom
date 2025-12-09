@@ -106,10 +106,13 @@ async function parseWordDocument(filePath: string) {
           }
           return alt
         })
+        // Preserve superscript and subscript formatting
+        .replace(/<sup>([^<]+)<\/sup>/g, '<sup>$1</sup>') // Keep superscript tags
+        .replace(/<sub>([^<]+)<\/sub>/g, '<sub>$1</sub>') // Keep subscript tags
         .replace(/<p[^>]*>/g, '\n') // Paragraph breaks
         .replace(/<\/p>/g, '')
         .replace(/<br[^>]*>/g, '\n') // Line breaks
-        .replace(/<[^>]*>/g, '') // Remove other HTML tags
+        .replace(/<(?!\/?(sup|sub)\b)[^>]*>/g, '') // Remove HTML tags except sup/sub
         .replace(/\n+/g, '\n') // Normalize line breaks
         .trim()
       

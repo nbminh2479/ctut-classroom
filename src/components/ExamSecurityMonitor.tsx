@@ -31,6 +31,7 @@ export default function ExamSecurityMonitor({
   const visibilityTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastVisibilityChangeRef = useRef<number>(0)
   const lastViolationTimeRef = useRef<number>(0) // Debounce vi phạm
+  const isFileDialogOpenRef = useRef<boolean>(false) // Track file dialog state
 
   // Load violation count from sessionStorage or initialViolationCount on mount
   useEffect(() => {
@@ -238,6 +239,12 @@ export default function ExamSecurityMonitor({
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
+        // Skip violation if file dialog is open
+        if (isFileDialogOpenRef.current) {
+          console.log('ℹ️ Tab hidden but file dialog is open - skipping violation')
+          return
+        }
+        
         console.log('🚨 Tab switched away or minimized - INSTANT violation')
         
         // Clear any existing timeout
@@ -249,6 +256,9 @@ export default function ExamSecurityMonitor({
         handleTabSwitchViolation()
       } else {
         console.log('✅ Tab returned to focus')
+        
+        // Clear file dialog flag when returning to tab
+        isFileDialogOpenRef.current = false
         
         // Clear timeout if user returns quickly
         if (visibilityTimeoutRef.current) {
@@ -262,6 +272,12 @@ export default function ExamSecurityMonitor({
     }
 
     const handleBlur = () => {
+      // Skip violation if file dialog is open
+      if (isFileDialogOpenRef.current) {
+        console.log('ℹ️ Window lost focus but file dialog is open - skipping violation')
+        return
+      }
+      
       console.log('🚨 Window lost focus (Alt+Tab/Win key) - INSTANT violation')
       
       // Record violation IMMEDIATELY (no delay)
@@ -273,6 +289,9 @@ export default function ExamSecurityMonitor({
     const handleFocus = () => {
       console.log('✅ Window regained focus')
       
+      // Clear file dialog flag
+      isFileDialogOpenRef.current = false
+      
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)
         visibilityTimeoutRef.current = null
@@ -281,14 +300,43 @@ export default function ExamSecurityMonitor({
       requestFullscreen()
     }
 
+    // Track file input interactions
+    const handleFileInputClick = (e: Event) => {
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
+        console.log('📁 File input clicked - marking file dialog as open')
+        isFileDialogOpenRef.current = true
+        
+        // Reset flag after 30 seconds (in case dialog is closed without selection)
+        setTimeout(() => {
+          if (isFileDialogOpenRef.current) {
+            console.log('📁 File dialog timeout - resetting flag')
+            isFileDialogOpenRef.current = false
+          }
+        }, 30000)
+      }
+    }
+
+    const handleFileInputChange = (e: Event) => {
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
+        console.log('📁 File selected or dialog closed - clearing flag')
+        isFileDialogOpenRef.current = false
+      }
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleBlur)
     window.addEventListener('focus', handleFocus)
+    document.addEventListener('click', handleFileInputClick, true) // Capture phase
+    document.addEventListener('change', handleFileInputChange, true)
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('blur', handleBlur)
       window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('click', handleFileInputClick, true)
+      document.removeEventListener('change', handleFileInputChange, true)
       
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)

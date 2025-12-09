@@ -137,6 +137,19 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               })}
               placeholder="Nhập nội dung câu hỏi... (Có thể sử dụng ký hiệu toán học)"
             />
+            {/* Preview panel to show how HTML will render */}
+            {(editedQuestion.questionText || editedQuestion.question) && 
+             ((editedQuestion.questionText || editedQuestion.question || '').includes('<sup>') || 
+              (editedQuestion.questionText || editedQuestion.question || '').includes('<sub>') || 
+              (editedQuestion.questionText || editedQuestion.question || '').includes('<img')) && (
+              <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-xs font-semibold text-blue-700 mb-1">👁️ Preview:</p>
+                <div 
+                  className="text-sm text-gray-800"
+                  dangerouslySetInnerHTML={{ __html: editedQuestion.questionText || editedQuestion.question || '' }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Edit Image */}

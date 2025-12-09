@@ -30,63 +30,75 @@ const ImageModal = ({ src, alt, onClose }: { src: string; alt: string; onClose: 
   )
 }
 
-// 🖼️ Utility function to render content with GridFS images
+// 🖼️ Utility function to render content with GridFS images and formatting (superscript, subscript)
 const renderContentWithImages = (content: string | any, onImageClick?: (src: string, alt: string) => void) => {
   if (!content) return 'Chưa có câu trả lời'
   
   // If it's not a string, convert to string
   const textContent = typeof content === 'string' ? content : JSON.stringify(content)
   
-  // Check if content contains HTML img tags
-  if (textContent.includes('<img')) {
-    // Parse and render HTML content with images
-    const imgRegex = /<img[^>]+src="([^"]*)"[^>]*>/gi
-    const parts = []
-    let lastIndex = 0
-    let match
+  // Check if content contains HTML tags (img, sup, sub)
+  if (textContent.includes('<img') || textContent.includes('<sup>') || textContent.includes('<sub>')) {
+    // For content with images that need click handlers, parse manually
+    if (textContent.includes('<img') && onImageClick) {
+      const imgRegex = /<img[^>]+src="([^"]*)"[^>]*>/gi
+      const parts = []
+      let lastIndex = 0
+      let match
 
-    while ((match = imgRegex.exec(textContent)) !== null) {
-      // Add text before the image
-      if (match.index > lastIndex) {
-        const textBefore = textContent.substring(lastIndex, match.index)
-        if (textBefore.trim()) {
+      while ((match = imgRegex.exec(textContent)) !== null) {
+        // Add text before the image (preserve HTML tags like sup/sub)
+        if (match.index > lastIndex) {
+          const textBefore = textContent.substring(lastIndex, match.index)
+          if (textBefore.trim()) {
+            parts.push(
+              <span 
+                key={`text-${lastIndex}`} 
+                className="mr-2"
+                dangerouslySetInnerHTML={{ __html: textBefore }}
+              />
+            )
+          }
+        }
+
+        // Add the image with responsive sizing
+        const imgSrc = match[1]
+        parts.push(
+          <img
+            key={`img-${match.index}`}
+            src={imgSrc}
+            alt="Answer Image"
+            className="inline-block max-w-full sm:max-w-xs h-auto rounded border shadow-sm my-1 mr-2 cursor-pointer hover:opacity-80 transition"
+            style={{ maxHeight: '120px' }}
+            onClick={() => onImageClick && onImageClick(imgSrc, 'Answer Image')}
+            onError={(e) => {
+              console.error('Failed to load image:', imgSrc)
+              ;(e.target as HTMLImageElement).style.display = 'none'
+            }}
+          />
+        )
+
+        lastIndex = match.index + match[0].length
+      }
+
+      // Add remaining text (preserve HTML tags like sup/sub)
+      if (lastIndex < textContent.length) {
+        const remainingText = textContent.substring(lastIndex)
+        if (remainingText.trim()) {
           parts.push(
-            <span key={`text-${lastIndex}`} className="mr-2">
-              {textBefore}
-            </span>
+            <span 
+              key={`text-${lastIndex}`}
+              dangerouslySetInnerHTML={{ __html: remainingText }}
+            />
           )
         }
       }
 
-      // Add the image with responsive sizing
-      const imgSrc = match[1]
-      parts.push(
-        <img
-          key={`img-${match.index}`}
-          src={imgSrc}
-          alt="Answer Image"
-          className="inline-block max-w-full sm:max-w-xs h-auto rounded border shadow-sm my-1 mr-2 cursor-pointer hover:opacity-80 transition"
-          style={{ maxHeight: '120px' }}
-          onClick={() => onImageClick && onImageClick(imgSrc, 'Answer Image')}
-          onError={(e) => {
-            console.error('Failed to load image:', imgSrc)
-            ;(e.target as HTMLImageElement).style.display = 'none'
-          }}
-        />
-      )
-
-      lastIndex = match.index + match[0].length
+      return parts.length > 0 ? <div className="flex flex-wrap items-center">{parts}</div> : textContent
     }
-
-    // Add remaining text
-    if (lastIndex < textContent.length) {
-      const remainingText = textContent.substring(lastIndex)
-      if (remainingText.trim()) {
-        parts.push(<span key={`text-${lastIndex}`}>{remainingText}</span>)
-      }
-    }
-
-    return parts.length > 0 ? <div className="flex flex-wrap items-center">{parts}</div> : textContent
+    
+    // For content without click handlers, use dangerouslySetInnerHTML directly
+    return <div dangerouslySetInnerHTML={{ __html: textContent }} />
   }
 
   // Return plain text

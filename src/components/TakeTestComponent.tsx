@@ -5,89 +5,38 @@ import TestSubmissionResult from './TestSubmissionResult'
 import GlassModal from '../app/components/common/GlassModal'
 import ExamSecurityMonitor from './ExamSecurityMonitor'
 
-// 🖼️ Utility function to render HTML content with images (GridFS + Base64 support)
+// 🖼️ Utility function to render HTML content with images (GridFS + Base64 support) and formatting (superscript, subscript)
 const renderHTMLContent = (content: string) => {
   if (!content) return null;
   
-  // Parse img tags and convert to React elements
-  const imgRegex = /<img\s+([^>]*?)>/gi;
-  const parts = [];
-  let lastIndex = 0;
-  let match;
-
-  while ((match = imgRegex.exec(content)) !== null) {
-    // Add text before the image
-    if (match.index > lastIndex) {
-      const textBefore = content.substring(lastIndex, match.index);
-      if (textBefore.trim()) {
-        parts.push(<span key={`text-${lastIndex}`}>{textBefore}</span>);
+  // If content contains HTML tags (img, sup, sub), use dangerouslySetInnerHTML for proper rendering
+  if (content.includes('<img') || content.includes('<sup>') || content.includes('<sub>')) {
+    // Process images for GridFS error handling
+    let processedContent = content;
+    
+    // Add responsive classes to images
+    processedContent = processedContent.replace(
+      /<img([^>]*)>/gi,
+      (match, attrs) => {
+        // Check if it already has style
+        if (!attrs.includes('style=')) {
+          return `<img${attrs} style="max-width:100%; max-height:200px; height:auto;" class="rounded-lg border shadow-sm my-2">`;
+        }
+        return match;
       }
-    }
-
-    // Parse img attributes
-    const imgTag = match[0];
-    const srcMatch = /src="([^"]*)"/.exec(imgTag);
-    const altMatch = /alt="([^"]*)"/.exec(imgTag);
-
-    if (srcMatch) {
-      const src = srcMatch[1];
-      
-      // Determine image source type and handle accordingly
-      let imageSrc = src;
-      let loadingProps = {};
-      
-      if (src.startsWith('/api/images/')) {
-        // GridFS image - add loading and error handling
-        loadingProps = {
-          loading: 'lazy' as const,
-          onError: (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-            console.error('❌ Failed to load GridFS image:', src);
-            // Optionally set a fallback image
-            // (e.target as HTMLImageElement).src = '/placeholder-image.png';
-          },
-          onLoad: () => {
-            console.log('✅ GridFS image loaded:', src);
-          }
-        };
-      } else if (src.startsWith('data:image/')) {
-        // Base64 image - no special handling needed
-        console.log('📷 Rendering base64 image');
-      } else {
-        // Regular URL image
-        loadingProps = {
-          loading: 'lazy' as const
-        };
-      }
-
-      parts.push(
-        <img
-          key={`img-${match.index}`}
-          src={imageSrc}
-          alt={altMatch ? altMatch[1] : 'Image'}
-          className="max-w-full h-auto rounded-lg border shadow-sm my-2"
-          style={{ maxHeight: '200px' }}
-          {...loadingProps}
-        />
-      );
-    }
-
-    lastIndex = match.index + match[0].length;
+    );
+    
+    return (
+      <div 
+        className="space-y-2"
+        style={{ pointerEvents: 'none' }}
+        dangerouslySetInnerHTML={{ __html: processedContent }}
+      />
+    );
   }
-
-  // Add remaining text
-  if (lastIndex < content.length) {
-    const remainingText = content.substring(lastIndex);
-    if (remainingText.trim()) {
-      parts.push(<span key={`text-${lastIndex}`}>{remainingText}</span>);
-    }
-  }
-
-  // If no images found, return the original text
-  if (parts.length === 0) {
-    return <span>{content}</span>;
-  }
-
-  return <div className="space-y-2">{parts}</div>;
+  
+  // For plain text content, return as-is
+  return <span>{content}</span>;
 };
 
 interface TakeTestProps {
@@ -680,8 +629,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => (
-              <label
+              <div
                 key={answerIndex}
+                onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
                 className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
                   currentAnswer === question.answers[answerIndex]
                     ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-400 shadow-md'
@@ -702,9 +652,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   name={`question-${questionIndex}`}
                   value={answerIndex}
                   checked={currentAnswer === question.answers[answerIndex]}
-                  onChange={() => {
-                    handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex);
-                  }}
+                  onChange={() => {}}
                   className="hidden"
                 />
                 <div className="flex-1 text-gray-800 select-none font-medium">
@@ -713,7 +661,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   </span>
                   {renderHTMLContent(question.answers[answerIndex])}
                 </div>
-              </label>
+              </div>
             ))}
             </div>
           </div>
@@ -747,8 +695,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => (
-              <label
+              <div
                 key={answerIndex}
+                onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
                 className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
                   Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
                     ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-400 shadow-md'
@@ -770,9 +719,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   type="checkbox"
                   value={answerIndex}
                   checked={Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])}
-                  onChange={() => {
-                    handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex);
-                  }}
+                  onChange={() => {}}
                   className="hidden"
                 />
                 <div className="flex-1 text-gray-800 select-none font-medium">
@@ -781,7 +728,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   </span>
                   {renderHTMLContent(question.answers[answerIndex])}
                 </div>
-              </label>
+              </div>
             ))}
             </div>
           </div>
@@ -1125,8 +1072,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => (
-                <label
+                <div
                   key={answerIndex}
+                  onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
                   className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
                     currentAnswer === answerIndex.toString()
                       ? 'bg-blue-50 border-blue-300'
@@ -1138,13 +1086,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     name={`question-${currentQuestionIndex}`}
                     value={answerIndex}
                     checked={currentAnswer === currentQuestion.answers[answerIndex]}
-                    onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
+                    onChange={() => {}}
                     className="mt-1"
                   />
                   <div className="flex-1 text-gray-800">
                     {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
                   </div>
-                </label>
+                </div>
               ))}
             </div>
           </div>
@@ -1175,8 +1123,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
               ).map((answerIndex: number) => (
-                <label
+                <div
                   key={answerIndex}
+                  onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
                   className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
                     Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
                       ? 'bg-green-50 border-green-300'
@@ -1187,13 +1136,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     type="checkbox"
                     value={answerIndex}
                     checked={Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])}
-                    onChange={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
+                    onChange={() => {}}
                     className="mt-1"
                   />
                   <div className="flex-1 text-gray-800">
                     {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
                   </div>
-                </label>
+                </div>
               ))}
             </div>
           </div>

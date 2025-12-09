@@ -24,7 +24,7 @@ interface ClassifiedQuestions {
   hard: Question[]
 }
 
-// Helper function to render content with images
+// Helper function to render content with images and formatting (superscript, subscript)
 const renderContentWithImages = (content: string, imageMap?: Record<string, string>) => {
   if (!content) return content
   
@@ -34,8 +34,8 @@ const renderContentWithImages = (content: string, imageMap?: Record<string, stri
     return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
   }
   
-  // Check if content already has <img> tags
-  if (content.includes('<img')) {
+  // Check if content already has HTML tags (img, sup, sub)
+  if (content.includes('<img') || content.includes('<sup>') || content.includes('<sub>')) {
     return <div dangerouslySetInnerHTML={{ __html: content }} />
   }
   
