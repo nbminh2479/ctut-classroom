@@ -33,6 +33,24 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { searchParams } = new URL(request.url)
     const { id } = await params
     const testId = id
@@ -45,6 +63,11 @@ export async function GET(
         { error: 'testId and teacherId are required' },
         { status: 400 }
       )
+    }
+
+    // Kiểm tra teacherId phải khớp với user đang đăng nhập
+    if (currentUser.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot export other teacher data' }, { status: 403 })
     }
 
     const db = await connectDB()

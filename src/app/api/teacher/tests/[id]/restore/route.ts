@@ -7,6 +7,24 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
     console.log('Restoring test with ID:', id)
     
@@ -15,6 +33,17 @@ export async function POST(
     }
 
     const db = await connectDB()
+    
+    // Kiểm tra test có phải của giáo viên này không
+    const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
+    
+    if (!test) {
+      return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only restore your own tests' }, { status: 403 })
+    }
     
     // Khôi phục bài kiểm tra bị ẩn
     const result = await db.collection('test').updateOne(

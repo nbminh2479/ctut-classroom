@@ -17,6 +17,24 @@ export async function POST(
   { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { testId } = await params
     const { attemptId, questionId, manualScore, teacherComment } = await request.json()
 
@@ -36,6 +54,15 @@ export async function POST(
 
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
+
+    // Kiểm tra test có phải của giáo viên này không
+    const test = await db.collection('test').findOne({ _id: new ObjectId(testId) })
+    if (!test) {
+      return NextResponse.json({ error: 'Test not found' }, { status: 404 })
+    }
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only grade your own tests' }, { status: 403 })
+    }
 
     // Find the test attempt
     const attempt = await db.collection('testAttempt').findOne({
@@ -103,6 +130,14 @@ export async function POST(
       }
     })
 
+    // Kiểm tra xem tất cả câu tự luận đã được chấm chưa
+    const allEssayGraded = updatedAnswers
+      .filter((answer: any) => answer.questionType === 'WRITING')
+      .every((answer: any) => answer.manualScore !== undefined && answer.manualScore !== null)
+
+    // Nếu tất cả câu tự luận đã được chấm, tự động publish điểm
+    const shouldPublishScores = allEssayGraded && updatedAnswers.some((answer: any) => answer.questionType === 'WRITING')
+
     // Update the attempt in database
     const updateResult = await db.collection('testAttempt').updateOne(
       { _id: new ObjectId(attemptId) },
@@ -111,6 +146,8 @@ export async function POST(
           answers: updatedAnswers,
           detailedResults: updatedDetailedResults,
           score: totalScore,
+          scoresPublished: shouldPublishScores || attempt.scoresPublished || false, // Auto publish khi chấm xong hoặc giữ nguyên nếu đã publish
+          publishedAt: shouldPublishScores && !attempt.scoresPublished ? new Date() : attempt.publishedAt,
           updatedAt: new Date()
         }
       }
@@ -126,7 +163,9 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: 'Manual grading saved successfully',
-      newTotalScore: totalScore
+      newTotalScore: totalScore,
+      scoresPublished: shouldPublishScores || attempt.scoresPublished || false,
+      allEssayGraded: allEssayGraded
     })
 
   } catch (error) {

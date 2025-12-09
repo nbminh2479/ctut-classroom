@@ -40,6 +40,24 @@ export async function GET(request: NextRequest) {
 // POST - Create new classroom
 export async function POST(request: NextRequest) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const body = await request.json()
     const { name, subject, description, teacherId, teacherName, academicYear, semester } = body
 
@@ -48,6 +66,11 @@ export async function POST(request: NextRequest) {
         { message: 'Name, subject, and teacher ID are required' },
         { status: 400 }
       )
+    }
+
+    // Kiểm tra teacherId phải khớp với user đang đăng nhập
+    if (currentUser.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot create classroom for other teachers' }, { status: 403 })
     }
 
     if (!academicYear || !semester) {

@@ -53,7 +53,8 @@ export function middleware(request: NextRequest) {
 
     // Kiểm tra role-based access
     try {
-      const user = JSON.parse(authCookie.value)
+      const cookieValue = decodeURIComponent(authCookie.value)
+      const user = JSON.parse(cookieValue)
       
       // Nếu là route chỉ dành cho admin mà user không phải admin
       if (isAdminOnlyRoute && user.role !== 'admin') {

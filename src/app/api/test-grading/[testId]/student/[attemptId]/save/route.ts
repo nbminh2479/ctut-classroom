@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import clientPromise from '@/lib/mongodb'
-import { compare2AAnswers } from '@/lib/answerImageId'
+import { compare2AAnswers, compareAnswersWithImageMap } from '@/lib/answerImageId'
 
 export async function POST(
   request: Request,
@@ -70,7 +70,12 @@ export async function POST(
           const score = partialScore * questionPoints
           autoGradedScore += score
         } else {
-          isCorrect = String(studentAnswer) === String(question.correctAnswer)
+          // Use compareAnswersWithImageMap for image-based answers
+          isCorrect = compareAnswersWithImageMap(
+            String(studentAnswer || ''),
+            String(question.correctAnswer || ''),
+            question.imageMap // Pass imageMap from question
+          )
           partialScore = isCorrect ? 1 : 0
           const score = partialScore * questionPoints
           autoGradedScore += score
@@ -112,20 +117,59 @@ export async function POST(
     // Total score
     const totalScore = autoGradedScore + manualGradedScore
 
+    // Check if all essay questions have been graded
+    const essayQuestions = questionsList.filter((q: any) => {
+      const type = (q.type || q.questionType || '').toUpperCase()
+      return type === 'WRITING' || type === 'FORM'
+    })
+    
+    // All essay questions are graded if each has a grade entry
+    const allEssayGraded = essayQuestions.every((q: any, idx: number) => {
+      // Find the actual question index in the full questions list
+      const questionIndex = questionsList.indexOf(q)
+      return grades.some((g: any) => g.questionIndex === questionIndex)
+    })
+
+    // Auto-publish scores if all essay questions are graded
+    const shouldPublish = essayQuestions.length > 0 ? allEssayGraded : true
+
+    // Determine the attempt index in the attempts object
+    const attemptNumber = attempt.attemptCount || attempt.attemptNumber || 1
+    const attemptIndex = attemptNumber - 1 // 0-indexed
+
+    // Prepare update operations
+    const updateFields: any = {
+      manualGrades: grades,
+      detailedResults: detailedResults,
+      autoGradedScore,
+      manualGradedScore,
+      totalScore,
+      score: totalScore,
+      isGraded: true,
+      gradedAt: new Date(),
+      scoresPublished: shouldPublish,
+      publishedAt: shouldPublish ? new Date() : null
+    }
+
+    // Also update the corresponding attempt in the attempts object
+    const attemptsUpdateFields: any = {}
+    attemptsUpdateFields[`attempts.${attemptIndex}.manualGrades`] = grades
+    attemptsUpdateFields[`attempts.${attemptIndex}.detailedResults`] = detailedResults
+    attemptsUpdateFields[`attempts.${attemptIndex}.autoGradedScore`] = autoGradedScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.manualGradedScore`] = manualGradedScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.totalScore`] = totalScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.score`] = totalScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.isGraded`] = true
+    attemptsUpdateFields[`attempts.${attemptIndex}.gradedAt`] = new Date()
+
+    // Merge both updates
+    Object.assign(updateFields, attemptsUpdateFields)
+
     // Update the attempt with manual grades and detailedResults
     const updateResult = await db.collection('testAttempt').updateOne(
       { _id: new ObjectId(attemptId) },
       {
-        $set: {
-          manualGrades: grades,
-          detailedResults: detailedResults, // Update detailedResults for score tracking
-          autoGradedScore,
-          manualGradedScore,
-          totalScore,
-          score: totalScore, // Update main score field
-          isGraded: true,
-          gradedAt: new Date()
-        }
+        $set: updateFields
       }
     )
 

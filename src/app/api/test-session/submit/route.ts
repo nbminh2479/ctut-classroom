@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, ObjectId } from 'mongodb'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
-import { compareAnswers, compare2AAnswers, convertAnswerToIdFormat } from '@/lib/answerImageId'
+import { compareAnswers, compare2AAnswers, compareAnswersWithImageMap, convertAnswerToIdFormat } from '@/lib/answerImageId'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -329,7 +329,12 @@ export async function POST(request: NextRequest) {
       // Handle 1A (single choice) - standard string comparison
       else {
         if (typeof studentAnswer === 'string' && typeof correctAnswer === 'string') {
-          isCorrect = compareAnswers(studentAnswer, correctAnswer)
+          // Use compareAnswersWithImageMap to handle image-based answers
+          isCorrect = compareAnswersWithImageMap(
+            studentAnswer,
+            correctAnswer,
+            question.imageMap // Pass imageMap from question
+          )
         } else {
           isCorrect = false
         }
@@ -407,6 +412,7 @@ export async function POST(request: NextRequest) {
       type: q.type,
       answers: q.answers, // Danh sách đáp án (đã shuffle)
       correctAnswer: q.correctAnswer,
+      imageMap: q.imageMap, // THÊM IMAGEMAP ĐỂ CHẤM ĐIỂM ĐÚNG
       points: q.points || 0, // THÊM ĐIỂM SỐ
       image: q.image
     }))

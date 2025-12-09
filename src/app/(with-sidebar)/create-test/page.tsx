@@ -1,11 +1,20 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
+import { useRouter } from 'next/navigation'
 import CreateTestButton from '@/app/components/test/createTestButton'
 
 function Page() {
   const { user } = useAuth()
+  const router = useRouter()
+
+  // Kiểm tra quyền truy cập - chỉ giáo viên mới được tạo test
+  useEffect(() => {
+    if (user && user.role !== 'teacher') {
+      router.push('/dashboard')
+    }
+  }, [user, router])
 
   // Authentication modal - similar to dashboard
   if (!user) {

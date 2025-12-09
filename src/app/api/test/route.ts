@@ -1,10 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { validateTeacherAccess } from '@/lib/auth'
 
 // POST - Tạo bài kiểm tra mới
 export async function POST(request: NextRequest) {
   try {
+    // Kiểm tra authentication và role
+    const authResult = validateTeacherAccess(request)
+    if (!authResult.valid) {
+      return NextResponse.json({ message: authResult.error }, { status: authResult.status })
+    }
+    const currentUser = authResult.user!
+
     const body = await request.json()
     const { 
       title, 
@@ -45,6 +53,11 @@ export async function POST(request: NextRequest) {
     console.log('- Questions count:', questions?.length)
     console.log('- CreatedBy:', createdBy)
     console.log('- ClassroomId:', classroomId, '(type:', typeof classroomId, ')')
+
+    // Kiểm tra createdBy phải khớp với user đang đăng nhập
+    if (createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - Cannot create test for other users' }, { status: 403 })
+    }
 
     if (!title || !password || !duration || !createdBy) {
       console.log('Missing required fields:', {

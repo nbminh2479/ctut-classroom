@@ -191,6 +191,24 @@ export async function GET(request: NextRequest) {
 // POST - Tạo question set mới từ file Excel hoặc dữ liệu JSON
 export async function POST(request: NextRequest) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const contentType = request.headers.get('content-type') || ''
     
     // Xử lý theo loại content

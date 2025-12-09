@@ -1,13 +1,31 @@
 import { NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import clientPromise from '@/lib/mongodb'
-import { compare2AAnswers } from '@/lib/answerImageId'
+import { compare2AAnswers, compareAnswersWithImageMap } from '@/lib/answerImageId'
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ testId: string; attemptId: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { testId, attemptId } = await params
     const client = await clientPromise
     const db = client.db('CTUT-TEST')
@@ -34,6 +52,11 @@ export async function GET(
         { message: 'Không tìm thấy bài kiểm tra' },
         { status: 404 }
       )
+    }
+
+    // Kiểm tra test có phải của giáo viên này không
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only grade your own tests' }, { status: 403 })
     }
 
     // Fetch user info
@@ -76,8 +99,12 @@ export async function GET(
           isCorrect = JSON.stringify(sortedCorrect) === JSON.stringify(sortedStudent)
           autoScore = isCorrect ? questionPoints : 0
         } else {
-          // Single correct answer
-          isCorrect = String(studentAnswer) === String(question.correctAnswer)
+          // Single correct answer - use compareAnswersWithImageMap for image support
+          isCorrect = compareAnswersWithImageMap(
+            String(studentAnswer || ''),
+            String(question.correctAnswer || ''),
+            question.imageMap // Use imageMap from question
+          )
           autoScore = isCorrect ? questionPoints : 0
         }
       }

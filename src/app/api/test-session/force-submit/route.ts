@@ -6,6 +6,24 @@ const client = new MongoClient(process.env.MONGODB_URI as string)
 
 export async function POST(request: NextRequest) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { sessionId, studentId, testId, teacherId, reason } = await request.json()
 
     if (!sessionId || !studentId || !testId || !teacherId) {
@@ -13,6 +31,11 @@ export async function POST(request: NextRequest) {
         error: 'Missing required fields',
         message: 'Thiếu thông tin cần thiết'
       }, { status: 400 })
+    }
+
+    // Kiểm tra teacherId phải khớp với user đang đăng nhập
+    if (currentUser.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot force submit for other teachers' }, { status: 403 })
     }
 
     await client.connect()

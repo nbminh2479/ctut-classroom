@@ -43,7 +43,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   const [submission, setSubmission] = useState<StudentSubmission | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [scores, setScores] = useState<{ [key: number]: number }>({})
+  const [scores, setScores] = useState<{ [key: number]: number | string }>({})
   const [comments, setComments] = useState<{ [key: number]: string }>({})
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'all' | 'essay' | 'choice'>('essay') // Default to essay for grading
@@ -86,10 +86,17 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   }
 
   const handleScoreChange = (questionIndex: number, value: string) => {
-    const numValue = parseFloat(value) || 0
+    // Cho phép xóa hoàn toàn (empty string)
+    if (value === '') {
+      setScores(prev => ({ ...prev, [questionIndex]: 0 }))
+      return
+    }
+    
+    const numValue = parseFloat(value)
     const question = submission?.questions.find(q => q.questionIndex === questionIndex)
     
-    if (question && numValue >= 0 && numValue <= question.questionPoints) {
+    // Chỉ chặn số âm và số vượt quá max points
+    if (question && !isNaN(numValue) && numValue >= 0 && numValue <= question.questionPoints) {
       setScores(prev => ({ ...prev, [questionIndex]: numValue }))
     }
   }
@@ -140,7 +147,8 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
     
     submission.questions.forEach(q => {
       if (q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM') {
-        total += scores[q.questionIndex] || 0
+        const score = scores[q.questionIndex]
+        total += (typeof score === 'number' ? score : parseFloat(score) || 0)
       }
     })
     
@@ -317,22 +325,53 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 Điểm:
               </label>
               <input
-                type="number"
-                step="0.25"
-                min="0"
-                max={question.questionPoints}
-                value={scores[question.questionIndex] ?? 0}
-                onChange={(e) => handleScoreChange(question.questionIndex, e.target.value)}
+                type="text"
+                inputMode="decimal"
+                value={scores[question.questionIndex] ?? ''}
+                onChange={(e) => {
+                  const value = e.target.value
+                  
+                  // Cho phép xóa hoàn toàn
+                  if (value === '') {
+                    setScores(prev => ({ ...prev, [question.questionIndex]: '' }))
+                    return
+                  }
+                  
+                  // Thay dấu phẩy thành dấu chấm
+                  const cleanValue = value.replace(',', '.')
+                  
+                  // Kiểm tra max điểm có phải số nguyên không
+                  const isIntegerMax = Number.isInteger(question.questionPoints)
+                  
+                  // Nếu max là số nguyên, chỉ cho nhập số nguyên
+                  // Nếu max là số thập phân, cho nhập số thập phân
+                  const pattern = isIntegerMax ? /^\d*$/ : /^\d*\.?\d*$/
+                  
+                  if (!pattern.test(cleanValue)) {
+                    return // Không update nếu không hợp lệ
+                  }
+                  
+                  // Update giá trị text ngay lập tức
+                  setScores(prev => ({ ...prev, [question.questionIndex]: cleanValue }))
+                }}
                 onBlur={(e) => {
-                  // Validate on blur
-                  const val = parseFloat(e.target.value)
-                  if (isNaN(val) || val < 0) {
-                    handleScoreChange(question.questionIndex, '0')
-                  } else if (val > question.questionPoints) {
-                    handleScoreChange(question.questionIndex, question.questionPoints.toString())
+                  // Khi blur, validate và chuyển về số
+                  const value = e.target.value.replace(',', '.')
+                  const numValue = parseFloat(value)
+                  
+                  if (value === '' || isNaN(numValue) || numValue < 0) {
+                    setScores(prev => ({ ...prev, [question.questionIndex]: 0 }))
+                  } else if (numValue > question.questionPoints) {
+                    setScores(prev => ({ ...prev, [question.questionIndex]: question.questionPoints }))
+                  } else {
+                    // Làm tròn nếu max là số nguyên
+                    const finalValue = Number.isInteger(question.questionPoints) 
+                      ? Math.round(numValue) 
+                      : numValue
+                    setScores(prev => ({ ...prev, [question.questionIndex]: finalValue }))
                   }
                 }}
-                className="w-16 px-2 py-1 border border-orange-300 rounded focus:ring-1 focus:ring-orange-500 focus:border-orange-500 font-semibold text-center"
+                className="w-20 px-2 py-1 border border-orange-300 rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold text-center"
                 placeholder="0"
               />
               <span className="text-sm text-gray-500">/</span>
@@ -546,7 +585,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
               <div className="bg-orange-50 rounded-lg p-3">
                 <p className="text-xs text-orange-600">Tự luận</p>
                 <p className="text-xl font-bold text-orange-700">
-                  {Object.values(scores).reduce((a, b) => a + b, 0).toFixed(3)}đ
+                  {Object.values(scores).reduce((a: number, b) => a + (typeof b === 'number' ? b : parseFloat(b as string) || 0), 0).toFixed(3)}đ
                 </p>
               </div>
               <div className="bg-green-50 rounded-lg p-3">

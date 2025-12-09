@@ -94,6 +94,24 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
     const body = await request.json()
 
@@ -304,16 +322,39 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher hoặc admin
+    if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
+      return NextResponse.json({ message: 'Forbidden - Teacher or Admin access only' }, { status: 403 })
+    }
+
     const { id } = await params
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
-    const isAdmin = searchParams.get('isAdmin') === 'true'
+    const isAdmin = currentUser.role === 'admin'
 
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(
         { message: 'ID không hợp lệ' },
         { status: 400 }
       )
+    }
+
+    // Kiểm tra teacherId phải khớp với user đang đăng nhập (trừ admin)
+    if (!isAdmin && currentUser.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot delete other teacher data' }, { status: 403 })
     }
 
     const db = await connectDB()

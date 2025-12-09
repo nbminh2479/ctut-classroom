@@ -17,6 +17,14 @@ function NewTestContent() {
   const { user } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
+
+  // Kiểm tra quyền truy cập - chỉ giáo viên mới được tạo test
+  useEffect(() => {
+    if (user && user.role !== 'teacher') {
+      router.push('/dashboard')
+    }
+  }, [user, router])
+
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
   const [currentStep, setCurrentStep] = useState<'upload' | 'points' | 'config'>('upload')

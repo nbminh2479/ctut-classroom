@@ -156,6 +156,57 @@ export function compareAnswers(answer1: string, answer2: string): boolean {
   return normalized1 === normalized2
 }
 
+// Compare answers WITH imageMap from question (for test grading)
+// This handles the case where student answer has EMBEDDED_IMAGE_xxx
+// and correct answer has <img src="/api/images/..."> with matching imageMap
+export function compareAnswersWithImageMap(
+  studentAnswer: string,
+  correctAnswer: string,
+  questionImageMap?: Record<string, string>
+): boolean {
+  if (!studentAnswer || !correctAnswer) return false
+  
+  const hasImgStudent = studentAnswer.includes('[IMG:')
+  const hasImgCorrect = correctAnswer.includes('<img') || correctAnswer.includes('[IMG:')
+  
+  // If both have images and question has imageMap
+  if (hasImgStudent && hasImgCorrect && questionImageMap) {
+    // Parse student answer to get EMBEDDED_IMAGE IDs
+    const parsedStudent = parseAnswerFormat(studentAnswer)
+    
+    // Parse correct answer
+    let normalizedCorrect = correctAnswer
+    if (correctAnswer.includes('<img')) {
+      const { formatted } = convertAnswerToIdFormat(correctAnswer)
+      normalizedCorrect = formatted
+    }
+    const parsedCorrect = parseAnswerFormat(normalizedCorrect)
+    
+    // Compare text
+    const textMatch = parsedStudent.text.toLowerCase().trim() === parsedCorrect.text.toLowerCase().trim()
+    
+    // Compare images by checking if student's EMBEDDED_IMAGE IDs exist in questionImageMap
+    if (parsedStudent.imageIds.length !== parsedCorrect.imageIds.length) {
+      return false
+    }
+    
+    // For pure image answers (no text), check if all student image IDs are in the imageMap
+    if (parsedStudent.text === '' && parsedCorrect.text === '') {
+      // All student image IDs must exist in questionImageMap
+      const allImagesValid = parsedStudent.imageIds.every(imgId => {
+        return questionImageMap.hasOwnProperty(imgId)
+      })
+      return allImagesValid && parsedStudent.imageIds.length === parsedCorrect.imageIds.length
+    }
+    
+    // For answers with text + images
+    return textMatch && parsedStudent.imageIds.length === parsedCorrect.imageIds.length
+  }
+  
+  // Fallback to regular comparison
+  return compareAnswers(studentAnswer, correctAnswer)
+}
+
 // Compare arrays for 2A questions and calculate partial score
 // Returns: { isCorrect: boolean, score: number }
 // score: 0 (wrong), 0.5 (1/2 correct), 1 (all correct)

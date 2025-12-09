@@ -8,6 +8,25 @@ export async function GET(
 ) {
   try {
     const { id } = await params
+    
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     // console.log('=== GET TEST DETAILS ===')
     // console.log('Fetching test details for ID:', id)
     // console.log('ID type:', typeof id)
@@ -28,6 +47,11 @@ export async function GET(
     if (!test) {
       console.log('Test not found with ID:', id)
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    // Kiểm tra test có phải của giáo viên này không
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only view your own tests' }, { status: 403 })
     }
 
     // Lấy danh sách attempt của bài kiểm tra này (chỉ lấy attempt có ý nghĩa)
@@ -170,6 +194,24 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
     // console.log('Updating test with ID:', id)
     
@@ -192,6 +234,17 @@ export async function PUT(
     }
 
     const db = await connectDB()
+    
+    // Kiểm tra test có phải của giáo viên này không
+    const existingTest = await db.collection('test').findOne({ _id: new ObjectId(id) })
+    
+    if (!existingTest) {
+      return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    if (existingTest.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only update your own tests' }, { status: 403 })
+    }
     
     // Cập nhật test
     const result = await db.collection('test').updateOne(
@@ -241,8 +294,26 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
-    // console.log('Deleting/hiding test with ID:', id)
+    console.log('Deleting test with ID:', id)
     
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
@@ -255,6 +326,11 @@ export async function DELETE(
     
     if (!test) {
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
+    }
+
+    // Kiểm tra test có phải của giáo viên này không
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only delete your own tests' }, { status: 403 })
     }
 
     // Kiểm tra xem có học sinh nào (không phải giáo viên tạo bài) đã làm bài này chưa

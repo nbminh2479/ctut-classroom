@@ -14,6 +14,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ message: 'Teacher ID is required' }, { status: 400 })
     }
 
+    // Kiểm tra authentication và role từ cookie
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let user
+    try {
+      user = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (user.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
+    // Kiểm tra teacherId trong request phải khớp với user đang đăng nhập
+    if (user.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot access other teacher data' }, { status: 403 })
+    }
+
     const dbStartTime = Date.now()
     const db = await connectDB()
     const dbConnectTime = Date.now() - dbStartTime

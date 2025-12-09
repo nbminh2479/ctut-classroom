@@ -1,12 +1,21 @@
 'use client'
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useMediaQuery } from '@mui/material'
 import { useAuth } from '../../contexts/authContext'
+import { useRouter } from 'next/navigation'
 import QuestionSetList from '../../components/question/QuestionSetList'
 
 function Page() {
   const { user } = useAuth()
+  const router = useRouter()
   const isMobile = useMediaQuery('(max-width: 768px)')
+
+  // Kiểm tra quyền truy cập - chỉ giáo viên mới được quản lý bộ câu hỏi
+  useEffect(() => {
+    if (user && user.role !== 'teacher') {
+      router.push('/dashboard')
+    }
+  }, [user, router])
 
   if (!user) {
     return (

@@ -70,6 +70,24 @@ export async function PUT(
   { params }: RouteParams
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
     const body = await request.json()
 
@@ -82,6 +100,15 @@ export async function PUT(
 
     const db = await connectDB()
     const classroomsCollection = db.collection('classrooms')
+
+    // Kiểm tra classroom có phải của giáo viên này không
+    const existingClassroom = await classroomsCollection.findOne({ _id: new ObjectId(id) })
+    if (!existingClassroom) {
+      return NextResponse.json({ message: 'Classroom not found' }, { status: 404 })
+    }
+    if (existingClassroom.teacherId !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only update your own classrooms' }, { status: 403 })
+    }
 
     const updateData = {
       ...body,
@@ -118,6 +145,24 @@ export async function DELETE(
   { params }: RouteParams
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { id } = await params
 
     if (!ObjectId.isValid(id)) {
@@ -131,6 +176,15 @@ export async function DELETE(
     const classroomsCollection = db.collection('classrooms')
     const lessonsCollection = db.collection('lessons')
     const materialsCollection = db.collection('lesson_materials')
+
+    // Kiểm tra classroom có phải của giáo viên này không
+    const existingClassroom = await classroomsCollection.findOne({ _id: new ObjectId(id) })
+    if (!existingClassroom) {
+      return NextResponse.json({ message: 'Classroom not found' }, { status: 404 })
+    }
+    if (existingClassroom.teacherId !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only delete your own classrooms' }, { status: 403 })
+    }
 
     // Delete associated lessons and materials
     await lessonsCollection.deleteMany({ classroomId: id })

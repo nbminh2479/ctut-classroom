@@ -71,6 +71,13 @@ function Page() {
         setLoading(false)
         return
       }
+
+      // Kiểm tra role - chỉ giáo viên mới được truy cập
+      if (user.role !== 'teacher') {
+        console.log('Access denied: User is not a teacher')
+        router.push('/dashboard')
+        return
+      }
       
       try {
         setLoading(true)
@@ -92,6 +99,34 @@ function Page() {
 
     fetchTests()
   }, [user?.id, showHidden])
+
+  // Kiểm tra quyền truy cập - chỉ hiển thị cho giáo viên
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <p className="text-gray-600">Đang tải...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (user.role !== 'teacher') {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-red-600 mb-4">Truy cập bị từ chối</h2>
+          <p className="text-gray-600 mb-4">Trang này chỉ dành cho giáo viên</p>
+          <button 
+            onClick={() => router.push('/dashboard')}
+            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+          >
+            Quay về Dashboard
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   const handleCreateNewTest = () => {
     router.push('/new-test')

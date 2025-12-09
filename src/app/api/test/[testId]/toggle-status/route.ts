@@ -18,6 +18,24 @@ export async function PUT(
   { params }: { params: Promise<{ testId: string }> }
 ) {
   try {
+    // Kiểm tra authentication và role
+    const authCookie = request.cookies.get('auth_user')
+    if (!authCookie) {
+      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
+    }
+
+    let currentUser
+    try {
+      currentUser = JSON.parse(authCookie.value)
+    } catch (error) {
+      return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
+    }
+
+    // Kiểm tra role phải là teacher
+    if (currentUser.role !== 'teacher') {
+      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    }
+
     const { isActive } = await request.json()
     const testId = (await params).testId
 
@@ -30,6 +48,15 @@ export async function PUT(
 
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
+
+    // Kiểm tra test có phải của giáo viên này không
+    const test = await db.collection('test').findOne({ _id: new ObjectId(testId) })
+    if (!test) {
+      return NextResponse.json({ error: 'Test not found', message: 'Không tìm thấy bài kiểm tra' }, { status: 404 })
+    }
+    if (test.createdBy !== currentUser.id) {
+      return NextResponse.json({ message: 'Forbidden - You can only toggle your own tests' }, { status: 403 })
+    }
 
     const result = await db.collection('test').updateOne(
       { _id: new ObjectId(testId) },

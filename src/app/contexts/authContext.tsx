@@ -67,6 +67,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           user.id = user._id.toString()
         }
         setUser(user)
+        
+        // Đảm bảo cookie cũng được set khi reload page
+        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
       } catch (error) {
         console.error('Error parsing saved user:', error)
         localStorage.removeItem('auth_user')
@@ -105,6 +108,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(user)
         localStorage.setItem('auth_user', JSON.stringify(user))
+        
+        // Set cookie for middleware - QUAN TRỌNG!
+        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
+        
         return { success: true }
       } else {
         const errorData = await response.json()
@@ -132,7 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
-        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
         return { success: true }
       } else if ((emailOrUsername === 'student@test.com' || emailOrUsername === 'student_demo') && password === '123456') {
         const dummyUser: AuthUser = {
@@ -146,7 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
-        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
         return { success: true }
 
       } else if ((emailOrUsername === 'admin@ctut.edu.vn' || emailOrUsername === 'admin') && password === '123456') {
@@ -161,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
-        document.cookie = `auth_user=${JSON.stringify(dummyUser)}; path=/; max-age=86400`
+        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
         return { success: true }
 
       }
