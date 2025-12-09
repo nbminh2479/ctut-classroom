@@ -33,6 +33,8 @@ interface StudentSubmission {
   totalScore: number
   timeSpent?: number
   questions: QuestionAnswer[]
+  violations?: any[]
+  warningCount?: number
 }
 
 export default function GradeStudentPage({ params }: { params: Promise<{ testId: string; attemptId: string }> }) {
@@ -154,6 +156,51 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
       images.push(match[1])
     }
     return images
+  }
+
+  // Helper function to render text with images
+  const renderTextWithImages = (text: string, title?: string) => {
+    if (!text) return null
+    
+    const images = extractImagesFromText(text)
+    const textWithoutImages = text.replace(/<img[^>]*>/g, '')
+    
+    return (
+      <div className="space-y-3">
+        {textWithoutImages && (
+          <div 
+            className="text-gray-800 leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: textWithoutImages }}
+          />
+        )}
+        {images.length > 0 && (
+          <div className="space-y-2">
+            {title && <p className="text-sm font-semibold text-gray-600">{title}:</p>}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {images.map((imgSrc, idx) => (
+                <div key={idx} className="relative group">
+                  <div
+                    onClick={() => setSelectedImage(imgSrc)}
+                    className="cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all duration-200"
+                  >
+                    <img
+                      src={imgSrc}
+                      alt={`Hình ${idx + 1}`}
+                      className="w-full h-32 object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center">
+                      <div className="bg-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
+                        <MdImage className="text-blue-600" size={20} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
   }
 
   const renderAnswer = (question: QuestionAnswer) => {
@@ -340,16 +387,49 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 badge = <span className="ml-2 px-2 py-0.5 bg-red-600 text-white text-xs rounded-full font-semibold">Đã chọn ✗</span>
               }
               
+              // Extract images and text from answer
+              const images = extractImagesFromText(String(ans))
+              const textWithoutImages = String(ans).replace(/<img[^>]*>/g, '')
+              
               return (
                 <div
                   key={idx}
-                  className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border-2 ${bgColor} ${borderColor} ${textColor}`}
+                  className={`px-4 py-3 rounded-lg border-2 ${bgColor} ${borderColor} ${textColor}`}
                 >
-                  <div className="w-6 flex-shrink-0 flex items-center justify-center">
-                    {icon}
+                  <div className="flex items-start gap-3">
+                    <div className="w-6 flex-shrink-0 flex items-center justify-center mt-1">
+                      {icon}
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      {/* Text content */}
+                      {textWithoutImages && (
+                        <div 
+                          className="leading-relaxed"
+                          dangerouslySetInnerHTML={{ __html: textWithoutImages }}
+                        />
+                      )}
+                      {/* Images */}
+                      {images.length > 0 && (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                          {images.map((imgSrc, imgIdx) => (
+                            <div key={imgIdx} className="relative group">
+                              <div
+                                onClick={() => setSelectedImage(imgSrc)}
+                                className="cursor-pointer rounded-lg overflow-hidden border border-gray-300 hover:border-blue-500 hover:shadow-md transition-all"
+                              >
+                                <img
+                                  src={imgSrc}
+                                  alt={`Đáp án ${idx + 1} - Hình ${imgIdx + 1}`}
+                                  className="w-full h-24 object-cover"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {badge && <div className="flex-shrink-0">{badge}</div>}
                   </div>
-                  <span className="flex-1 font-medium">{ans}</span>
-                  {badge}
                 </div>
               )
             })}
@@ -431,6 +511,32 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
               Chấm bài: {submission.studentName}
             </h1>
             <p className="text-gray-600 mb-4">{submission.testTitle}</p>
+            
+            {/* Display violations if any */}
+            {submission.warningCount && submission.warningCount > 0 && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center gap-2 text-red-800 font-semibold">
+                  ⚠️ Học sinh có {submission.warningCount} lần vi phạm
+                </div>
+                {submission.violations && submission.violations.length > 0 && (
+                  <div className="mt-2 text-sm text-red-700">
+                    <p className="font-medium mb-1">Chi tiết vi phạm:</p>
+                    <ul className="list-disc list-inside space-y-1 ml-2">
+                      {submission.violations.map((violation: any, idx: number) => (
+                        <li key={idx}>
+                          {typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định'}
+                          {typeof violation === 'object' && violation.timestamp && (
+                            <span className="text-xs ml-2">
+                              ({new Date(violation.timestamp).toLocaleString('vi-VN')})
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
             
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div className="bg-blue-50 rounded-lg p-3">
@@ -521,7 +627,10 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                         </span>
                       )}
                     </div>
-                    <p className="text-gray-700">{question.questionText}</p>
+                    {/* Question text with images */}
+                    <div className="mt-2">
+                      {renderTextWithImages(question.questionText, 'Hình ảnh trong câu hỏi')}
+                    </div>
                   </div>
                   {question.questionType.toUpperCase() !== 'WRITING' && question.questionType.toUpperCase() !== 'FORM' && (
                     <div className="ml-4">

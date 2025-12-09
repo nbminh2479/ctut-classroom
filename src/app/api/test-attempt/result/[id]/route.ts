@@ -192,6 +192,7 @@ export async function GET(
       answers: answersArray,
       answerFiles: attempt.answerFiles || {}, // Files đính kèm theo question index
       detailedResults: attempt.detailedResults || [], // Chi tiết kết quả từng câu
+      manualGrades: attempt.manualGrades || [], // Điểm chấm thủ công
       questions: questionsToShow, // Sử dụng câu hỏi đã random từ attempt
       allowReview: test.allowReview
     }

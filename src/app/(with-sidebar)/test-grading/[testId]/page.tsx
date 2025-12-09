@@ -15,6 +15,8 @@ interface StudentAttempt {
   hasEssayQuestions: boolean
   needsManualGrading: boolean
   submittedAt: string
+  violations?: any[]
+  warningCount?: number
 }
 
 interface TestInfo {
@@ -374,6 +376,11 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                       <div className="text-xs text-gray-500">
                         Nộp bài: {new Date(attempt.submittedAt).toLocaleString('vi-VN')}
                       </div>
+                      {attempt.warningCount && attempt.warningCount > 0 && (
+                        <div className="text-xs text-red-600 font-medium mt-1 flex items-center gap-1">
+                          ⚠️ {attempt.warningCount} vi phạm
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-center text-sm">
                       <span className="font-medium text-purple-600">

@@ -427,13 +427,12 @@ export default function TestResultPage() {
     // Get detailed result if available
     const detailedResult = result?.detailedResults?.find(r => r.questionIndex === index)
     
-    if (questionType === 'WRITING') {
-      // For WRITING, check if manually graded
-      const answerData = result?.answers?.find(a => a.questionId === question._id)
+    if (questionType === 'WRITING' || questionType === 'FORM') {
+      // For WRITING/FORM, check manual grades first
+      const manualGrade = result?.manualGrades?.find((g: any) => g.questionIndex === index)
       
-      // If has manualScore, use it
-      if (answerData && typeof answerData.selectedAnswer === 'object' && answerData.selectedAnswer.manualScore !== undefined) {
-        return answerData.selectedAnswer.manualScore
+      if (manualGrade && manualGrade.manualScore !== undefined) {
+        return manualGrade.manualScore // Return manualScore directly (already scaled to 0-10)
       }
       
       // Otherwise check detailedResult
@@ -464,7 +463,7 @@ export default function TestResultPage() {
       if (correctCount === correctAnswerArray.length) return maxPoints
       return maxPoints * 0.5
     } else {
-      // For 1A and FORM
+      // For 1A
       if (detailedResult) {
         return detailedResult.partialScore * maxPoints
       }
@@ -633,7 +632,7 @@ export default function TestResultPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-green-600 font-medium mb-1">Điểm số</p>
                 <p className="text-2xl font-bold text-green-800">
-                  {canShowScore ? result.score.toFixed(2) : 'Chưa chấm'}
+                  {canShowScore ? result.score.toFixed(3) : 'Chưa chấm'}
                 </p>
               </div>
             </div>
@@ -740,7 +739,7 @@ export default function TestResultPage() {
                         {/* Điểm số */}
                         <div>
                           <p className="text-xs text-gray-600 mb-1">Điểm số</p>
-                          <p className="text-lg font-bold text-green-600">{attempt.score.toFixed(2)}</p>
+                          <p className="text-lg font-bold text-green-600">{attempt.score.toFixed(3)}</p>
                           <p className="text-xs text-gray-500">{attempt.correctAnswers}/{attempt.totalQuestions} đúng</p>
                         </div>
 
@@ -887,14 +886,14 @@ export default function TestResultPage() {
                         </div>
                         
                         <div className="flex items-center gap-2">
-                          {/* Score Display - Không làm tròn */}
+                          {/* Score Display - Hiển thị 3 số thập phân */}
                           <div className={`px-3 py-1 rounded-lg font-bold text-sm ${
                             questionScore === null ? 'bg-gray-100 text-gray-600' :
                             questionScore === maxScore ? 'bg-green-100 text-green-700' :
                             questionScore > 0 ? 'bg-yellow-100 text-yellow-700' :
                             'bg-red-100 text-red-700'
                           }`}>
-                            {questionScore === null ? 'Chưa chấm' : `${questionScore.toFixed(2)}/${maxScore.toFixed(2)}`}
+                            {questionScore === null ? 'Chưa chấm' : `${questionScore.toFixed(3)}/${maxScore.toFixed(3)}`}
                           </div>
                         </div>
                       </div>
@@ -970,24 +969,48 @@ export default function TestResultPage() {
                           ? correctAnswerValue.includes(answer)
                           : answer === correctAnswerValue
                         
+                        let bgColor = 'bg-gray-50'
+                        let borderColor = 'border-gray-200'
+                        let textColor = 'text-gray-700'
+                        let icon = null
+                        let badge = null
+                        
+                        if (isCorrectAnswer && isUserAnswer) {
+                          bgColor = 'bg-green-50'
+                          borderColor = 'border-green-400'
+                          textColor = 'text-green-900'
+                          icon = <MdCheckCircle className="text-green-600" size={20} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-green-600 text-white text-xs rounded-full font-semibold">Đã chọn ✓</span>
+                        } else if (isCorrectAnswer) {
+                          bgColor = 'bg-green-50'
+                          borderColor = 'border-green-300'
+                          textColor = 'text-green-800'
+                          icon = <MdCheckCircle className="text-green-500" size={18} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full font-semibold">Đáp án đúng</span>
+                        } else if (isUserAnswer) {
+                          bgColor = 'bg-red-50'
+                          borderColor = 'border-red-400'
+                          textColor = 'text-red-900'
+                          icon = <MdCancel className="text-red-600" size={20} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-red-600 text-white text-xs rounded-full font-semibold">Đã chọn ✗</span>
+                        }
+                        
                         return (
                           <div
                             key={ansIndex}
-                            className={`px-4 py-3 rounded-lg border-2 transition-colors ${
-                              isCorrectAnswer
-                                ? 'bg-green-50 border-green-300 text-green-900'
-                                : isUserAnswer && !isCorrectAnswer
-                                ? 'bg-red-50 border-red-300 text-red-900'
-                                : 'bg-gray-50 border-gray-200 text-gray-700'
-                            }`}
+                            className={`px-4 py-3 rounded-lg border-2 transition-colors ${bgColor} ${borderColor} ${textColor}`}
                           >
                             <div className="flex items-start gap-3">
+                              <div className="w-6 flex-shrink-0 flex items-center justify-center mt-1">
+                                {icon}
+                              </div>
                               <span className="font-bold flex-shrink-0 text-lg">
                                 {String.fromCharCode(65 + ansIndex)}.
                               </span>
                               <div className="flex-1">
                                 {renderContentWithImages(answer, (src, alt) => setImageModal({ src, alt }))}
                               </div>
+                              {badge && <div className="flex-shrink-0">{badge}</div>}
                             </div>
                           </div>
                         )
@@ -1015,24 +1038,48 @@ export default function TestResultPage() {
                         const correctAnswerValue = answerStatus.correctAnswer
                         const isCorrectAnswer = answer === correctAnswerValue
                         
+                        let bgColor = 'bg-gray-50'
+                        let borderColor = 'border-gray-200'
+                        let textColor = 'text-gray-700'
+                        let icon = null
+                        let badge = null
+                        
+                        if (isCorrectAnswer && isUserAnswer) {
+                          bgColor = 'bg-green-50'
+                          borderColor = 'border-green-400'
+                          textColor = 'text-green-900'
+                          icon = <MdCheckCircle className="text-green-600" size={20} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-green-600 text-white text-xs rounded-full font-semibold">Đã chọn ✓</span>
+                        } else if (isCorrectAnswer) {
+                          bgColor = 'bg-green-50'
+                          borderColor = 'border-green-300'
+                          textColor = 'text-green-800'
+                          icon = <MdCheckCircle className="text-green-500" size={18} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full font-semibold">Đáp án đúng</span>
+                        } else if (isUserAnswer) {
+                          bgColor = 'bg-red-50'
+                          borderColor = 'border-red-400'
+                          textColor = 'text-red-900'
+                          icon = <MdCancel className="text-red-600" size={20} />
+                          badge = <span className="ml-2 px-2 py-0.5 bg-red-600 text-white text-xs rounded-full font-semibold">Đã chọn ✗</span>
+                        }
+                        
                         return (
                           <div
                             key={ansIndex}
-                            className={`px-4 py-3 rounded-lg border-2 transition-colors ${
-                              isCorrectAnswer
-                                ? 'bg-green-50 border-green-300 text-green-900'
-                                : isUserAnswer && !isCorrectAnswer
-                                ? 'bg-red-50 border-red-300 text-red-900'
-                                : 'bg-gray-50 border-gray-200 text-gray-700'
-                            }`}
+                            className={`px-4 py-3 rounded-lg border-2 transition-colors ${bgColor} ${borderColor} ${textColor}`}
                           >
                             <div className="flex items-start gap-3">
+                              <div className="w-6 flex-shrink-0 flex items-center justify-center mt-1">
+                                {icon}
+                              </div>
                               <span className="font-bold flex-shrink-0 text-lg">
                                 {String.fromCharCode(65 + ansIndex)}.
                               </span>
                               <div className="flex-1">
                                 {renderContentWithImages(answer, (src, alt) => setImageModal({ src, alt }))}
                               </div>
+                              {badge && <div className="flex-shrink-0">{badge}</div>}
                             </div>
                           </div>
                         )

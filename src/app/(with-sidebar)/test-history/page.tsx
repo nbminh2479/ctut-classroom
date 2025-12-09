@@ -379,7 +379,7 @@ export default function TestHistoryPage() {
                         </div>
                       ) : (
                         <p className="text-lg font-bold text-orange-600">
-                          {attempt.score !== null ? attempt.score.toFixed(2) : '-'}
+                          {attempt.score !== null ? attempt.score.toFixed(3) : '-'}
                         </p>
                       )}
                     </div>

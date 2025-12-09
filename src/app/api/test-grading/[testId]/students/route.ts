@@ -93,8 +93,14 @@ export async function GET(
       // Use shuffledQuestions (from submit API) or questions (fallback)
       const questionsList = attempt.shuffledQuestions || attempt.questions || []
       
+      // Calculate default points per question if not specified
+      const totalQuestionsCount = questionsList.length
+      const defaultPointsPerQuestion = totalQuestionsCount > 0 ? 10 / totalQuestionsCount : 0
+      
       questionsList.forEach((question: any, index: number) => {
         const questionType = (question.type || question.questionType || '1A').toUpperCase()
+        // Use question.points if available, otherwise use default points
+        const questionPoints = question.points || defaultPointsPerQuestion
         
         if (questionType === 'WRITING' || questionType === 'FORM') {
           hasEssayQuestions = true
@@ -104,7 +110,7 @@ export async function GET(
           // Handle 2A with partial scoring
           if (questionType === '2A' && Array.isArray(question.correctAnswer) && question.correctAnswer.length > 1) {
             const result = compare2AAnswers(studentAnswer, question.correctAnswer)
-            autoScore += result.score * (question.points || 0)
+            autoScore += result.score * questionPoints
           }
           // Handle 1A and other multiple choice
           else {
@@ -118,7 +124,7 @@ export async function GET(
             }
 
             if (isCorrect) {
-              autoScore += question.points || 0
+              autoScore += questionPoints
             }
           }
         }
@@ -138,7 +144,9 @@ export async function GET(
         isGraded,
         hasEssayQuestions,
         needsManualGrading: hasEssayQuestions && !isGraded,
-        submittedAt: attempt.submitTime || attempt.submittedAt || attempt.createdAt
+        submittedAt: attempt.submitTime || attempt.submittedAt || attempt.createdAt,
+        violations: Array.isArray(attempt.violations) ? attempt.violations : (attempt.violations ? [attempt.violations] : []),
+        warningCount: attempt.warningCount || 0
       }
     })
 

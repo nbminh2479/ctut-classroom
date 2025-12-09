@@ -68,6 +68,7 @@ export async function GET(request: NextRequest) {
     const questionSetId = searchParams.get('questionSetId')
     const subject = searchParams.get('subject')
     const isPublic = searchParams.get('isPublic')
+    const includePublic = searchParams.get('includePublic') === 'true' // Thêm parameter để lấy cả public
     const isAdmin = searchParams.get('isAdmin') === 'true' // Admin có thể xem tất cả
     const metadataOnly = searchParams.get('metadata') === 'true' // Request metadata only for performance
 
@@ -102,7 +103,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Build filter
-    const filter: any = {}
+    let filter: any = {}
     
     if (isAdmin) {
       // Admin có thể xem tất cả bộ câu hỏi (không filter gì)
@@ -111,8 +112,21 @@ export async function GET(request: NextRequest) {
         filter.teacherId = teacherId
       }
       // Không filter isPublic và isLocked
+    } else if (teacherId && includePublic) {
+      // Giáo viên xem cả bộ câu hỏi của mình + bộ câu hỏi công khai của người khác
+      // Sử dụng $or để lấy: (bộ của mình) HOẶC (bộ công khai không bị khóa)
+      filter.$or = [
+        { teacherId: teacherId }, // Tất cả bộ câu hỏi của giáo viên (kể cả private và locked)
+        { 
+          isPublic: true,
+          $or: [
+            { isLocked: { $exists: false } }, // Bộ công khai chưa có field isLocked
+            { isLocked: false }               // Bộ công khai không bị khóa
+          ]
+        }
+      ]
     } else if (teacherId) {
-      // Nếu có teacherId, lấy tất cả bộ câu hỏi của giáo viên đó (bao gồm cả private và locked)
+      // Nếu có teacherId nhưng không includePublic, chỉ lấy bộ câu hỏi của giáo viên đó
       filter.teacherId = teacherId
     } else {
       // Nếu không có teacherId (người dùng xem bộ câu hỏi của người khác)
@@ -130,14 +144,15 @@ export async function GET(request: NextRequest) {
     
     // Nếu yêu cầu cụ thể isPublic=true, chỉ lấy public và không bị khóa (override logic trên)
     if (isPublic === 'true' && !isAdmin) {
-      filter.isPublic = true
-      filter.$or = [
-        { isLocked: { $exists: false } }, // Chưa có field isLocked (cũ)
-        { isLocked: false }               // Có field isLocked và = false
-      ]
-      // Xóa filter teacherId nếu có để lấy tất cả public questions không bị khóa
-      if (filter.teacherId) {
-        delete filter.teacherId
+      filter = {
+        isPublic: true,
+        $or: [
+          { isLocked: { $exists: false } }, // Chưa có field isLocked (cũ)
+          { isLocked: false }               // Có field isLocked và = false
+        ]
+      }
+      if (subject) {
+        filter.subject = subject
       }
     }
 

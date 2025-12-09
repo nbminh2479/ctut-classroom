@@ -37,10 +37,15 @@ export async function POST(
     let autoGradedScore = 0
     const questionsList = attempt.shuffledQuestions || attempt.questions || []
     
+    // Calculate default points per question if not specified
+    const totalQuestions = questionsList.length
+    const defaultPointsPerQuestion = totalQuestions > 0 ? 10 / totalQuestions : 0
+    
     // Build detailedResults array for proper score tracking
     const detailedResults = questionsList.map((question: any, index: number) => {
       const questionType = (question.type || question.questionType || '1A').toUpperCase()
-      const questionPoints = question.points || 0
+      // Use question.points if available, otherwise use default points
+      const questionPoints = question.points || defaultPointsPerQuestion
       
       // Auto-grade multiple choice questions
       if (questionType === 'MULTIPLE_CHOICE' || questionType === '1A' || questionType === '2A') {

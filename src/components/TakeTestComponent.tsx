@@ -20,7 +20,7 @@ const renderHTMLContent = (content: string) => {
       (match, attrs) => {
         // Check if it already has style
         if (!attrs.includes('style=')) {
-          return `<img${attrs} style="max-width:100%; max-height:200px; height:auto;" class="rounded-lg border shadow-sm my-2">`;
+          return `<img${attrs} style="max-width:100%; max-height:200px; height:auto; pointer-events: auto;" class="rounded-lg border shadow-sm my-2">`;
         }
         return match;
       }
@@ -29,7 +29,6 @@ const renderHTMLContent = (content: string) => {
     return (
       <div 
         className="space-y-2"
-        style={{ pointerEvents: 'none' }}
         dangerouslySetInnerHTML={{ __html: processedContent }}
       />
     );
@@ -628,22 +627,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             <div className="space-y-3">
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => (
+              ).map((answerIndex: number) => {
+                const isSelected = currentAnswer === question.answers[answerIndex]
+                return (
               <div
                 key={answerIndex}
                 onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
                 className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
-                  currentAnswer === question.answers[answerIndex]
+                  isSelected
                     ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-400 shadow-md'
                     : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/30'
                 }`}
               >
                 <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                  currentAnswer === question.answers[answerIndex]
+                  isSelected
                     ? 'border-blue-500 bg-blue-500'
                     : 'border-gray-300'
                 }`}>
-                  {currentAnswer === question.answers[answerIndex] && (
+                  {isSelected && (
                     <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
                   )}
                 </div>
@@ -651,7 +652,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   type="radio"
                   name={`question-${questionIndex}`}
                   value={answerIndex}
-                  checked={currentAnswer === question.answers[answerIndex]}
+                  checked={isSelected}
                   onChange={() => {}}
                   className="hidden"
                 />
@@ -662,7 +663,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   {renderHTMLContent(question.answers[answerIndex])}
                 </div>
               </div>
-            ))}
+            )})}
             </div>
           </div>
         )
@@ -694,22 +695,24 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             <div className="space-y-3">
               {(sessionData.answerOrders?.[questionIndex] || 
                 question.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => (
+              ).map((answerIndex: number) => {
+                const isSelected = Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                return (
               <div
                 key={answerIndex}
                 onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
                 className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-[1.02] hover:shadow-md ${
-                  Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                  isSelected
                     ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-400 shadow-md'
                     : 'border-gray-200 hover:border-green-300 hover:bg-green-50/30'
                 }`}
               >
                 <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
-                  Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])
+                  isSelected
                     ? 'border-green-500 bg-green-500'
                     : 'border-gray-300'
                 }`}>
-                  {Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex]) && (
+                  {isSelected && (
                     <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
                       <path d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -718,7 +721,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <input
                   type="checkbox"
                   value={answerIndex}
-                  checked={Array.isArray(currentAnswer) && currentAnswer.includes(question.answers[answerIndex])}
+                  checked={isSelected}
                   onChange={() => {}}
                   className="hidden"
                 />
@@ -729,7 +732,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   {renderHTMLContent(question.answers[answerIndex])}
                 </div>
               </div>
-            ))}
+            )})}
             </div>
           </div>
         )
@@ -1071,12 +1074,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             <div className="space-y-3">
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => (
+              ).map((answerIndex: number) => {
+                const isSelected = currentAnswer === currentQuestion.answers[answerIndex]
+                return (
                 <div
                   key={answerIndex}
                   onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')}
                   className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                    currentAnswer === answerIndex.toString()
+                    isSelected
                       ? 'bg-blue-50 border-blue-300'
                       : 'border-gray-200'
                   }`}
@@ -1085,7 +1090,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     type="radio"
                     name={`question-${currentQuestionIndex}`}
                     value={answerIndex}
-                    checked={currentAnswer === currentQuestion.answers[answerIndex]}
+                    checked={isSelected}
                     onChange={() => {}}
                     className="mt-1"
                   />
@@ -1093,7 +1098,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           </div>
         )
@@ -1122,12 +1127,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             <div className="space-y-3">
               {(sessionData.answerOrders?.[currentQuestionIndex] || 
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => (
+              ).map((answerIndex: number) => {
+                const isSelected = Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
+                return (
                 <div
                   key={answerIndex}
                   onClick={() => handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')}
                   className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                    Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])
+                    isSelected
                       ? 'bg-green-50 border-green-300'
                       : 'border-gray-200'
                   }`}
@@ -1135,7 +1142,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <input
                     type="checkbox"
                     value={answerIndex}
-                    checked={Array.isArray(currentAnswer) && currentAnswer.includes(currentQuestion.answers[answerIndex])}
+                    checked={isSelected}
                     onChange={() => {}}
                     className="mt-1"
                   />
@@ -1143,7 +1150,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     {String.fromCharCode(65 + answerIndex)}. {renderHTMLContent(currentQuestion.answers[answerIndex])}
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           </div>
         )

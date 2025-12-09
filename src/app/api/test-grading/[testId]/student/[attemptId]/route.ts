@@ -46,9 +46,16 @@ export async function GET(
     // Process questions and answers
     // Use shuffledQuestions from the attempt (this is what submit API saves)
     const questionsList = attempt.shuffledQuestions || attempt.questions || []
+    
+    // Calculate default points per question if not specified
+    const totalQuestionsCount = questionsList.length
+    const defaultPointsPerQuestion = totalQuestionsCount > 0 ? 10 / totalQuestionsCount : 0
+    
     const questions = questionsList.map((question: any, index: number) => {
       const studentAnswer = attempt.answers?.[index]
       const questionType = (question.type || question.questionType || '1A').toUpperCase()
+      // Use question.points if available, otherwise use default points
+      const questionPoints = question.points || defaultPointsPerQuestion
       
       let isCorrect = false
       let autoScore = 0
@@ -59,7 +66,7 @@ export async function GET(
         if (questionType === '2A' && Array.isArray(question.correctAnswer) && question.correctAnswer.length > 1) {
           const result = compare2AAnswers(studentAnswer, question.correctAnswer)
           isCorrect = result.isCorrect
-          autoScore = result.score * (question.points || 0) // Partial score
+          autoScore = result.score * questionPoints // Partial score
         }
         // Handle 1A and other multiple choice
         else if (Array.isArray(question.correctAnswer) && Array.isArray(studentAnswer)) {
@@ -67,11 +74,11 @@ export async function GET(
           const sortedCorrect = [...question.correctAnswer].sort()
           const sortedStudent = [...studentAnswer].sort()
           isCorrect = JSON.stringify(sortedCorrect) === JSON.stringify(sortedStudent)
-          autoScore = isCorrect ? (question.points || 0) : 0
+          autoScore = isCorrect ? questionPoints : 0
         } else {
           // Single correct answer
           isCorrect = String(studentAnswer) === String(question.correctAnswer)
-          autoScore = isCorrect ? (question.points || 0) : 0
+          autoScore = isCorrect ? questionPoints : 0
         }
       }
 
@@ -87,7 +94,7 @@ export async function GET(
         questionIndex: index,
         questionText: question.questionText || question.question,
         questionType: questionType,
-        questionPoints: question.points || 0,
+        questionPoints: questionPoints, // Use calculated questionPoints with fallback
         correctAnswer: question.correctAnswer,
         answers: question.answers || [], // All possible answers for the question
         studentAnswer: studentAnswer || null,
@@ -124,7 +131,9 @@ export async function GET(
       manualGradedScore,
       totalScore,
       timeSpent: attempt.timeSpent || 0,
-      questions
+      questions,
+      violations: Array.isArray(attempt.violations) ? attempt.violations : (attempt.violations ? [attempt.violations] : []),
+      warningCount: attempt.warningCount || 0
     })
 
   } catch (error) {
