@@ -124,18 +124,21 @@ function PointDistributionContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-r from-slate-100 to-blue-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Đang tải...</p>
-        </div>
+      <div className="h-screen flex">
+        <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Đang tải...</p>
+          </div>
+        </main>
       </div>
     )
   }
 
   return (
-    <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-screen flex">
+      <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
+        <div className="max-w-4xl mx-auto">
             {/* Header */}
             <div className="mb-6">
               <BackButton />
@@ -377,6 +380,7 @@ function PointDistributionContent() {
           </div>
         </div>
       </main>
+    </div>
   )
 }
 

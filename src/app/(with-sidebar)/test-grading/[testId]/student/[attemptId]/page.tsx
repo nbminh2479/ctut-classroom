@@ -541,9 +541,9 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
     : submission.questions
 
   return (
-    <>
-    <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-4 md:p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
-      <div className="pb-32">
+    <div className="h-screen flex">
+      <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-4 md:p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
+        <div className="pb-32">
           <div className="max-w-5xl mx-auto">
             {/* Header */}
             <div className="mb-6">
@@ -714,7 +714,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
             {saving ? 'Đang lưu...' : 'Lưu điểm'}
           </button>
         </div>
-        </div>
+          </div>
         </div>
       </main>
 
@@ -762,6 +762,6 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
