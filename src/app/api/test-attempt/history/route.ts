@@ -127,7 +127,8 @@ export async function GET(request: NextRequest) {
           duration: 1,
           totalQuestions: 1,
           allowReview: 1,
-          questions: 1
+          questions: 1,
+          maxAttempts: 1
         } 
       }
     ).toArray()
@@ -205,7 +206,8 @@ export async function GET(request: NextRequest) {
           allowReview: test.allowReview !== undefined ? test.allowReview : true,
           canViewDetails: canViewScore && test.allowReview !== false,
           hasEssayQuestions: hasEssayQuestions,
-          scoresPublished: attempt.scoresPublished || false
+          scoresPublished: attempt.scoresPublished || false,
+          maxAttempts: test.maxAttempts || -1
         }
       })
       .filter(attempt => attempt !== null) // Loại bỏ những bài không tồn tại

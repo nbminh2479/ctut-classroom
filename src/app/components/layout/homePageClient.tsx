@@ -12,7 +12,7 @@ export default function HomePageClient() {
     <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
       {/* Navbar */}
       <div className="flex items-center justify-between px-4 sm:px-8 py-6 shadow-sm bg-white/20 backdrop-blur-md">
-        <div className="text-2xl font-bold text-gray-800">CTUT-TEST</div>
+        <div className="text-2xl font-bold text-gray-800">CTUT-CLASSROOM</div>
         <nav className="hidden md:flex space-x-6 text-gray-700 text-base">
           <a href="#" className="hover:text-indigo-600 transition">Trang chủ</a>
           <a href="#" className="hover:text-indigo-600 transition">Hướng dẫn</a>

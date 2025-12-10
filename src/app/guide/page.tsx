@@ -29,9 +29,9 @@ export default function GuidePage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
         {/* Giới thiệu */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Chào mừng đến với CTUT-TEST</h2>
-          <p className="text-gray-600 text-lg leading-relaxed mb-6">
-            CTUT-TEST là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh. 
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">Chào mừng đến với CTUT-CLASSROOM</h2>
+          <p className="text-gray-600 text-lg leading-relaxed">
+            CTUT-CLASSROOM là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh.
             Hệ thống cung cấp các công cụ mạnh mẽ để tạo đề thi, quản lý ngân hàng câu hỏi và theo dõi kết quả học tập.
           </p>
           

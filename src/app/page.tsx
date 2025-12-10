@@ -12,7 +12,7 @@ export default function HomePage() {
     <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
       {/* Navbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between px-4 sm:px-8 py-4 sm:py-6 shadow-sm bg-white/20 backdrop-blur-md">
-        <div className="text-xl sm:text-2xl font-bold text-gray-800 mb-2 sm:mb-0">CTUT-TEST</div>
+        <div className="text-xl sm:text-2xl font-bold text-gray-800 mb-2 sm:mb-0">CTUT-CLASSROOM</div>
         
         {/* Center navigation - ẩn trên mobile */}
         <nav className="hidden sm:flex items-center justify-center flex-1 mx-8">

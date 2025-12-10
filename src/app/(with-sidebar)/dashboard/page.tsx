@@ -67,15 +67,17 @@ export default function DashboardPage() {
         } else if (user.role === 'student') {
           // Load dữ liệu cho học sinh từ testAttempt
           try {
-            const response = await fetch(`/api/test-attempt/student/${user.id}`)
+            const response = await fetch(`/api/test-attempt/history?userId=${user.id}`)
             
             if (response.ok) {
-              const attemptsData = await response.json()
+              const data = await response.json()
+              console.log('Student test history:', data) // Debug log
               
-              // Lọc các attempt đã hoàn thành
+              const attemptsData = data.attempts || []
+              
+              // Lọc các attempt đã hoàn thành và có điểm
               const completedAttempts = attemptsData.filter((attempt: any) => {
-                return (attempt.status === 'completed' || attempt.status === 'time-up' || attempt.status === 'terminated-cheating') 
-                       && typeof attempt.score === 'number'
+                return typeof attempt.score === 'number'
               })
               
               // Tính điểm trung bình

@@ -27,6 +27,7 @@ interface TestAttempt {
   canViewDetails: boolean
   hasEssayQuestions?: boolean
   scoresPublished?: boolean
+  maxAttempts?: number
 }
 
 export default function TestHistoryPage() {
@@ -405,8 +406,8 @@ export default function TestHistoryPage() {
                                 Xem chi tiết
                               </button>
                               
-                              {/* Hiển thị nút Tiếp tục/Làm lại chỉ cho attempt mới nhất */}
-                              {isLatest && (
+                              {/* Hiển thị nút Tiếp tục/Làm lại chỉ cho attempt mới nhất và khi maxAttempts cho phép */}
+                              {isLatest && (attempt.maxAttempts === -1 || (attempt.maxAttempts && attempt.maxAttempts > 1)) && (
                                 activeSessions[attempt.testId] ? (
                                   <button
                                     onClick={() => handleRetake(attempt.testId, true)}

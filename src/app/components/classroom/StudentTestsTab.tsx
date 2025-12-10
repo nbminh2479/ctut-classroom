@@ -208,8 +208,34 @@ export default function StudentTestsTab({ tests, loading }: StudentTestsTabProps
     )
   }
 
+  // Tính toán thống kê
+  const completedTestsCount = completedTests.length
+  const totalScore = completedTests.reduce((sum, test) => {
+    // Lấy attempt mới nhất có điểm
+    const latestAttempt = test.attempts
+      .filter(a => a.score !== null && (!a.hasEssayQuestions || a.scoresPublished))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+    return sum + (latestAttempt?.score || 0)
+  }, 0)
+  const averageScore = completedTestsCount > 0 ? totalScore / completedTestsCount : 0
+
   return (
     <div className="space-y-6">
+      {/* Thống kê nhanh */}
+      <div className="bg-white rounded-lg shadow-sm p-6">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">Thống kê nhanh</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="text-center p-4 bg-blue-50 rounded-lg">
+            <div className="text-3xl font-bold text-blue-600">{completedTestsCount}</div>
+            <div className="text-sm text-gray-600 mt-1">Bài kiểm tra đã làm</div>
+          </div>
+          <div className="text-center p-4 bg-green-50 rounded-lg">
+            <div className="text-3xl font-bold text-green-600">{averageScore.toFixed(1)}</div>
+            <div className="text-sm text-gray-600 mt-1">Điểm trung bình</div>
+          </div>
+        </div>
+      </div>
+
       {/* Sub-tabs */}
       <div className="border-b border-gray-200">
         <nav className="flex space-x-8">
@@ -516,7 +542,8 @@ export default function StudentTestsTab({ tests, loading }: StudentTestsTabProps
                                     Xem chi tiết
                                   </button>
                                   
-                                  {isLatest && (
+                                  {/* Chỉ hiển thị nút làm lại khi maxAttempts > 1 hoặc -1 */}
+                                  {isLatest && (test.maxAttempts === -1 || test.maxAttempts > 1) && (
                                     activeSessions[test._id] ? (
                                       <button
                                         onClick={() => handleRetake(test._id, true)}
