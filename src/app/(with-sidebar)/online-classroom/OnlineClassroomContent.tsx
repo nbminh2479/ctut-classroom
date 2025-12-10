@@ -649,8 +649,8 @@ export default function OnlineClassroomContent() {
       
       if (response.ok) {
         setShowDeleteModal(false)
-        handleBackToClassrooms()
-        fetchClassrooms() // Refresh classroom list
+        // Redirect to classroom list and reload page to clear all state
+        window.location.href = '/online-classroom'
       } else {
         setModal({
           isOpen: true,

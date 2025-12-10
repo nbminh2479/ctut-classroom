@@ -89,50 +89,114 @@ export async function GET(
       )
     }
 
-    // Get all attempts for this test, excluding attempts by the test creator
-    const attempts = await db.collection('testAttempt').find({
-      testId: testId,
-      status: 'completed',
-      studentId: { $ne: teacherId }  // Exclude attempts by the teacher who created the test
+    // Get all attempt documents for this test
+    // First, let's check what attempts exist
+    const allAttempts = await db.collection('testAttempt').find({
+      $or: [
+        { testId: new ObjectId(testId) },
+        { testId: testId }
+      ]
     }).toArray()
 
-    // Nhóm attempts theo studentId và sắp xếp theo thời gian
-    const groupedAttempts: Record<string, any[]> = {}
-    
-    attempts.forEach((attempt: any) => {
-      if (!groupedAttempts[attempt.studentId]) {
-        groupedAttempts[attempt.studentId] = []
-      }
-      groupedAttempts[attempt.studentId].push(attempt)
-    })
+    console.log('All attempts for this test (no filter):', allAttempts.length)
+    if (allAttempts.length > 0) {
+      console.log('Sample attempt fields:', Object.keys(allAttempts[0]))
+      console.log('Sample attempt:', {
+        testId: allAttempts[0].testId,
+        studentId: allAttempts[0].studentId,
+        isSubmitted: allAttempts[0].isSubmitted,
+        hasAttempts: !!allAttempts[0].attempts,
+        attemptsKeys: allAttempts[0].attempts ? Object.keys(allAttempts[0].attempts) : []
+      })
+    }
 
-    // Sắp xếp attempts của mỗi học sinh theo thời gian
-    Object.keys(groupedAttempts).forEach(studentId => {
-      groupedAttempts[studentId].sort((a: any, b: any) => 
-        new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
-      )
-    })
+    // Use the attempts we found (don't filter by isSubmitted if not needed)
+    const attemptDocuments = allAttempts
+
+    console.log('Found attempt documents:', attemptDocuments.length)
+    if (attemptDocuments.length > 0) {
+      console.log('Sample document structure:', {
+        hasAttempts: !!attemptDocuments[0].attempts,
+        attemptsType: typeof attemptDocuments[0].attempts,
+        studentId: attemptDocuments[0].studentId,
+        keys: attemptDocuments[0].attempts ? Object.keys(attemptDocuments[0].attempts) : []
+      })
+    }
 
     // Tạo export data với tất cả attempts
     const exportData: ExportDataItem[] = []
     let sttCounter = 1
 
-    Object.entries(groupedAttempts).forEach(([studentId, studentAttempts]) => {
-      studentAttempts.forEach((attempt: any, attemptIndex: number) => {
+    // Xử lý mỗi document
+    for (const doc of attemptDocuments) {
+      // Bỏ qua attempts của giáo viên tạo bài test
+      const studentIdStr = doc.studentId ? doc.studentId.toString() : null
+      if (studentIdStr === teacherId) {
+        console.log('Skipping teacher attempt:', studentIdStr)
+        continue
+      }
+
+      // Kiểm tra xem document có field attempts không (cấu trúc mới)
+      if (doc.attempts && typeof doc.attempts === 'object') {
+        // Cấu trúc mới: attempts là object với keys là index
+        const attemptEntries = Object.entries(doc.attempts)
+        
+        console.log(`Processing student ${doc.studentName}: ${attemptEntries.length} attempts`)
+        
+        // Sắp xếp theo attemptCount
+        attemptEntries.sort((a: any, b: any) => {
+          const attemptA = a[1] as any
+          const attemptB = b[1] as any
+          return (attemptA.attemptCount || 0) - (attemptB.attemptCount || 0)
+        })
+
+        // Thêm từng attempt vào export data
+        attemptEntries.forEach(([index, attemptData]: [string, any]) => {
+          const attempt = attemptData as any
+          
+          console.log(`  Attempt ${attempt.attemptCount}: score=${attempt.score}`)
+          
+          exportData.push({
+            stt: sttCounter++,
+            studentName: doc.studentName || 'N/A',
+            studentId: studentIdStr || 'N/A',
+            attemptNumber: attempt.attemptCount || parseInt(index) + 1,
+            score: attempt.score || 0,
+            startTime: attempt.startTime || doc.createdAt,
+            endTime: attempt.submitTime,
+            status: attempt.submissionType === 'timeout' ? 'time-up' : 'completed'
+          })
+        })
+      } else {
+        // Cấu trúc cũ: backward compatibility
+        console.log('Old structure document:', doc.studentName)
         exportData.push({
           stt: sttCounter++,
-          studentName: attempt.studentName || 'N/A',
-          studentId: attempt.studentId,
-          attemptNumber: attemptIndex + 1,
-          score: attempt.score || 0,
-          startTime: attempt.startTime,
-          endTime: attempt.endTime,
-          status: attempt.status
+          studentName: doc.studentName || 'N/A',
+          studentId: studentIdStr || 'N/A',
+          attemptNumber: 1,
+          score: doc.score || 0,
+          startTime: doc.startTime || doc.createdAt,
+          endTime: doc.endTime || doc.submitTime,
+          status: doc.status || 'completed'
         })
-      })
+      }
+    }
+
+    // Sắp xếp theo studentId và attemptNumber
+    exportData.sort((a, b) => {
+      if (a.studentId !== b.studentId) {
+        return a.studentId.localeCompare(b.studentId)
+      }
+      return a.attemptNumber - b.attemptNumber
     })
 
-    console.log('Export data prepared:', exportData.length, 'attempts from', Object.keys(groupedAttempts).length, 'students')
+    // Đánh số lại STT sau khi sắp xếp
+    exportData.forEach((item, index) => {
+      item.stt = index + 1
+    })
+
+    console.log('Export data prepared:', exportData.length, 'attempts from', new Set(exportData.map(e => e.studentId)).size, 'students')
 
     return NextResponse.json({
       test: {
