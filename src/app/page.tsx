@@ -185,11 +185,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="text-center">
-            <Link href="/(with-sidebar)/online-classroom" className="inline-flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-full text-lg font-medium hover:from-blue-700 hover:to-purple-700 transition-all duration-300 shadow-lg">
-              <span>🚀 Khám phá lớp học AI</span>
-            </Link>
-          </div>
+         
         </div>
       </div>
     </div>
