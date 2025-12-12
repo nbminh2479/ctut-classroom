@@ -777,29 +777,23 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-2xl">📝</span>
                 <span className="text-green-700 text-sm font-bold">
-                  Nhập câu trả lời ngắn gọn
+                  Nhập câu trả lời ngắn gọn (hỗ trợ ký tự toán học)
                 </span>
               </div>
               <p className="text-xs text-green-600 ml-8">
-                Bạn có thể nhập: số, chữ, ký hiệu toán học
+                Bạn có thể nhập: số, chữ, ký hiệu toán học. Nhấn nút "Ký tự toán học" để chèn ký hiệu đặc biệt.
               </p>
             </div>
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-gray-700">
                 Câu trả lời của bạn:
               </label>
-              <textarea
+              <MathEditor
                 value={typeof currentAnswer === 'string' ? currentAnswer : (currentAnswer || '')}
-                onChange={(e) => {
-                  handleAnswerSelect(e.target.value, question.type || 'FORM', questionIndex);
+                onChange={(value) => {
+                  handleAnswerSelect(value, question.type || 'FORM', questionIndex);
                 }}
-                placeholder="Nhập câu trả lời (số, chữ hoặc ký hiệu toán học)... Ví dụ: 42, x²+2x+1, π/2, ..."
-                className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
-                style={{ 
-                  fontFamily: 'Arial, sans-serif',
-                  WebkitFontSmoothing: 'antialiased',
-                  MozOsxFontSmoothing: 'grayscale'
-                }}
+                placeholder="Nhập câu trả lời (số, chữ hoặc ký hiệu toán học)... VD: 0, 08, 42, x²+2x+1, π/2, √2, ..."
               />
             </div>
           </div>
@@ -1264,7 +1258,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
-                📝 Nhập câu trả lời vào ô bên dưới
+                📝 Nhập câu trả lời vào ô bên dưới (hỗ trợ ký tự toán học)
               </span>
             </div>
             
@@ -1275,35 +1269,23 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <label className="block text-sm font-medium text-gray-700">
                     {field.label} {field.required && <span className="text-red-500">*</span>}
                   </label>
-                  <textarea
+                  <MathEditor
                     value={(typeof currentAnswer === 'object' && currentAnswer?.[field.id]) || ''}
-                    onChange={(e) => handleAnswerSelect({ [field.id]: e.target.value }, currentQuestion.type || 'FORM')}
-                    placeholder={`Nhập ${field.label.toLowerCase()}...`}
-                    className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
-                    style={{ 
-                      fontFamily: 'Arial, sans-serif',
-                      WebkitFontSmoothing: 'antialiased',
-                      MozOsxFontSmoothing: 'grayscale'
-                    }}
+                    onChange={(value) => handleAnswerSelect({ [field.id]: value }, currentQuestion.type || 'FORM')}
+                    placeholder={`Nhập ${field.label.toLowerCase()}... (số, chữ, ký tự toán học)`}
                   />
                 </div>
               ))
             ) : (
-              /* Simple fill-in-the-blank */
+              /* Simple fill-in-the-blank with MathEditor */
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700">
                   Câu trả lời của bạn:
                 </label>
-                <textarea
+                <MathEditor
                   value={typeof currentAnswer === 'string' ? currentAnswer : (currentAnswer || '')}
-                  onChange={(e) => handleAnswerSelect(e.target.value, currentQuestion.type || 'FORM')}
-                  placeholder="Nhập câu trả lời..."
-                  className="w-full h-24 px-3 py-2 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-vertical text-base leading-relaxed"
-                  style={{ 
-                    fontFamily: 'Arial, sans-serif',
-                    WebkitFontSmoothing: 'antialiased',
-                    MozOsxFontSmoothing: 'grayscale'
-                  }}
+                  onChange={(value) => handleAnswerSelect(value, currentQuestion.type || 'FORM')}
+                  placeholder="Nhập câu trả lời (số, chữ, ký tự toán học)... VD: 0, 08, π, x², √2, ..."
                 />
               </div>
             )}
