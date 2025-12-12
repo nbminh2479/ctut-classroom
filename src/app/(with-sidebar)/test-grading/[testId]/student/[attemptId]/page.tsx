@@ -38,6 +38,13 @@ interface StudentSubmission {
   warningCount?: number
 }
 
+interface AISuggestion {
+  matchPercentage: number
+  reason: string
+  suggestion: 'full' | 'partial' | 'none'
+  suggestedScore: string
+}
+
 export default function GradeStudentPage({ params }: { params: Promise<{ testId: string; attemptId: string }> }) {
   const { testId, attemptId } = use(params)
   const router = useRouter()
@@ -50,6 +57,8 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   const [activeTab, setActiveTab] = useState<'all' | 'essay' | 'choice'>('essay') // Default to essay for grading
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [modalMessage, setModalMessage] = useState('')
+  const [aiSuggestions, setAiSuggestions] = useState<{ [key: number]: AISuggestion | null }>({})
+  const [loadingAI, setLoadingAI] = useState<{ [key: number]: boolean }>({})
 
   useEffect(() => {
     fetchSubmission()
@@ -174,6 +183,74 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
     return images
   }
 
+  // Fetch AI suggestion for Form answers
+  const fetchAISuggestion = async (questionIndex: number, questionText: string, studentAnswer: string) => {
+    if (!studentAnswer || studentAnswer.trim() === '') {
+      alert('Học sinh chưa trả lời câu này')
+      return
+    }
+
+    setLoadingAI(prev => ({ ...prev, [questionIndex]: true }))
+    
+    try {
+      console.log('=== Fetching AI Suggestion ===')
+      console.log('Question Index:', questionIndex)
+      console.log('Question Text:', questionText)
+      console.log('Student Answer:', studentAnswer)
+
+      // Bước 1 & 2: Lấy đáp án mẫu từ test collection
+      const formAnswerResponse = await fetch(`/api/test-grading/${testId}/question/${questionIndex}/form-answer`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          questionText: questionText
+        })
+      })
+      
+      if (!formAnswerResponse.ok) {
+        const error = await formAnswerResponse.json()
+        console.error('Form answer API error:', error)
+        alert('Không tìm thấy đáp án mẫu: ' + (error.error || 'Unknown error'))
+        return
+      }
+
+      const formAnswerData = await formAnswerResponse.json()
+      const correctAnswers = formAnswerData.formAnswer
+
+      console.log('✅ Form answer from test:', correctAnswers)
+
+      // Bước 3: Gửi đến AI để phân tích
+      const aiResponse = await fetch('/api/ai/suggest-answer', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          correctAnswers,
+          studentAnswer
+        })
+      })
+
+      if (aiResponse.ok) {
+        const data = await aiResponse.json()
+        console.log('✅ AI response:', data)
+        // Bước 4: Hiển thị kết quả AI
+        setAiSuggestions(prev => ({ ...prev, [questionIndex]: data.data }))
+      } else {
+        const error = await aiResponse.json()
+        console.error('AI API error:', error)
+        alert('Lỗi AI: ' + (error.error || 'Unknown error'))
+      }
+    } catch (error) {
+      console.error('❌ Error fetching AI suggestion:', error)
+      alert('Có lỗi xảy ra khi phân tích đáp án')
+    } finally {
+      setLoadingAI(prev => ({ ...prev, [questionIndex]: false }))
+    }
+  }
+
   // Helper function to render text with images
   const renderTextWithImages = (text: string, title?: string) => {
     if (!text) return null
@@ -222,6 +299,15 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   const renderAnswer = (question: QuestionAnswer) => {
     const answer = question.studentAnswer
     const questionType = question.questionType.toUpperCase()
+
+    // Debug log for Form questions
+    console.log('Question debug:', {
+      questionIndex: question.questionIndex,
+      questionType: questionType,
+      hasCorrectAnswer: !!question.correctAnswer,
+      correctAnswer: question.correctAnswer,
+      studentAnswer: answer
+    })
 
     // Render for WRITING and FORM questions
     if (questionType === 'WRITING' || questionType === 'FORM') {
@@ -323,6 +409,111 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                   )
                 })}
               </div>
+            </div>
+          )}
+
+          {/* AI Suggestion for Form questions */}
+          {question.questionType.toUpperCase() === 'FORM' && (
+            <div className="bg-blue-50 rounded-lg p-4 border border-blue-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-blue-800">🤖 Gợi ý AI</span>
+                  {!aiSuggestions[question.questionIndex] && (
+                    <button
+                      onClick={() => fetchAISuggestion(
+                        question.questionIndex,
+                        question.questionText,
+                        String(answer || '')
+                      )}
+                      disabled={loadingAI[question.questionIndex] || !answer}
+                      className={`px-3 py-1 text-xs rounded-lg font-medium transition ${
+                        loadingAI[question.questionIndex]
+                          ? 'bg-gray-300 text-gray-500 cursor-wait'
+                          : !answer
+                          ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                          : 'bg-blue-600 text-white hover:bg-blue-700'
+                      }`}
+                    >
+                      {loadingAI[question.questionIndex] ? 'Đang phân tích...' : 'Phân tích đáp án'}
+                    </button>
+                  )}
+                </div>
+                {aiSuggestions[question.questionIndex] && (
+                  <button
+                    onClick={() => setAiSuggestions(prev => ({ ...prev, [question.questionIndex]: null }))}
+                    className="text-xs text-gray-500 hover:text-gray-700"
+                  >
+                    ✕ Ẩn
+                  </button>
+                )}
+              </div>
+
+              {/* AI Suggestion Result */}
+              {aiSuggestions[question.questionIndex] && (
+                <div className="space-y-2 animate-fadeIn">
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-xs font-semibold text-gray-700">Độ tương đồng với đáp án mẫu:</span>
+                        <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden">
+                          <div 
+                            className={`h-full transition-all duration-500 ${
+                              aiSuggestions[question.questionIndex]!.matchPercentage >= 80 ? 'bg-green-500' :
+                              aiSuggestions[question.questionIndex]!.matchPercentage >= 50 ? 'bg-yellow-500' :
+                              'bg-red-500'
+                            }`}
+                            style={{ width: `${aiSuggestions[question.questionIndex]!.matchPercentage}%` }}
+                          />
+                        </div>
+                        <span className={`text-sm font-bold ${
+                          aiSuggestions[question.questionIndex]!.matchPercentage >= 80 ? 'text-green-700' :
+                          aiSuggestions[question.questionIndex]!.matchPercentage >= 50 ? 'text-yellow-700' :
+                          'text-red-700'
+                        }`}>
+                          {aiSuggestions[question.questionIndex]!.matchPercentage}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded p-2 text-xs text-gray-700">
+                    <span className="font-semibold">Phân tích: </span>
+                    {aiSuggestions[question.questionIndex]!.reason}
+                  </div>
+
+                  <div className={`flex items-center gap-2 p-2 rounded ${
+                    aiSuggestions[question.questionIndex]!.suggestion === 'full' ? 'bg-green-100 border border-green-300' :
+                    aiSuggestions[question.questionIndex]!.suggestion === 'partial' ? 'bg-yellow-100 border border-yellow-300' :
+                    'bg-red-100 border border-red-300'
+                  }`}>
+                    <span className="text-xs font-semibold text-gray-700">Đề xuất:</span>
+                    <span className={`text-xs font-bold ${
+                      aiSuggestions[question.questionIndex]!.suggestion === 'full' ? 'text-green-700' :
+                      aiSuggestions[question.questionIndex]!.suggestion === 'partial' ? 'text-yellow-700' :
+                      'text-red-700'
+                    }`}>
+                      {aiSuggestions[question.questionIndex]!.suggestion === 'full' ? '✓ Cho điểm đầy đủ' :
+                       aiSuggestions[question.questionIndex]!.suggestion === 'partial' ? '◐ Cho điểm một phần' :
+                       '✗ Không nên cho điểm'}
+                    </span>
+                    <span className="text-xs text-gray-600">
+                      ({aiSuggestions[question.questionIndex]!.suggestedScore})
+                    </span>
+                    {aiSuggestions[question.questionIndex]!.suggestion !== 'none' && (
+                      <button
+                        onClick={() => {
+                          const percentage = parseInt(aiSuggestions[question.questionIndex]!.suggestedScore) / 100
+                          const suggestedPoints = question.questionPoints * percentage
+                          setScores(prev => ({ ...prev, [question.questionIndex]: suggestedPoints }))
+                        }}
+                        className="ml-auto px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition"
+                      >
+                        Áp dụng
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

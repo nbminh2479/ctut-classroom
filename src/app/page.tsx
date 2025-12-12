@@ -23,7 +23,7 @@ export default function HomePage() {
             <Link href="/guide" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
               Hướng dẫn
             </Link>
-            <Link href="/(with-sidebar)/online-classroom" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
+            <Link href="/online-classroom" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
               Lớp học trực tuyến
             </Link>
           </div>
