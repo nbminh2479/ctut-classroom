@@ -1,81 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { FaCheckCircle, FaUser, FaSignOutAlt } from 'react-icons/fa'
-import { useAuth } from './contexts/authContext'
+import { FaCheckCircle } from 'react-icons/fa'
 import TakeExamButton from './components/test/takeExamButton'
+import PublicHeader from './components/layout/publicHeader'
+import { useAuth } from './contexts/authContext'
 
 export default function HomePage() {
-  const { user, logout } = useAuth()
-
+  const { user } = useAuth()
+  
   return (
     <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
       {/* Navbar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between px-4 sm:px-8 py-4 sm:py-6 shadow-sm bg-white/20 backdrop-blur-md">
-        <div className="text-xl sm:text-2xl font-bold text-gray-800 mb-2 sm:mb-0">CTUT-CLASSROOM</div>
-        
-        {/* Center navigation - ẩn trên mobile */}
-        <nav className="hidden sm:flex items-center justify-center flex-1 mx-8">
-          <div className="flex space-x-8 text-gray-700 text-base font-medium">
-            <a href="#" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
-              Trang chủ
-            </a>
-            <Link href="/guide" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
-              Hướng dẫn
-            </Link>
-            <Link href="/online-classroom" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
-              Lớp học trực tuyến
-            </Link>
-          </div>
-        </nav>
-        
-        {/* Authentication buttons */}
-        <div className="flex flex-wrap gap-2 sm:gap-3 items-center justify-center">
-          {user ? (
-            // Hiển thị khi đã đăng nhập
-            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
-              <div className="flex items-center gap-2 text-gray-700 text-center sm:text-left">
-                <FaUser className="text-indigo-600" />
-                <span className="text-xs sm:text-sm font-medium">{user.fullName}</span>
-
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  user.role === 'admin' 
-                    ? 'bg-red-100 text-red-600' 
-                    : user.role === 'teacher' 
-                    ? 'bg-indigo-100 text-indigo-600' 
-                    : 'bg-green-100 text-green-600'
-                }`}>
-                  {user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học sinh'}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <Link href={user.role === 'admin' ? '/admin' : '/dashboard'}>
-                  <button className="bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-indigo-700 transition">
-                    Dashboard
-                  </button>
-                </Link>
-                <button 
-                  onClick={logout}
-                  className="bg-gray-100 text-gray-600 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-gray-200 transition flex items-center gap-1 sm:gap-2"
-                >
-                  <FaSignOutAlt size={10} />
-                  Đăng xuất
-                </button>
-              </div>
-            </div>
-          ) : (
-            // Hiển thị khi chưa đăng nhập
-            <div className="flex gap-2">
-              <Link href="/login">
-                <button className="bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-indigo-700 transition">Đăng nhập</button>
-              </Link>
-              <Link href="/register">
-                <button className="bg-indigo-100 text-indigo-600 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-indigo-200 transition">Đăng ký</button>
-              </Link>
-            </div>
-          )}
-        </div>
-      </div>
+      <PublicHeader />
 
       {/* Banner */}
       <div className="flex-grow flex flex-col items-center justify-center px-4 sm:px-8 py-8 sm:py-12 lg:px-24 text-center">

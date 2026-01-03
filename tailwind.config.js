@@ -7,6 +7,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        'sans': ['SDK SC Web', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        'sdk': ['SDK SC Web', 'sans-serif'],
+      },
       screens: {
         'xs': '475px',
       },

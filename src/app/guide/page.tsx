@@ -1,55 +1,41 @@
 'use client'
 
 import Link from 'next/link'
-import { FaArrowLeft, FaUser, FaGraduationCap, FaChalkboardTeacher, FaBook, FaClipboardList, FaHistory, FaUserCog, FaCog, FaShieldAlt, FaEye, FaEdit, FaPlus, FaDownload, FaUpload } from 'react-icons/fa'
+import { FaUser, FaGraduationCap, FaChalkboardTeacher, FaBook, FaClipboardList, FaHistory, FaUserCog, FaCog, FaShieldAlt, FaEye, FaEdit, FaPlus, FaDownload, FaUpload } from 'react-icons/fa'
 import { MdQuiz, MdAssignment, MdDashboard, MdPeople, MdBook, MdVisibility, MdEdit, MdDelete, MdPublic, MdLock } from 'react-icons/md'
+import PublicHeader from '../components/layout/publicHeader'
 
 export default function GuidePage() {
   return (
-    <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white">
+    <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
       {/* Header */}
-      <div className="bg-white/20 backdrop-blur-md shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/">
-                <button className="flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors">
-                  <FaArrowLeft size={16} />
-                  <span>Trang chủ</span>
-                </button>
-              </Link>
-              <div className="w-px h-6 bg-gray-300"></div>
-              <h1 className="text-xl font-bold text-gray-800">Hướng dẫn sử dụng</h1>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PublicHeader />
 
       {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      <div className="flex-grow max-w-7xl mx-auto px-4 sm:px-8 py-12 w-full">
         {/* Giới thiệu */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Chào mừng đến với CTUT-CLASSROOM</h2>
-          <p className="text-gray-600 text-lg leading-relaxed">
-            CTUT-CLASSROOM là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh.
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">Chào mừng đến với CTUT-CLASSROOM</h2>
+          <p className="text-gray-600 text-base leading-loose mb-8">
+            CTUT-CLASSROOM là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh. 
             Hệ thống cung cấp các công cụ mạnh mẽ để tạo đề thi, quản lý ngân hàng câu hỏi và theo dõi kết quả học tập.
           </p>
           
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-3 gap-6 mt-6">
             <div className="text-center p-6 bg-blue-50 rounded-lg">
               <FaChalkboardTeacher className="text-blue-600 text-4xl mx-auto mb-3" />
               <h3 className="font-semibold text-gray-900 mb-2">Dành cho Giáo viên</h3>
-              <p className="text-gray-600 text-sm">Tạo đề thi, quản lý câu hỏi, theo dõi kết quả</p>
+              <p className="text-gray-600 text-sm leading-relaxed">Tạo đề thi, quản lý câu hỏi, theo dõi kết quả</p>
             </div>
             <div className="text-center p-6 bg-green-50 rounded-lg">
               <FaGraduationCap className="text-green-600 text-4xl mx-auto mb-3" />
               <h3 className="font-semibold text-gray-900 mb-2">Dành cho Học sinh</h3>
-              <p className="text-gray-600 text-sm">Làm bài kiểm tra, xem kết quả, theo dõi lịch sử</p>
+              <p className="text-gray-600 text-sm leading-relaxed">Làm bài kiểm tra, xem kết quả, theo dõi lịch sử</p>
             </div>
             <div className="text-center p-6 bg-purple-50 rounded-lg">
               <FaShieldAlt className="text-purple-600 text-4xl mx-auto mb-3" />
               <h3 className="font-semibold text-gray-900 mb-2">Bảo mật cao</h3>
-              <p className="text-gray-600 text-sm">Chống gian lận, giám sát trong quá trình thi</p>
+              <p className="text-gray-600 text-sm leading-relaxed">Chống gian lận, giám sát trong quá trình thi</p>
             </div>
           </div>
         </div>

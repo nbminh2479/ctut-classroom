@@ -71,9 +71,8 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
             </button>
           </div>
 
-          <div className="bg-green-500/20 backdrop-blur-sm border border-green-400/30 rounded-xl p-4 mb-6">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 text-lg">✓</span>
+          <div className="bg-green-500/20 backdrop-blur-sm border border-green-400/30 rounded-xl p-4 mb-6 text-center">
+            <div className="mb-2">
               <span className="font-medium text-green-800">Không cần đăng nhập</span>
             </div>
             <p className="text-green-800 text-sm">
