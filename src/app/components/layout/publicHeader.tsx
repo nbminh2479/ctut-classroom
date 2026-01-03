@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { FaUser, FaSignOutAlt } from 'react-icons/fa'
 import { useAuth } from '@/app/contexts/authContext'
 
@@ -8,8 +9,17 @@ export default function PublicHeader() {
   const { user, logout } = useAuth()
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between px-4 sm:px-8 py-4 sm:py-6 shadow-sm bg-white/20 backdrop-blur-md">
-      <div className="text-xl sm:text-2xl font-bold text-gray-800 mb-2 sm:mb-0">CTUT-CLASSROOM</div>
+    <div className="flex flex-col sm:flex-row items-center justify-between px-4 sm:px-8 py-0 shadow-sm bg-white/20 backdrop-blur-md">
+      <Link href="/" className="mb-0 sm:mb-0">
+        <Image 
+          src="/assets/CTUT.png" 
+          alt="CTUT-CLASSROOM Logo" 
+          width={450} 
+          height={110}
+          className="h-18 sm:h-22 w-auto"
+          priority
+        />
+      </Link>
       
       {/* Center navigation - ẩn trên mobile */}
       <nav className="hidden sm:flex items-center justify-center flex-1 mx-8">
