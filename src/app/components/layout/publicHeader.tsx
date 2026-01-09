@@ -2,13 +2,29 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import { useState } from 'react'
 import { FaUser, FaSignOutAlt } from 'react-icons/fa'
 import { useAuth } from '@/app/contexts/authContext'
+import Toast from '@/app/components/ui/toast'
 
 export default function PublicHeader() {
   const { user, logout } = useAuth()
+  const [showToast, setShowToast] = useState(false)
+
+  const handleOnlineClassroomClick = () => {
+    setShowToast(true)
+  }
 
   return (
+    <>
+      {showToast && (
+        <Toast 
+          message="Vui lòng đăng nhập để truy cập lớp học trực tuyến"
+          type="warning"
+          duration={3000}
+          onClose={() => setShowToast(false)}
+        />
+      )}
     <div className="flex flex-col sm:flex-row items-center justify-between px-4 sm:px-8 py-0 shadow-sm bg-white/20 backdrop-blur-md">
       <Link href="/" className="mb-0 sm:mb-0">
         <Image 
@@ -35,9 +51,12 @@ export default function PublicHeader() {
               Lớp học trực tuyến
             </Link>
           ) : (
-            <Link href="/login" className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30">
+            <button 
+              onClick={handleOnlineClassroomClick}
+              className="hover:text-indigo-600 transition-colors duration-200 px-3 py-2 rounded-lg hover:bg-white/30"
+            >
               Lớp học trực tuyến
-            </Link>
+            </button>
           )}
         </div>
       </nav>
@@ -93,5 +112,6 @@ export default function PublicHeader() {
         )}
       </div>
     </div>
+    </>
   )
 }

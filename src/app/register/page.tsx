@@ -3,12 +3,15 @@
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
 import { useRouter } from 'next/navigation'
-
 import AuthWrapper from '@/app/components/auth/authWrapper'
+import PublicHeader from '@/app/components/layout/publicHeader'
+import ImageCarousel from '@/app/components/auth/ImageCarousel'
 
-
-import Link from 'next/link'
-import { MdArrowBack } from 'react-icons/md'
+const REGISTER_IMAGES = [
+  '/assets/register/Register_1.png',
+  '/assets/register/Register_2.png',
+  '/assets/register/Register_3.png'
+]
 
 export default function RegisterPage() {
   const { user } = useAuth()
@@ -31,7 +34,7 @@ export default function RegisterPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-green-100 to-green-200 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center">
         <div className="bg-white rounded-xl shadow-lg p-8">
           <div className="flex items-center gap-3">
             <div className="w-6 h-6 border-2 border-green-600 border-t-transparent rounded-full animate-spin"></div>
@@ -43,35 +46,61 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-100 to-green-200 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Back button */}
-        <div className="mb-6">
-          <Link 
-            href="/"
-            className="flex items-center gap-2 text-green-700 hover:text-green-900 transition-colors"
-          >
-            <MdArrowBack size={20} />
-            <span>Về trang chủ</span>
-          </Link>
+    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
+      {/* Header */}
+      <div className="relative z-30">
+        <PublicHeader />
+      </div>
+
+      {/* Main Content - Split Layout */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[2fr_1fr]" style={{ minHeight: '650px' }}>
+        {/* Left Side - Carousel */}
+        <div className="relative hidden lg:block pl-12 pr-6" style={{ paddingTop: '32px', paddingBottom: '32px' }}>
+          <div className="h-full overflow-hidden" style={{ 
+            WebkitMaskImage: 'linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent)',
+            WebkitMaskComposite: 'source-in',
+            maskImage: 'linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent)',
+            maskComposite: 'intersect'
+          }}>
+            <ImageCarousel images={REGISTER_IMAGES} interval={5000} />
+          </div>
         </div>
 
-        {/* Register Form */}
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="bg-green-600 text-white p-6 text-center">
-            <h1 className="text-2xl font-bold">Tạo tài khoản mới</h1>
-            <p className="text-green-100 mt-2">Tham gia hệ thống CTUT Test</p>
-          </div>
-          
-          <div className="p-6">
-            <AuthWrapper 
-              initialMode="register"
-              onSuccess={handleSuccess}
-              onLoginRedirect={() => router.push('/login')}
-            />
+        {/* Right Side - Register Form */}
+        <div className="relative flex items-start justify-center px-4 sm:px-8" style={{ paddingTop: '35px', paddingBottom: '5px' }}>
+          <div className="w-full" style={{ maxWidth: '408px' }}>
+            <div className="shadow-lg overflow-hidden" style={{ 
+              height: '540px',
+              borderRadius: '19px',
+              border: '6px solid white',
+              WebkitMaskImage: 'linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent)',
+              WebkitMaskComposite: 'source-in',
+              maskImage: 'linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent)',
+              maskComposite: 'intersect'
+            }}>
+              <div className="p-4 text-center">
+                <h1 className="text-2xl sm:text-3xl font-bold mb-1 text-gray-800">Đăng ký</h1>
+                <p className="text-gray-600 text-sm sm:text-base">Tạo tài khoản mới với CTUT Test</p>
+              </div>
+              
+              <div className="px-6 sm:px-8 py-2 overflow-y-auto custom-scrollbar" style={{ height: 'calc(540px - 100px)' }}>
+                <AuthWrapper 
+                  initialMode="register"
+                  onSuccess={handleSuccess}
+                  onLoginRedirect={() => router.push('/login')}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Footer */}
+      <footer className="bg-white/30 backdrop-blur-sm border-t border-white/20 py-3">
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <p className="text-gray-700 font-medium text-sm">Edit By Deck Quan Tam</p>
+        </div>
+      </footer>
     </div>
   )
 }

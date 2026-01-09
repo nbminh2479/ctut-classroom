@@ -211,20 +211,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md mx-auto">
-      <div className="text-center mb-6">
-        <h2 className="text-2xl font-bold text-gray-800">
-          {mode === 'login' ? 'Đăng nhập' : 'Đăng ký'}
-        </h2>
-        <p className="text-gray-600 mt-2">
-          {mode === 'login' 
-            ? 'Đăng nhập để truy cập hệ thống'
-            : 'Tạo tài khoản mới'
-          }
-        </p>
-      </div>
-
-
+    <div className="w-full">
       {/* Thông báo tài khoản bị khóa */}
       {isAccountInactive && (
         <div className="mb-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
@@ -285,7 +272,7 @@ Cảm ơn!`)
                   required
                   value={formData.fullName}
                   onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Nhập họ và tên"
                 />
               </div>
@@ -302,7 +289,7 @@ Cảm ơn!`)
                   required
                   value={formData.username}
                   onChange={(e) => setFormData(prev => ({ ...prev, username: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Nhập tên đăng nhập"
                 />
               </div>
@@ -361,7 +348,7 @@ Cảm ơn!`)
                 }
               }}
               className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500 ${
-                emailError ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                emailError ? 'border-red-300 bg-red-50' : 'border-gray-600'
               }`}
               placeholder={mode === 'login' ? 'Nhập email hoặc tên đăng nhập' : 'Nhập email'}
             />
@@ -392,7 +379,7 @@ Cảm ơn!`)
                     if (verificationError) setVerificationError('')
                   }}
                   className={`w-full px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500 text-center text-lg tracking-widest ${
-                    verificationError ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                    verificationError ? 'border-red-300 bg-red-50' : 'border-gray-600'
                   }`}
                   placeholder="000000"
                 />
@@ -436,7 +423,7 @@ Cảm ơn!`)
               required
               value={formData.password}
               onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-              className="w-full pl-10 pr-12 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
+              className="w-full pl-10 pr-12 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
               placeholder="Nhập mật khẩu"
             />
             <button
@@ -461,7 +448,7 @@ Cảm ơn!`)
                 required
                 value={formData.confirmPassword}
                 onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
+                className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
                 placeholder="Nhập lại mật khẩu"
               />
             </div>

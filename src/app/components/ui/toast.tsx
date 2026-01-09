@@ -53,7 +53,7 @@ export default function Toast({ message, type = 'info', duration = 3000, onClose
 
   return (
     <div 
-      className={`fixed top-4 right-4 z-[9998] px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm transition-all duration-300 ${
+      className={`fixed top-24 right-4 z-[9998] px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm transition-all duration-300 ${
         isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
       } ${getToastStyles()}`}
       style={{

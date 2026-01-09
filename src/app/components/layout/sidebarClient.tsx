@@ -68,14 +68,13 @@ export default function SidebarClient() {
           ${isOpen ? 'w-60 max-w-60 left-0 top-0' : 'w-20 max-w-20'}
         `}
       >
-        <div className="flex justify-center items-center h-20">
+        <div className="flex justify-center items-center h-24 py-2">
           <Image
             src="/assets/logo.png"
             alt="logo"
-            width={70}
-            height={70}
-            className="w-20 h-20"
-            loading="lazy"
+            width={96}
+            height={96}
+            className="w-24 h-24 object-contain"
           />
         </div>
 
