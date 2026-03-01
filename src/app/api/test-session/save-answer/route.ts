@@ -1,17 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
+import { ObjectId } from 'mongodb'
+import { getDb } from '@/lib/mongoClient'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
-
-// Use singleton pattern for MongoDB connection
-let client: MongoClient | null = null
-
-async function getMongoClient() {
-  if (!client) {
-    client = new MongoClient(process.env.MONGODB_URI as string)
-    await client.connect()
-  }
-  return client
-}
 
 // POST - Lưu đáp án học sinh chọn real-time
 export async function POST(request: NextRequest) {
@@ -88,8 +78,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const mongoClient = await getMongoClient()
-    const db = mongoClient.db('CTUT-TEST')
+    const db = await getDb('CTUT-TEST')
     
     // Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
@@ -170,9 +159,8 @@ export async function POST(request: NextRequest) {
       message: 'Lỗi khi lưu đáp án',
       details: error instanceof Error ? error.message : 'Lỗi không xác định'
     }, { status: 500 })
-  } finally {
-    // Don't close connection - keep it open for reuse
   }
+  // Note: No finally block needed - connection pool handles cleanup
 }
 
 // GET - Lấy thông tin session hiện tại (để sync thời gian)
@@ -199,17 +187,33 @@ export async function GET(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const mongoClient = await getMongoClient()
-    const db = mongoClient.db('CTUT-TEST')
+    const db = await getDb('CTUT-TEST')
     
     const session = await db.collection('test_restore').findOne({
       sessionId,
-      studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
-      testId, // Keep string as stored
+      studentId: new ObjectId(studentId),
+      testId,
       status: { $in: ['ACTIVE', 'PAUSED'] }
     })
 
     if (!session) {
+      // Check if test was already submitted
+      const submittedAttempt = await db.collection('testAttempt').findOne({
+        sessionId,
+        studentId: new ObjectId(studentId),
+        testId: new ObjectId(testId),
+        isSubmitted: true
+      })
+
+      if (submittedAttempt) {
+        return NextResponse.json({
+          success: false,
+          submitted: true,
+          message: 'Bài thi đã được nộp',
+          submitTime: submittedAttempt.submitTime
+        }, { status: 200 }) // Return 200, not 404
+      }
+
       return NextResponse.json({
         error: 'Session not found',
         message: 'Không tìm thấy phiên làm bài'
@@ -252,7 +256,6 @@ export async function GET(request: NextRequest) {
       error: 'Failed to get session',
       message: 'Lỗi khi lấy thông tin session'
     }, { status: 500 })
-  } finally {
-    // Don't close connection - keep it open for reuse
   }
+  // Note: No finally block needed - connection pool handles cleanup
 }

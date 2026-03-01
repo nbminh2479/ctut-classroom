@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
+import { ObjectId } from 'mongodb'
+import { getDb } from '@/lib/mongoClient'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
 import { compareAnswers, compare2AAnswers, compareAnswersWithImageMap, convertAnswerToIdFormat } from '@/lib/answerImageId'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import testConfigCache from '@/lib/testConfigCache'
 
 // POST - Nộp bài kiểm tra và cleanup
 export async function POST(request: NextRequest) {
+  const startTime = Date.now()
+  
   try {
     const { 
       sessionId, 
@@ -39,42 +41,81 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await getDb('CTUT-TEST')
+    const dbConnectTime = Date.now()
+    console.log(`⏱️ DB connection time: ${dbConnectTime - startTime}ms`)
     
-    // 1. Tìm session hiện tại
-    const session = await db.collection('test_restore').findOne({
-      sessionId,
-      studentId: new ObjectId(studentId), // Dùng ObjectId
-      testId,
-      status: { $in: ['ACTIVE', 'PAUSED'] }
+    // 🚀 OPTIMIZATION: Parallel database queries + Cache
+    const parallelStartTime = Date.now()
+    
+    // Check cache for test config first
+    let testConfig = testConfigCache.get(testId)
+    const testConfigPromise = testConfig 
+      ? Promise.resolve(testConfig)
+      : db.collection('test').findOne({ _id: new ObjectId(testId) })
+    
+    const [session, existingSubmission, testConfigFromDb, existingAttempt] = await Promise.all([
+      // 1. Tìm session hiện tại
+      db.collection('test_restore').findOne({
+        sessionId,
+        studentId: new ObjectId(studentId),
+        testId,
+        status: { $in: ['ACTIVE', 'PAUSED'] }
+      }),
+      // 2. Kiểm tra xem SESSION NÀY đã nộp bài chưa (check sessionId to allow retakes)
+      db.collection('testAttempt').findOne({
+        studentId: new ObjectId(studentId),
+        testId: new ObjectId(testId),
+        sessionId: sessionId, // Check for this specific session
+        isSubmitted: true
+      }),
+      // 3. Lấy thông tin bài test để tính điểm (with cache)
+      testConfigPromise,
+      // 4. Lấy attempt hiện tại (nếu có)
+      db.collection('testAttempt').findOne({
+        studentId: new ObjectId(studentId),
+        testId: new ObjectId(testId)
+      })
+    ])
+    
+    // Update cache if fetched from DB
+    if (!testConfig && testConfigFromDb) {
+      testConfigCache.set(testId, testConfigFromDb)
+      testConfig = testConfigFromDb
+    } else if (!testConfig) {
+      testConfig = testConfigFromDb
+    }
+    
+    console.log(`⏱️ Parallel queries time: ${Date.now() - parallelStartTime}ms`)
+    
+    console.log('🔍 Query results:', {
+      hasSession: !!session,
+      sessionId: session?.sessionId,
+      hasExistingSubmission: !!existingSubmission,
+      existingSubmissionSessionId: existingSubmission?.sessionId,
+      hasTestConfig: !!testConfig,
+      hasExistingAttempt: !!existingAttempt
     })
 
     if (!session) {
+      console.log('❌ Session not found')
       return NextResponse.json({
         error: 'Session not found',
         message: 'Không tìm thấy phiên làm bài'
       }, { status: 404 })
     }
 
-    // 2. Kiểm tra xem đã nộp bài chưa
-    const existingSubmission = await db.collection('testAttempt').findOne({
-      studentId,
-      testId,
-      isSubmitted: true
-    })
-
     if (existingSubmission) {
+      console.log('❌ Already submitted:', {
+        sessionId: existingSubmission.sessionId,
+        submittedAt: existingSubmission.submitTime,
+        currentSessionId: sessionId
+      })
       return NextResponse.json({
         error: 'Already submitted',
         message: 'Bài kiểm tra này đã được nộp rồi'
       }, { status: 400 })
     }
-
-    // 3. Lấy thông tin bài test để tính điểm
-    const testConfig = await db.collection('test').findOne({ 
-      _id: new ObjectId(testId) 
-    })
 
     if (!testConfig) {
       return NextResponse.json({
@@ -84,28 +125,15 @@ export async function POST(request: NextRequest) {
     }
 
     // 3.5. 🖼️ Process all answers to convert images to UUID format for comparison
-    // *** TỐI ƯU: Kiểm tra nhanh xem có image không mà không stringify toàn bộ ***
+    // *** OPTIMIZATION: Ultra-fast regex check for images ***
+    const imageProcessStartTime = Date.now()
     let processedFinalAnswers: any = {}
-    let hasImages = false
     
-    // Quick check: just check first few answers
-    for (const [key, answer] of Object.entries(finalAnswers || {}).slice(0, 10)) {
-      // Check string answers
-      if (typeof answer === 'string' && (answer.includes('data:image/') || answer.includes('<img'))) {
-        hasImages = true
-        break
-      }
-      // Check object answers (WRITING questions with text property)
-      if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
-        const answerObj = answer as any
-        if (answerObj.text && typeof answerObj.text === 'string') {
-          if (answerObj.text.includes('data:image/') || answerObj.text.includes('<img')) {
-            hasImages = true
-            break
-          }
-        }
-      }
-    }
+    // Ultra-fast check: Convert to JSON string once and check with regex
+    const answersJSON = JSON.stringify(finalAnswers || {})
+    const hasImages = /data:image\/|<img[^>]+src=/i.test(answersJSON)
+    
+    console.log(`⏱️ Image detection time: ${Date.now() - imageProcessStartTime}ms, hasImages: ${hasImages}`)
     
     if (hasImages) {
       console.log(`🖼️ Images detected - processing answers...`)
@@ -372,8 +400,8 @@ export async function POST(request: NextRequest) {
     // *** FIX: Tính dựa trên thời gian thực tế từ startTime đến currentTime ***
     // Điều này đảm bảo thời gian luôn được tính chính xác, ngay cả khi không chọn đáp án nào
     const currentTime = new Date()
-    const startTime = new Date(session.startTime)
-    const actualTimeSpentMs = currentTime.getTime() - startTime.getTime() // milliseconds
+    const sessionStartTime = new Date(session.startTime)
+    const actualTimeSpentMs = currentTime.getTime() - sessionStartTime.getTime() // milliseconds
     const actualTimeSpentSeconds = Math.floor(actualTimeSpentMs / 1000) // seconds
     
     // Tính thời gian từ remainingTime (để so sánh)
@@ -392,17 +420,13 @@ export async function POST(request: NextRequest) {
       timeSpentFromRemaining,
       timeSpentFinal: timeSpent,
       timeSpentMinutes: Math.floor(timeSpent / 60),
-      startTime: startTime.toISOString(),
+      startTime: sessionStartTime.toISOString(),
       currentTime: currentTime.toISOString()
     })
 
     // 6. Cập nhật hoặc tạo record trong testAttempt
+    // Note: existingAttempt already fetched in parallel queries above
     
-    const existingAttempt = await db.collection('testAttempt').findOne({
-      studentId: new ObjectId(studentId), // Dùng ObjectId
-      testId: new ObjectId(testId)
-    })
-
     const newAttemptCount = existingAttempt ? (existingAttempt.attemptCount || 1) + 1 : 1
     
     // *** TỐI ƯU: Chỉ lưu thông tin tối thiểu của shuffledQuestions để giảm kích thước ***
@@ -427,7 +451,7 @@ export async function POST(request: NextRequest) {
       answerFiles: answerFiles, // *** LƯU FILES ĐÍNH KÈM ***
       detailedResults: detailedResults,
       shuffledQuestions: optimizedShuffledQuestions, // *** LƯU DANH SÁCH CÂU HỎI TỐI ƯU ***
-      startTime: startTime,
+      startTime: sessionStartTime,
       submitTime: currentTime,
       timeSpent: timeSpent,
       remainingTime: session.remainingTime || 0,
@@ -500,22 +524,49 @@ export async function POST(request: NextRequest) {
     }
 
     // 7. Upsert vào collection testAttempt
+    const upsertStartTime = Date.now()
     const attemptResult = existingAttempt 
       ? await db.collection('testAttempt').updateOne(
           { studentId: new ObjectId(studentId), testId: new ObjectId(testId) },
           testAttemptData
         )
       : await db.collection('testAttempt').insertOne(testAttemptData)
+    console.log(`⏱️ Attempt upsert time: ${Date.now() - upsertStartTime}ms`)
 
-    // 8. *** CLEANUP: Xóa backup trong test_restore ***
-    const deleteResult = await db.collection('test_restore').deleteMany({
+    // 8. *** DEFERRED CLEANUP: Xóa backup trong background ***
+    // Don't wait for cleanup to complete - do it asynchronously
+    db.collection('test_restore').deleteMany({
       studentId: new ObjectId(studentId),
       testId: testId
+    }).then(result => {
+      console.log(`✅ Background cleanup completed: ${result.deletedCount} sessions deleted`)
+    }).catch(error => {
+      console.error('❌ Background cleanup failed:', error)
     })
 
-   
+    const totalTime = Date.now() - startTime
+    
+    // Performance summary với format đẹp
+    console.log('\n' + '='.repeat(60))
+    console.log('🚀 SUBMIT PERFORMANCE REPORT')
+    console.log('='.repeat(60))
+    console.log(`⏱️  Total Submit Time:      ${totalTime}ms`)
+    console.log(`🔌 DB Connection:          ${dbConnectTime - startTime}ms`)
+    console.log(`⚡ Parallel Queries:       ${Date.now() - parallelStartTime}ms`)
+    console.log(`🖼️  Image Detection:        ${hasImages ? (Date.now() - imageProcessStartTime) : 0}ms`)
+    console.log(`💾 Attempt Upsert:         ${Date.now() - upsertStartTime}ms`)
+    console.log('='.repeat(60))
+    
+    // Performance rating
+    let rating = '⚠️ SLOW'
+    if (totalTime < 200) rating = '🔥 EXCELLENT'
+    else if (totalTime < 500) rating = '✅ GOOD'
+    else if (totalTime < 1000) rating = '⚡ ACCEPTABLE'
+    
+    console.log(`📊 Performance Rating:     ${rating} (${totalTime}ms)`)
+    console.log('='.repeat(60) + '\n')
 
-    // 9. Trả về kết quả
+    // 9. Trả về kết quả ngay lập tức (không chờ cleanup)
     return NextResponse.json({
       success: true,
       message: 'Nộp bài thành công',
@@ -529,10 +580,15 @@ export async function POST(request: NextRequest) {
         submissionType: submissionType,
         canViewResults: testConfig.showResults || false,
         attemptCount: newAttemptCount,
-        hasEssayQuestions: hasEssayQuestions // 🔍 Trả về thông tin có câu tự luận không
+        hasEssayQuestions: hasEssayQuestions
       },
-      cleanup: {
-        deletedSessions: deleteResult.deletedCount
+      performance: {
+        totalTime: totalTime,
+        dbConnectionTime: dbConnectTime - startTime,
+        parallelQueriesTime: Date.now() - parallelStartTime,
+        imageProcessTime: hasImages ? (Date.now() - imageProcessStartTime) : 0,
+        upsertTime: Date.now() - upsertStartTime,
+        rating: rating
       }
     })
 
@@ -549,9 +605,8 @@ export async function POST(request: NextRequest) {
       message: error instanceof Error ? error.message : 'Lỗi khi nộp bài kiểm tra',
       details: process.env.NODE_ENV === 'development' ? String(error) : undefined
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
+  // Note: No finally block needed - connection pool handles cleanup
 }
 
 // GET - Kiểm tra trạng thái nộp bài
@@ -567,12 +622,11 @@ export async function GET(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await getDb('CTUT-TEST')
     
     // Kiểm tra xem đã nộp bài chưa
     const submission = await db.collection('testAttempt').findOne({
-      studentId,
+      studentId: new ObjectId(studentId),
       testId: new ObjectId(testId),
       isSubmitted: true
     })
@@ -587,7 +641,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       error: 'Failed to check submission status'
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
+  // Note: No finally block needed - connection pool handles cleanup
 }
