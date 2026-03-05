@@ -75,6 +75,21 @@ export default function TakeTestPage() {
         localStorage.setItem('studentName', studentName.trim())
         localStorage.setItem(`testPassword_${testId}`, password.trim()) // Lưu theo testId
         
+        // 🆕 Cập nhật device session với testId và sessionId để thiết bị khác có thể khôi phục
+        const deviceId = localStorage.getItem('device_id_v1')
+        if (deviceId && startResult.session.sessionId) {
+          fetch('/api/auth/device-sessions', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: studentId.trim(),
+              deviceId,
+              testId: testId,
+              sessionId: startResult.session.sessionId
+            })
+          }).catch(err => console.warn('Could not update device session:', err))
+        }
+
         setSessionData(startResult.session)
         setShowLoginForm(false)
         
@@ -138,6 +153,21 @@ export default function TakeTestPage() {
               totalQuestions: result.session.totalQuestions,
               remainingTime: result.session.remainingTime
             })
+            
+            // 🆕 Cập nhật device session với testId và sessionId mới (thiết bị này đang tiếp quản)
+            const deviceId = localStorage.getItem('device_id_v1')
+            if (deviceId && result.session.sessionId) {
+              fetch('/api/auth/device-sessions', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  userId: studentId,
+                  deviceId,
+                  testId: testId,
+                  sessionId: result.session.sessionId
+                })
+              }).catch(err => console.warn('Could not update device session:', err))
+            }
             
             setSessionData(result.session)
             setShowLoginForm(false)

@@ -197,6 +197,37 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [sessionData.selectedAnswers, questions])
 
+  // 🆕 Lắng nghe sự kiện force logout - lưu tất cả đáp án trước khi bị đăng xuất
+  useEffect(() => {
+    const handleForceLogout = async () => {
+      console.warn('⚠️ TakeTestComponent: Force logout - saving all answers now...')
+
+      const savePromises = Object.entries(selectedAnswers)
+        .filter(([, answer]) => answer !== null && answer !== undefined)
+        .map(([qIndex, answer]) =>
+          fetch('/api/test-session/save-answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId: sessionData.sessionId,
+              studentId: sessionData.studentId,
+              testId,
+              questionIndex: parseInt(qIndex),
+              selectedAnswer: JSON.stringify(answer),
+              currentQuestionIndex,
+              timestamp: new Date().toISOString()
+            })
+          }).catch(err => console.error(`Failed to save Q${qIndex}:`, err))
+        )
+
+      await Promise.allSettled(savePromises)
+      console.log('✅ All answers saved before force logout')
+    }
+
+    window.addEventListener('forceLogout', handleForceLogout)
+    return () => window.removeEventListener('forceLogout', handleForceLogout)
+  }, [selectedAnswers, sessionData, testId, currentQuestionIndex])
+
   // 🖥️ REMOVED: Auto fullscreen handled by ExamSecurityMonitor now
   // ExamSecurityMonitor will restore fullscreen state from session
 

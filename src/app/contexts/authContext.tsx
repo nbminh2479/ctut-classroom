@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { AuthUser } from '../types'
+import { getOrCreateDeviceId, clearDeviceId } from '@/lib/deviceIdGenerator'
 
 interface AuthContextType {
   user: AuthUser | null
@@ -55,6 +56,59 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
+
+  // Helper: Tạo device session sau khi login thành công
+  const createDeviceSession = async (userId: string, userFullName?: string): Promise<{ pausedTest?: { testId: string; sessionId: string } } | null> => {
+    try {
+      const deviceId = getOrCreateDeviceId()
+      
+      const response = await fetch('/api/auth/device-sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, deviceId })
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        console.log('✅ Device session created:', result)
+
+        // Nếu có bài làm dở từ thiết bị khác, lưu vào localStorage để take-test page tự khôi phục
+        if (result.pausedTest?.testId && result.pausedTest?.sessionId) {
+          console.log('🔄 Found paused test from another device:', result.pausedTest)
+          localStorage.setItem('testSessionId', result.pausedTest.sessionId)
+          localStorage.setItem('studentId', userId)
+          localStorage.setItem('studentName', userFullName || '')
+        }
+
+        return result
+      } else {
+        console.error('❌ Failed to create device session')
+        return null
+      }
+    } catch (error) {
+      console.error('Error creating device session:', error)
+      return null
+    }
+  }
+
+  // Helper: Xóa device session khi logout
+  const deleteDeviceSession = async (userId: string) => {
+    try {
+      const deviceId = localStorage.getItem('device_id_v1')
+      if (!deviceId) return
+
+      const response = await fetch(
+        `/api/auth/device-sessions?userId=${userId}&deviceId=${encodeURIComponent(deviceId)}`,
+        { method: 'DELETE' }
+      )
+
+      if (response.ok) {
+        console.log('✅ Device session deleted')
+      }
+    } catch (error) {
+      console.error('Error deleting device session:', error)
+    }
+  }
 
   useEffect(() => {
     // Kiểm tra localStorage để khôi phục session
@@ -112,6 +166,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Set cookie for middleware - QUAN TRỌNG!
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
         
+        // 🆕 Tạo device session và kiểm tra có bài làm dở không
+        const deviceResult = await createDeviceSession(user.id, user.fullName)
+        if (deviceResult?.pausedTest?.testId) {
+          // Có bài làm dở ở thiết bị khác → redirect thẳng đến bài thi để khôi phục
+          console.log('🚀 Redirecting to paused test:', deviceResult.pausedTest.testId)
+          window.location.href = `/take-test/${deviceResult.pausedTest.testId}`
+        }
+        
         return { success: true }
       } else {
         const errorData = await response.json()
@@ -140,6 +202,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
+        // 🆕 Tạo device session
+        const deviceResult1 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
+        if (deviceResult1?.pausedTest?.testId) {
+          window.location.href = `/take-test/${deviceResult1.pausedTest.testId}`
+        }
         return { success: true }
       } else if ((emailOrUsername === 'student@test.com' || emailOrUsername === 'student_demo') && password === '123456') {
         const dummyUser: AuthUser = {
@@ -154,6 +221,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
+        // 🆕 Tạo device session
+        const deviceResult2 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
+        if (deviceResult2?.pausedTest?.testId) {
+          window.location.href = `/take-test/${deviceResult2.pausedTest.testId}`
+        }
         return { success: true }
 
       } else if ((emailOrUsername === 'admin@ctut.edu.vn' || emailOrUsername === 'admin') && password === '123456') {
@@ -169,6 +241,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
         // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
+        // 🆕 Tạo device session
+        const deviceResult3 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
+        if (deviceResult3?.pausedTest?.testId) {
+          window.location.href = `/take-test/${deviceResult3.pausedTest.testId}`
+        }
         return { success: true }
 
       }
@@ -405,8 +482,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = () => {
+    // 🆕 Xóa device session nếu user tồn tại
+    if (user) {
+      deleteDeviceSession(user.id)
+    }
+    
+    // Clear auth state
     setUser(null)
     localStorage.removeItem('auth_user')
+    // KHÔNG xóa device_id_v1 — giữ nguyên để nhận diện lại thiết bị này sau đăng nhập
+    
     // Remove cookie
     document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
     // Chuyển hướng về trang chủ sau khi đăng xuất

@@ -60,6 +60,42 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [sessionData.selectedAnswers])
 
+  // 🆕 Listen for force logout event from device monitor
+  useEffect(() => {
+    const handleForceLogout = async (event: Event) => {
+      const customEvent = event as CustomEvent
+      console.warn('⚠️ Force logout detected! Saving all answers...')
+      
+      // Save all remaining answers immediately
+      const savePromises = Object.entries(selectedAnswers).map(([qIndex, answer]) => {
+        if (answer !== null && answer !== undefined) {
+          return fetch('/api/test-session/save-answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId: sessionData.sessionId,
+              studentId: sessionData.studentId,
+              testId: testId,
+              questionIndex: parseInt(qIndex),
+              selectedAnswer: JSON.stringify(answer),
+              timestamp: new Date().toISOString()
+            })
+          }).catch(err => console.error(`Failed to save answer for Q${qIndex}:`, err))
+        }
+        return Promise.resolve()
+      })
+
+      await Promise.all(savePromises)
+      console.log('✅ All answers saved before logout')
+    }
+
+    window.addEventListener('forceLogout', handleForceLogout)
+    
+    return () => {
+      window.removeEventListener('forceLogout', handleForceLogout)
+    }
+  }, [selectedAnswers, sessionData, testId])
+
   // ⏰ Timer countdown
   useEffect(() => {
     if (timeRemaining <= 0) return

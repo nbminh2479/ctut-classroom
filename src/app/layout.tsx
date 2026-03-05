@@ -1,6 +1,7 @@
 import './globals.css'
 import { SidebarProvider } from './contexts/sidebarContext'
 import { AuthProvider } from './contexts/authContext'
+import { DeviceSessionMonitorComponent } from '@/components/DeviceSessionMonitorComponent'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="antialiased">
         <AuthProvider>
+          <DeviceSessionMonitorComponent />
           <SidebarProvider>
             {children}
           </SidebarProvider>
