@@ -32,6 +32,7 @@ export default function ExamSecurityMonitor({
   const lastVisibilityChangeRef = useRef<number>(0)
   const lastViolationTimeRef = useRef<number>(0) // Debounce vi phạm
   const isFileDialogOpenRef = useRef<boolean>(false) // Track file dialog state
+  const recentInternalClickRef = useRef<boolean>(false) // Click trong trang - không tính vi phạm
 
   // Load violation count from sessionStorage or initialViolationCount on mount
   useEffect(() => {
@@ -239,6 +240,11 @@ export default function ExamSecurityMonitor({
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
+        // Skip violation nếu vừa click trong trang (mobile browser chrome hiện/ẩn)
+        if (recentInternalClickRef.current) {
+          console.log('ℹ️ Visibility change after internal click - skipping violation')
+          return
+        }
         // Skip violation if file dialog is open
         if (isFileDialogOpenRef.current) {
           console.log('ℹ️ Tab hidden but file dialog is open - skipping violation')
@@ -272,6 +278,11 @@ export default function ExamSecurityMonitor({
     }
 
     const handleBlur = () => {
+      // Skip violation nếu vừa click trong trang
+      if (recentInternalClickRef.current) {
+        console.log('ℹ️ Window blur after internal click - skipping violation')
+        return
+      }
       // Skip violation if file dialog is open
       if (isFileDialogOpenRef.current) {
         console.log('ℹ️ Window lost focus but file dialog is open - skipping violation')
@@ -331,13 +342,26 @@ export default function ExamSecurityMonitor({
     document.addEventListener('click', handleFileInputClick, true) // Capture phase
     document.addEventListener('change', handleFileInputChange, true)
 
+    // Track any click within the page to suppress false-positive violations
+    let internalClickTimeout: NodeJS.Timeout
+    const handleInternalClick = () => {
+      recentInternalClickRef.current = true
+      clearTimeout(internalClickTimeout)
+      internalClickTimeout = setTimeout(() => {
+        recentInternalClickRef.current = false
+      }, 500)
+    }
+    document.addEventListener('click', handleInternalClick, true)
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('blur', handleBlur)
       window.removeEventListener('focus', handleFocus)
       document.removeEventListener('click', handleFileInputClick, true)
       document.removeEventListener('change', handleFileInputChange, true)
-      
+      document.removeEventListener('click', handleInternalClick, true)
+      clearTimeout(internalClickTimeout)
+
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)
       }
@@ -543,6 +567,7 @@ export default function ExamSecurityMonitor({
     }
 
     const handleBeforeUnload = async (e: BeforeUnloadEvent) => {
+      if ((window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload) return
       e.preventDefault()
       
       // Count as violation (browser close)

@@ -90,19 +90,15 @@ export function useDeviceSessionMonitor() {
             pollingIntervalRef.current = null
           }
 
-          // Show notification to user
-          alert('⚠️ Bạn đã đăng nhập từ thiết bị khác. Phiên làm việc trên thiết bị này sẽ bị kết thúc.')
-
-          // Trigger logout
-          logout()
+          // Logout ngay và chuyển về trang login với thông báo
+          logout('/login?reason=force_logout')
         } else if (data.status === 'EXPIRED') {
           console.warn('Session expired')
           if (pollingIntervalRef.current) {
             clearInterval(pollingIntervalRef.current)
             pollingIntervalRef.current = null
           }
-          alert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
-          logout()
+          logout('/login?reason=session_expired')
         }
       } catch (error) {
         console.error('Error checking device status:', error)

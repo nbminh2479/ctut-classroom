@@ -47,7 +47,7 @@ interface AuthContextType {
   }) => Promise<{ success: boolean; error?: string }>
   
   sendPasswordVerification: (currentPassword: string) => Promise<{ success: boolean; error?: string }>
-  logout: () => void
+  logout: (redirectUrl?: string) => void
   loading: boolean
 }
 
@@ -481,7 +481,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const logout = () => {
+  const logout = (redirectUrl?: string) => {
     // 🆕 Xóa device session nếu user tồn tại
     if (user) {
       deleteDeviceSession(user.id)
@@ -494,8 +494,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     // Remove cookie
     document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
-    // Chuyển hướng về trang chủ sau khi đăng xuất
-    window.location.href = '/'
+    // Chuyển hướng sau khi đăng xuất
+    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
+    window.location.href = redirectUrl || '/'
   }
 
   return (

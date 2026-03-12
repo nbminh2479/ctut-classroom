@@ -255,6 +255,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
   // 🚨 Emergency save on page unload
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if ((window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload) return
       sessionManager.emergencySave()
       e.preventDefault()
       e.returnValue = 'Bài làm sẽ được lưu tự động. Bạn có chắc muốn rời khỏi?'

@@ -7,10 +7,28 @@ import AuthWrapper from '@/app/components/auth/authWrapper'
 import PublicHeader from '@/app/components/layout/publicHeader'
 import GuideCarousel from '@/app/components/auth/GuideCarousel'
 
+const REASON_MESSAGES: Record<string, string> = {
+  force_logout: 'Bạn đã đăng nhập từ thiết bị khác. Phiên làm việc trên thiết bị này đã bị kết thúc.',
+  session_expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+}
+
 export default function LoginPage() {
   const { user } = useAuth()
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(true)
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const reason = params.get('reason')
+    if (reason && REASON_MESSAGES[reason]) {
+      setNoticeMessage(REASON_MESSAGES[reason])
+      // Xóa query param khỏi URL mà không reload trang
+      params.delete('reason')
+      const newUrl = params.toString() ? `${window.location.pathname}?${params}` : window.location.pathname
+      window.history.replaceState({}, '', newUrl)
+    }
+  }, [])
 
   useEffect(() => {
     // Nếu đã đăng nhập, chuyển hướng về dashboard/admin dựa trên role
@@ -97,6 +115,30 @@ export default function LoginPage() {
         </div>
       </div>
 
+      {/* Modal thông báo khi bị đăng xuất từ thiết bị khác */}
+      {noticeMessage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 mx-4 max-w-sm w-full text-center">
+            <div className="flex justify-center mb-4">
+              <div className="w-14 h-14 rounded-full bg-yellow-100 flex items-center justify-center">
+                <svg className="w-8 h-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                </svg>
+              </div>
+            </div>
+            <h2 className="text-lg font-semibold text-gray-800 mb-2">Thông báo</h2>
+            <p className="text-gray-600 text-sm mb-6">{noticeMessage}</p>
+            <button
+              onClick={() => setNoticeMessage(null)}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl transition-colors"
+            >
+              Xác nhận
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
+
