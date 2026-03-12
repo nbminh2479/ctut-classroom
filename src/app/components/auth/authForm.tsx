@@ -212,14 +212,17 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
 
   return (
     <div className="w-full">
-      {/* Thông báo tài khoản bị khóa */}
+      {/* Account Inactive Alert */}
       {isAccountInactive && (
         <div className="mb-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
-          <div className="flex items-start gap-2">
-            <div className="text-orange-600 mt-0.5">⚠️</div>
+          <div className="flex items-start gap-3">
+            <div className="text-orange-600 text-xl mt-0.5">⚠️</div>
             <div>
-              <p className="text-orange-800 text-sm">
-                Tài khoản của bạn đang bị tạm khóa. Vui lòng{' '}
+              <p className="text-orange-800 text-sm font-medium">
+                Tài khoản của bạn đang bị tạm khóa
+              </p>
+              <p className="text-orange-700 text-xs mt-1">
+                Vui lòng{' '}
                 <button
                   type="button"
                   onClick={() => {
@@ -237,7 +240,7 @@ Cảm ơn!`)
                     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=nhkha070904@gmail.com&subject=${subject}&body=${body}`
                     window.open(gmailUrl, '_blank')
                   }}
-                  className="text-orange-700 underline hover:text-orange-900 font-medium"
+                  className="text-orange-700 underline hover:text-orange-900 font-semibold"
                 >
                   liên hệ với chúng tôi
                 </button>
@@ -248,22 +251,23 @@ Cảm ơn!`)
         </div>
       )}
 
-      {/* Chỉ hiển thị error chung cho các lỗi không phải verification và không phải tài khoản bị khóa */}
+      {/* Error message */}
       {error && !isAccountInactive && (
-
-     
-
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-700 text-sm">{error}</p>
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="flex items-start gap-3">
+            <span className="text-red-600 text-lg">✕</span>
+            <p className="text-red-700 text-sm font-medium">{error}</p>
+          </div>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === 'register' && (
           <>
+            {/* Full Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Họ và tên *
+                Họ và tên <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <MdPerson className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -272,15 +276,16 @@ Cảm ơn!`)
                   required
                   value={formData.fullName}
                   onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
                   placeholder="Nhập họ và tên"
                 />
               </div>
             </div>
 
+            {/* Username */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Tên đăng nhập *
+                Tên đăng nhập <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <MdPerson className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -289,18 +294,19 @@ Cảm ơn!`)
                   required
                   value={formData.username}
                   onChange={(e) => setFormData(prev => ({ ...prev, username: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
                   placeholder="Nhập tên đăng nhập"
                 />
               </div>
             </div>
 
+            {/* Role Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Vai trò *
+                Vai trò <span className="text-red-500">*</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                <label className="flex items-center gap-2 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
                   <input
                     type="radio"
                     name="role"
@@ -311,7 +317,7 @@ Cảm ơn!`)
                   />
                   <span className="text-sm">Học sinh</span>
                 </label>
-                <label className="flex items-center gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                <label className="flex items-center gap-2 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
                   <input
                     type="radio"
                     name="role"
@@ -327,9 +333,10 @@ Cảm ơn!`)
           </>
         )}
 
+        {/* Email Input */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            {mode === 'login' ? 'Email hoặc Tên đăng nhập *' : 'Email *'}
+            {mode === 'login' ? 'Email hoặc Tên đăng nhập' : 'Email'} <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <MdEmail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -338,83 +345,75 @@ Cảm ơn!`)
               required
               value={mode === 'login' ? formData.emailOrUsername : formData.email}
               onChange={(e) => {
-                setFormData(prev => ({ 
-                  ...prev, 
-                  [mode === 'login' ? 'emailOrUsername' : 'email']: e.target.value 
+                setFormData(prev => ({
+                  ...prev,
+                  [mode === 'login' ? 'emailOrUsername' : 'email']: e.target.value
                 }))
-                // Clear email error khi user chỉnh sửa email
                 if (mode === 'register' && emailError) {
                   setEmailError('')
                 }
               }}
-              className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500 ${
-                emailError ? 'border-red-300 bg-red-50' : 'border-gray-600'
+              className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:outline-none ${
+                emailError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
               }`}
               placeholder={mode === 'login' ? 'Nhập email hoặc tên đăng nhập' : 'Nhập email'}
             />
           </div>
-          {/* Hiển thị email error */}
           {mode === 'register' && emailError && (
             <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-red-700 text-sm">{emailError}</p>
+              <p className="text-red-700 text-xs font-medium">{emailError}</p>
             </div>
           )}
         </div>
 
-        {/* Ô nhập mã xác thực cho register - hiển thị cùng với email */}
+        {/* Verification Code */}
         {mode === 'register' && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Mã xác thực *
+              Mã xác thực <span className="text-red-500">*</span>
             </label>
             <div className="flex gap-2">
-              <div className="flex-1">
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={verificationCode}
-                  onChange={(e) => {
-                    setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                    // Clear error khi user bắt đầu nhập
-                    if (verificationError) setVerificationError('')
-                  }}
-                  className={`w-full px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500 text-center text-lg tracking-widest ${
-                    verificationError ? 'border-red-300 bg-red-50' : 'border-gray-600'
-                  }`}
-                  placeholder="000000"
-                />
-              </div>
+              <input
+                type="text"
+                maxLength={6}
+                value={verificationCode}
+                onChange={(e) => {
+                  setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  if (verificationError) setVerificationError('')
+                }}
+                className={`flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${
+                  verificationError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                }`}
+                placeholder="000000"
+              />
               <button
                 type="button"
                 onClick={sendVerificationCode}
                 disabled={isCodeSending || !formData.email || countdown > 0}
-                className="px-4 py-2 text-blue-600 bg-white border border-blue-600 rounded-lg hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition text-sm whitespace-nowrap"
+                className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-sm whitespace-nowrap"
               >
-                {isCodeSending ? 'Đang gửi...' : 
-                 countdown > 0 ? `Gửi lại (${countdown}s)` :
-                 (isCodeSent ? 'Gửi lại mã' : 'Gửi mã')}
+                {isCodeSending ? 'Đang gửi...' :
+                 countdown > 0 ? `${countdown}s` :
+                 (isCodeSent ? 'Gửi lại' : 'Gửi')}
               </button>
             </div>
-            {/* Hiển thị verification error */}
             {verificationError && (
               <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-lg">
-                <p className="text-red-700 text-sm">{verificationError}</p>
+                <p className="text-red-700 text-xs font-medium">{verificationError}</p>
               </div>
             )}
-            {/* Hiển thị thông báo thời gian hết hạn */}
             {isCodeSent && (
               <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-blue-700 text-sm">
-                  ⏱️ Mã xác thực có hiệu lực trong 1 phút. Vui lòng kiểm tra email và nhập mã.
-                </p>
+                <p className="text-blue-700 text-xs font-medium">Mã xác thực có hiệu lực trong 1 phút</p>
               </div>
             )}
           </div>
         )}
 
+        {/* Password */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Mật khẩu *
+            Mật khẩu <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -423,23 +422,24 @@ Cảm ơn!`)
               required
               value={formData.password}
               onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-              className="w-full pl-10 pr-12 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
+              className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
               placeholder="Nhập mật khẩu"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 z-10"
+              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
               {showPassword ? <MdVisibilityOff size={20} /> : <MdVisibility size={20} />}
             </button>
           </div>
         </div>
 
+        {/* Confirm Password */}
         {mode === 'register' && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Xác nhận mật khẩu *
+              Xác nhận mật khẩu <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -448,38 +448,39 @@ Cảm ơn!`)
                 required
                 value={formData.confirmPassword}
                 onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                className="w-full pl-10 pr-4 py-2 border border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
                 placeholder="Nhập lại mật khẩu"
               />
             </div>
           </div>
         )}
 
-        {/* Thông báo đăng ký thành công */}
+        {/* Success message */}
         {mode === 'register' && isEmailVerified && (
-          <div className="border border-green-200 rounded-lg p-4 bg-green-50">
+          <div className="border border-green-200 rounded-lg p-3 bg-green-50">
             <div className="flex items-center gap-2">
               <MdVerifiedUser className="text-green-600" size={20} />
               <div>
-                <h3 className="font-medium text-green-800">Email đã được xác thực!</h3>
-                <p className="text-sm text-green-700">Đang tạo tài khoản cho bạn...</p>
+                <h3 className="font-medium text-green-800 text-sm">Email đã được xác thực!</h3>
+                <p className="text-xs text-green-700">Đang tạo tài khoản cho bạn...</p>
               </div>
             </div>
           </div>
         )}
 
+        {/* Submit Button */}
         <button
           type="submit"
           disabled={loading || isCodeSending || isRegistering}
-          className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
+          className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
         >
-          {isRegistering ? 'Đang tạo tài khoản...' : 
-           isCodeSending ? 'Đang gửi mã...' : 
-           loading ? 'Đang xử lý...' : 
+          {isRegistering ? 'Đang tạo tài khoản...' :
+           isCodeSending ? 'Đang gửi mã...' :
+           loading ? 'Đang xử lý...' :
            (mode === 'login' ? 'Đăng nhập' : 'Đăng ký')}
         </button>
 
-        {/* Link quên mật khẩu chỉ hiển thị trong mode login */}
+        {/* Forgot Password Link */}
         {mode === 'login' && onForgotPassword && (
           <div className="text-center">
             <button
@@ -491,25 +492,21 @@ Cảm ơn!`)
             </button>
           </div>
         )}
-
-      
       </form>
 
-      <div className="mt-6 text-center">
-        <p className="text-gray-600">
+      {/* Toggle between Login/Register */}
+      <div className="mt-6 pt-4 border-t border-gray-200 text-center">
+        <p className="text-gray-600 text-sm">
           {mode === 'login' ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}
           <button
-
+            type="button"
             onClick={() => handleModeChange(mode === 'login' ? 'register' : 'login')}
-
             className="ml-2 text-blue-600 hover:text-blue-800 font-medium"
           >
             {mode === 'login' ? 'Đăng ký ngay' : 'Đăng nhập'}
           </button>
         </p>
       </div>
-
-
     </div>
   )
 }

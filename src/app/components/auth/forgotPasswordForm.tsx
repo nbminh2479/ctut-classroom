@@ -113,21 +113,24 @@ export default function ForgotPasswordForm({ onBackToLogin, onSuccess }: Props) 
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md mx-auto">
+    <div className="w-full">
+      {/* Header */}
       <div className="text-center mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Đặt lại mật khẩu</h2>
-        <p className="text-gray-600 mt-2">
-          {!showPasswordFields 
+        <p className="text-gray-600 text-sm mt-2">
+          {!showPasswordFields
             ? 'Nhập email để nhận mã xác thực'
-            : 'Nhập mật khẩu mới và mã xác thực'
-          }
+            : 'Nhập mật khẩu mới và xác thực'}
         </p>
       </div>
 
-      {/* Hiển thị lỗi chung */}
+      {/* Error message */}
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-700 text-sm">{error}</p>
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="flex items-start gap-3">
+            <span className="text-red-600 text-lg">✕</span>
+            <p className="text-red-700 text-sm font-medium">{error}</p>
+          </div>
         </div>
       )}
 
@@ -135,7 +138,7 @@ export default function ForgotPasswordForm({ onBackToLogin, onSuccess }: Props) 
         {/* Email field */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Email *
+            Email <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <MdEmail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -144,33 +147,32 @@ export default function ForgotPasswordForm({ onBackToLogin, onSuccess }: Props) 
               required
               value={formData.email}
               onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
               placeholder="Nhập email đã đăng ký"
               disabled={showPasswordFields}
             />
           </div>
-          
-          {/* Nút gửi mã xác thực */}
+
+          {/* Send Code Button */}
           {!showPasswordFields && (
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={sendResetCode}
-                disabled={isCodeSending || !formData.email}
-                className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
-              >
-                {isCodeSending ? 'Đang gửi...' : 'Nhận mã xác thực'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={sendResetCode}
+              disabled={isCodeSending || !formData.email}
+              className="w-full mt-3 bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            >
+              {isCodeSending ? 'Đang gửi...' : 'Nhận mã xác thực'}
+            </button>
           )}
         </div>
 
-        {/* Password fields - chỉ hiển thị sau khi gửi mã */}
+        {/* Password Fields - Show after sending code */}
         {showPasswordFields && (
           <>
+            {/* New Password */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mật khẩu mới *
+                Mật khẩu mới <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -179,15 +181,16 @@ export default function ForgotPasswordForm({ onBackToLogin, onSuccess }: Props) 
                   required
                   value={formData.newPassword}
                   onChange={(e) => setFormData(prev => ({ ...prev, newPassword: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
                   placeholder="Nhập mật khẩu mới"
                 />
               </div>
             </div>
 
+            {/* Confirm New Password */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Xác nhận mật khẩu mới *
+                Xác nhận mật khẩu mới <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
@@ -196,89 +199,85 @@ export default function ForgotPasswordForm({ onBackToLogin, onSuccess }: Props) 
                   required
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
                   placeholder="Nhập lại mật khẩu mới"
                 />
               </div>
             </div>
 
-            {/* Verification code field */}
+            {/* Verification Code */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mã xác thực *
+                Mã xác thực <span className="text-red-500">*</span>
               </label>
-              <div className="space-y-2">
-                <div className="relative">
-                  <MdVerifiedUser className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={formData.verificationCode}
-                    onChange={(e) => {
-                      setFormData(prev => ({ 
-                        ...prev, 
-                        verificationCode: e.target.value.replace(/\D/g, '').slice(0, 6) 
-                      }))
-                      // Clear error khi user bắt đầu nhập
-                      if (verificationError) setVerificationError('')
-                    }}
-                    className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500 text-center text-lg tracking-widest ${
-                      verificationError ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                    }`}
-                    placeholder="000000"
-                  />
-                </div>
-                
-                {/* Hiển thị lỗi verification ngay dưới ô input */}
-                {verificationError && (
-                  <div className="p-2 bg-red-50 border border-red-200 rounded-lg">
-                    <p className="text-red-700 text-sm">{verificationError}</p>
-                  </div>
-                )}
+              <div className="relative">
+                <MdVerifiedUser className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={formData.verificationCode}
+                  onChange={(e) => {
+                    setFormData(prev => ({
+                      ...prev,
+                      verificationCode: e.target.value.replace(/\D/g, '').slice(0, 6)
+                    }))
+                    if (verificationError) setVerificationError('')
+                  }}
+                  className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${
+                    verificationError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                  }`}
+                  placeholder="000000"
+                />
+              </div>
 
-                {/* Nút gửi lại mã */}
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={sendResetCode}
-                    disabled={isCodeSending}
-                    className="text-sm text-blue-600 hover:text-blue-800 underline disabled:opacity-50"
-                  >
-                    {isCodeSending ? 'Đang gửi...' : 'Gửi lại mã'}
-                  </button>
+              {/* Verification Error */}
+              {verificationError && (
+                <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-red-700 text-xs font-medium">{verificationError}</p>
                 </div>
+              )}
+
+              {/* Resend Code Button */}
+              <div className="flex justify-end mt-2">
+                <button
+                  type="button"
+                  onClick={sendResetCode}
+                  disabled={isCodeSending}
+                  className="text-sm font-medium text-blue-600 hover:text-blue-800 underline disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isCodeSending ? 'Đang gửi...' : 'Gửi lại mã'}
+                </button>
               </div>
             </div>
 
-            {/* Thông báo đã gửi mã */}
+            {/* Code Sent Notification */}
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <div className="flex items-center gap-2">
-                <MdVerifiedUser className="text-blue-600" size={16} />
-                <p className="text-blue-700 text-sm">
-                  Mã xác thực đã được gửi đến <strong>{formData.email}</strong>
-                </p>
+                <MdVerifiedUser className="text-blue-600" size={18} />
+                <div>
+                  <p className="text-blue-800 text-sm font-medium">Mã xác thực đã được gửi</p>
+                  <p className="text-blue-700 text-xs mt-0.5">Kiểm tra email: <strong>{formData.email}</strong></p>
+                </div>
               </div>
             </div>
-          </>
-        )}
 
-        {/* Submit button */}
-        {showPasswordFields && (
-          <button
-            type="submit"
-            disabled={isResetting}
-            className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
-          >
-            {isResetting ? 'Đang đặt lại...' : 'Đặt lại mật khẩu'}
-          </button>
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isResetting}
+              className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            >
+              {isResetting ? 'Đang đặt lại...' : 'Đặt lại mật khẩu'}
+            </button>
+          </>
         )}
       </form>
 
-      {/* Back to login link */}
-      <div className="mt-6 text-center">
+      {/* Back to Login */}
+      <div className="mt-6 pt-4 border-t border-gray-200 text-center">
         <button
           onClick={onBackToLogin}
-          className="flex items-center justify-center gap-2 text-gray-600 hover:text-gray-800 transition-colors mx-auto"
+          className="flex items-center justify-center gap-2 text-gray-600 hover:text-blue-600 mx-auto font-medium text-sm"
         >
           <MdArrowBack size={16} />
           <span>Quay lại đăng nhập</span>
