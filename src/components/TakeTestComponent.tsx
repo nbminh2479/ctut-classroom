@@ -678,13 +678,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             )}
             
             <div className="space-y-3">
-              {(sessionData.answerOrders?.[questionIndex] || 
+              {(sessionData.answerOrders?.[questionIndex] ||
                 question.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => {
+              ).filter((answerIndex: number) => {
+                const content = question.answers[answerIndex]
+                return content && typeof content === 'string' && content.trim() !== ''
+              }).map((answerIndex: number, displayIndex: number) => {
                 const answerContent = question.answers[answerIndex]
                 const isSelected = String(currentAnswer) === String(answerContent)
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
-                
+
                 return (
               <div
                 key={answerIndex}
@@ -705,13 +708,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   )}
                 </div>
                 {hasHTML ? (
-                  <div 
+                  <div
                     className="flex-1 text-gray-800"
-                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
                   />
                 ) : (
                   <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                    {String.fromCharCode(65 + displayIndex)}. {answerContent}
                   </div>
                 )}
               </div>
@@ -745,13 +748,16 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             </div>
             
             <div className="space-y-3">
-              {(sessionData.answerOrders?.[questionIndex] || 
+              {(sessionData.answerOrders?.[questionIndex] ||
                 question.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => {
+              ).filter((answerIndex: number) => {
+                const content = question.answers[answerIndex]
+                return content && typeof content === 'string' && content.trim() !== ''
+              }).map((answerIndex: number, displayIndex: number) => {
                 const answerContent = question.answers[answerIndex]
                 const isSelected = Array.isArray(currentAnswer) && currentAnswer.some(ans => String(ans) === String(answerContent))
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
-                
+
                 return (
               <div
                 key={answerIndex}
@@ -774,13 +780,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   )}
                 </div>
                 {hasHTML ? (
-                  <div 
+                  <div
                     className="flex-1 text-gray-800"
-                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
                   />
                 ) : (
                   <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                    {String.fromCharCode(65 + displayIndex)}. {answerContent}
                   </div>
                 )}
               </div>
@@ -1125,35 +1131,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             
             {/* Danh sách đáp án */}
             <div className="space-y-3">
-              {(sessionData.answerOrders?.[currentQuestionIndex] || 
+              {(sessionData.answerOrders?.[currentQuestionIndex] ||
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => {
+              ).filter((answerIndex: number) => {
+                const content = currentQuestion.answers[answerIndex]
+                return content && typeof content === 'string' && content.trim() !== ''
+              }).map((answerIndex: number, displayIndex: number) => {
                 // Convert both to string for comparison to avoid type mismatch
                 const answerContent = currentQuestion.answers[answerIndex]
                 const isSelected = String(currentAnswer) === String(answerContent)
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
-                
-                console.log('🔍 [1A] Answer render debug:', {
-                  questionIndex: currentQuestionIndex,
-                  answerIndex,
-                  answerContent,
-                  currentAnswer,
-                  isSelected,
-                  hasHTML,
-                  comparison: `String("${currentAnswer}") === String("${answerContent}") = ${isSelected}`,
-                  answerType: typeof answerContent,
-                  currentAnswerType: typeof currentAnswer
-                })
-                
+
                 return (
                 <div
                   key={answerIndex}
                   onClick={() => {
-                    console.log('🖱️ [1A] Click event:', {
-                      answerIndex,
-                      answerContent: currentQuestion.answers[answerIndex],
-                      hasHTML
-                    })
                     handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')
                   }}
                   className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
@@ -1172,13 +1164,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     )}
                   </div>
                   {hasHTML ? (
-                    <div 
+                    <div
                       className="flex-1 text-gray-800"
-                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
                     />
                   ) : (
                     <div className="flex-1 text-gray-800">
-                      {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                      {String.fromCharCode(65 + displayIndex)}. {answerContent}
                     </div>
                   )}
                 </div>
@@ -1209,34 +1201,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             </div>
             
             <div className="space-y-3">
-              {(sessionData.answerOrders?.[currentQuestionIndex] || 
+              {(sessionData.answerOrders?.[currentQuestionIndex] ||
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
-              ).map((answerIndex: number) => {
+              ).filter((answerIndex: number) => {
+                const content = currentQuestion.answers[answerIndex]
+                return content && typeof content === 'string' && content.trim() !== ''
+              }).map((answerIndex: number, displayIndex: number) => {
                 // Convert to string for comparison to handle type mismatch
                 const answerContent = currentQuestion.answers[answerIndex]
                 const isSelected = Array.isArray(currentAnswer) && currentAnswer.some(ans => String(ans) === String(answerContent))
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
-                
-                console.log('🔍 [2A] Answer render debug:', {
-                  questionIndex: currentQuestionIndex,
-                  answerIndex,
-                  answerContent,
-                  currentAnswer,
-                  isArray: Array.isArray(currentAnswer),
-                  isSelected,
-                  hasHTML,
-                  answerType: typeof answerContent
-                })
-                
+
                 return (
                 <div
                   key={answerIndex}
                   onClick={() => {
-                    console.log('🖱️ [2A] Click event:', {
-                      answerIndex,
-                      answerContent: currentQuestion.answers[answerIndex],
-                      hasHTML
-                    })
                     handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')
                   }}
                   className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
@@ -1257,13 +1236,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     )}
                   </div>
                   {hasHTML ? (
-                    <div 
+                    <div
                       className="flex-1 text-gray-800"
-                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + answerIndex)}. ${answerContent}` }}
+                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
                     />
                   ) : (
                     <div className="flex-1 text-gray-800">
-                      {String.fromCharCode(65 + answerIndex)}. {answerContent}
+                      {String.fromCharCode(65 + displayIndex)}. {answerContent}
                     </div>
                   )}
                 </div>

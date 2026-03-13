@@ -411,7 +411,7 @@ function ProfilePage() {
               </Link>
               
               <button 
-                onClick={logout}
+                onClick={() => logout()}
                 className="w-full text-left px-4 py-3 border border-red-300 rounded-lg hover:bg-red-50 transition text-red-600"
               >
                 <div className="font-medium">Đăng xuất</div>

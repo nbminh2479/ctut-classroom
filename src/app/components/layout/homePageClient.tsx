@@ -36,7 +36,7 @@ export default function HomePageClient() {
                 </button>
               </Link>
               <button 
-                onClick={logout}
+                onClick={() => logout()}
                 className="bg-gray-100 text-gray-600 px-4 py-2 rounded-full text-sm hover:bg-gray-200 transition flex items-center gap-2"
               >
                 <FaSignOutAlt size={12} />

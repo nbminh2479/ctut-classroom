@@ -87,7 +87,7 @@ export default function PublicHeader() {
                 </button>
               </Link>
               <button 
-                onClick={logout}
+                onClick={() => logout()}
                 className="bg-gray-100 text-gray-600 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-gray-200 transition flex items-center gap-1 sm:gap-2"
               >
                 <FaSignOutAlt size={10} />

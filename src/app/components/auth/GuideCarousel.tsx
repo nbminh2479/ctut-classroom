@@ -48,7 +48,7 @@ const slides: Slide[] = [
   },
 ]
 
-export default function GuideCarousel() {
+export default function GuideCarousel({ fullscreen = false }: { fullscreen?: boolean }) {
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isTransitioning, setIsTransitioning] = useState(false)
 
@@ -79,7 +79,7 @@ export default function GuideCarousel() {
   const slide = slides[currentSlide]
 
   return (
-    <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-gradient-to-br ${slide.gradient} transition-all duration-700`}>
+    <div className={`relative w-full h-full overflow-hidden ${fullscreen ? '' : 'rounded-2xl'} bg-gradient-to-br ${slide.gradient} transition-all duration-700`}>
       {/* Background image with overlay */}
       <div className="absolute inset-0">
         <Image
