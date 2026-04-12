@@ -381,7 +381,7 @@ Cảm ơn!`)
                   setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                   if (verificationError) setVerificationError('')
                 }}
-                className={`flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${
+                className={`flex-1 min-w-0 px-2 sm:px-3 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${
                   verificationError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                 }`}
                 placeholder="000000"
@@ -390,7 +390,7 @@ Cảm ơn!`)
                 type="button"
                 onClick={sendVerificationCode}
                 disabled={isCodeSending || !formData.email || countdown > 0}
-                className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                className="px-2 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-xs sm:text-sm whitespace-nowrap flex-shrink-0"
               >
                 {isCodeSending ? 'Đang gửi...' :
                  countdown > 0 ? `${countdown}s` :

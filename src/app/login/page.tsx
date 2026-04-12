@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import AuthWrapper from '@/app/components/auth/authWrapper'
 import PublicHeader from '@/app/components/layout/publicHeader'
 import GuideCarousel from '@/app/components/auth/GuideCarousel'
+import { cleanupExamSecurityState } from '@/components/ExamSecurityMonitor'
 
 const REASON_MESSAGES: Record<string, string> = {
   force_logout: 'Bạn đã đăng nhập từ thiết bị khác. Phiên làm việc trên thiết bị này đã bị kết thúc.',
@@ -28,6 +29,12 @@ export default function LoginPage() {
       const newUrl = params.toString() ? `${window.location.pathname}?${params}` : window.location.pathname
       window.history.replaceState({}, '', newUrl)
     }
+
+    // 🔧 Safety net: Cleanup mọi residual exam security CSS/state khi login page mount
+    // Phòng trường hợp ExamSecurityMonitor không cleanup được (crash, force close, etc.)
+    cleanupExamSecurityState()
+    // Reset __skipBeforeUnload flag
+    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
   }, [])
 
   useEffect(() => {
@@ -66,24 +73,23 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col overflow-hidden">
+    <div className="min-h-screen md:h-screen md:max-h-screen flex flex-col md:overflow-hidden">
       {/* Header - separate, not overlapped */}
       <div className="relative z-30 bg-gradient-to-br from-indigo-100 via-sky-200 to-white">
         <PublicHeader />
       </div>
 
       {/* Content area: carousel background + form overlay */}
-      <div className="relative flex-1">
+      <div className="relative flex-1 min-h-0">
         {/* Fullscreen Guide Carousel Background - only below header */}
         <div className="absolute inset-0 z-0">
           <GuideCarousel fullscreen />
         </div>
 
-        {/* Login Form - overlay on top of carousel */}
-        <div className="relative z-20 flex items-center justify-center md:justify-end h-full px-4 sm:px-8 md:px-12 lg:px-20 py-4">
-          <div className="w-full max-w-sm flex flex-col">
-            <div className="bg-white/70 backdrop-blur-lg shadow-2xl overflow-hidden flex flex-col min-h-[80vh] rounded-2xl sm:rounded-3xl border border-white/40">
-              <div className="p-4 sm:p-5 md:p-6 text-center">
+        <div className="relative z-20 flex items-center justify-center md:justify-end min-h-full md:h-full px-4 sm:px-8 md:px-12 lg:px-20 py-8 md:py-4 pointer-events-none">
+          <div className="w-full max-w-sm md:max-h-full flex flex-col pointer-events-auto md:min-h-0">
+            <div className="bg-white/95 backdrop-blur-3xl shadow-2xl overflow-hidden flex flex-col md:h-[520px] md:max-h-full rounded-2xl sm:rounded-3xl border border-white/60 md:min-h-0">
+              <div className="p-4 sm:p-5 md:p-6 text-center flex-shrink-0">
                 <h1 className="text-xl sm:text-2xl md:text-3xl font-bold mb-1 text-gray-800">
                   Đăng nhập
                 </h1>
@@ -92,7 +98,7 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <div className="px-5 sm:px-7 md:px-9 py-3 flex-1 overflow-y-auto custom-scrollbar">
+              <div className="px-5 sm:px-7 md:px-9 py-3 flex-1 md:overflow-y-auto md:custom-scrollbar md:min-h-0 pb-6 md:pb-3">
                 <AuthWrapper
                   onSuccess={handleSuccess}
                   onRegisterRedirect={() => router.push('/register')}

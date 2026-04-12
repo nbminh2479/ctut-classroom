@@ -96,11 +96,8 @@ export default function GuideCarousel({ fullscreen = false }: { fullscreen?: boo
       {/* Content */}
       <div className="relative h-full flex flex-col justify-between p-8 lg:p-10">
         {/* Top section */}
-        <div>
-          <div className="flex items-center gap-0 mb-2 ml-2">
-            <Image src="/assets/logo.png" alt="Logo" width={56} height={56} className="rounded-full" />
-            <span className="text-white/70 text-sm font-medium">CTUT-CLASSROOM</span>
-          </div>
+        <div className="h-8">
+          {/* Empty top section */}
         </div>
 
         {/* Center content */}

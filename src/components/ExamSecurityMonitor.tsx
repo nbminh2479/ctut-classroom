@@ -3,6 +3,16 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import GlassModal from '@/app/components/common/GlassModal'
 
+export function cleanupExamSecurityState() {
+  try {
+    document.body.style.userSelect = ''
+    document.body.style.webkitUserSelect = ''
+    document.body.classList.remove('exam-no-select')
+  } catch (err) {
+    // ignore
+  }
+}
+
 interface ExamSecurityMonitorProps {
   testId: string
   sessionId: string
@@ -33,6 +43,8 @@ export default function ExamSecurityMonitor({
   const lastViolationTimeRef = useRef<number>(0) // Debounce vi phạm
   const isFileDialogOpenRef = useRef<boolean>(false) // Track file dialog state
   const recentInternalClickRef = useRef<boolean>(false) // Click trong trang - không tính vi phạm
+  const mountedAtRef = useRef<number>(Date.now()) // Track khi component mount, dùng cho grace period
+  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null) // Delay cho blur handler
 
   // Load violation count from sessionStorage or initialViolationCount on mount
   useEffect(() => {
@@ -234,12 +246,22 @@ export default function ExamSecurityMonitor({
     }
   }, [isActive, requestFullscreen])
 
-  // 2. TAB SWITCH DETECTION (Tăng độ nhạy - xóa debounce và delay)
+  // 2. TAB SWITCH DETECTION (Cải thiện: tránh false positive từ click trong trang)
   useEffect(() => {
     if (!isActive) return
 
+    // Grace period: không tính violation trong 3 giây đầu sau mount
+    const isInGracePeriod = () => {
+      return (Date.now() - mountedAtRef.current) < 3000
+    }
+
     const handleVisibilityChange = () => {
       if (document.hidden) {
+        // Skip trong grace period (vừa mount, đang restore session)
+        if (isInGracePeriod()) {
+          console.log('ℹ️ Visibility change during grace period - skipping violation')
+          return
+        }
         // Skip violation nếu vừa click trong trang (mobile browser chrome hiện/ẩn)
         if (recentInternalClickRef.current) {
           console.log('ℹ️ Visibility change after internal click - skipping violation')
@@ -251,14 +273,14 @@ export default function ExamSecurityMonitor({
           return
         }
         
-        console.log('🚨 Tab switched away or minimized - INSTANT violation')
+        console.log('🚨 Tab switched away or minimized - violation')
         
         // Clear any existing timeout
         if (visibilityTimeoutRef.current) {
           clearTimeout(visibilityTimeoutRef.current)
         }
 
-        // Record violation IMMEDIATELY (no delay)
+        // Record violation
         handleTabSwitchViolation()
       } else {
         console.log('✅ Tab returned to focus')
@@ -278,6 +300,11 @@ export default function ExamSecurityMonitor({
     }
 
     const handleBlur = () => {
+      // Skip trong grace period
+      if (isInGracePeriod()) {
+        console.log('ℹ️ Window blur during grace period - skipping violation')
+        return
+      }
       // Skip violation nếu vừa click trong trang
       if (recentInternalClickRef.current) {
         console.log('ℹ️ Window blur after internal click - skipping violation')
@@ -289,12 +316,29 @@ export default function ExamSecurityMonitor({
         return
       }
       
-      console.log('🚨 Window lost focus (Alt+Tab/Win key) - INSTANT violation')
-      
-      // Record violation IMMEDIATELY (no delay)
-      if (document.hidden || !document.hasFocus()) {
-        handleTabSwitchViolation()
+      // QUAN TRỌNG: Dùng delay nhỏ để kiểm tra focus thực sự rời khỏi trang
+      // Tránh false positive khi click vào button/element trong trang gây blur tạm thời
+      if (blurTimeoutRef.current) {
+        clearTimeout(blurTimeoutRef.current)
       }
+      
+      blurTimeoutRef.current = setTimeout(() => {
+        // Kiểm tra lại sau delay: focus vẫn ở ngoài trang?
+        // Nếu activeElement vẫn trong document body → focus ở trong trang → không phải vi phạm
+        const activeEl = document.activeElement
+        const isStillInPage = activeEl && (activeEl !== document.body || document.hasFocus())
+        
+        if (isStillInPage) {
+          console.log('ℹ️ Window blur but focus still in page - skipping violation', activeEl?.tagName)
+          return
+        }
+        
+        // Kiểm tra thêm: nếu tab đã hidden hoặc window mất focus thực sự
+        if (document.hidden || !document.hasFocus()) {
+          console.log('🚨 Window lost focus (Alt+Tab/Win key) - violation')
+          handleTabSwitchViolation()
+        }
+      }, 300) // 300ms delay để browser ổn định focus state
     }
 
     const handleFocus = () => {
@@ -302,6 +346,12 @@ export default function ExamSecurityMonitor({
       
       // Clear file dialog flag
       isFileDialogOpenRef.current = false
+      
+      // Clear blur timeout nếu focus về nhanh (không phải real tab switch)
+      if (blurTimeoutRef.current) {
+        clearTimeout(blurTimeoutRef.current)
+        blurTimeoutRef.current = null
+      }
       
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)
@@ -342,16 +392,18 @@ export default function ExamSecurityMonitor({
     document.addEventListener('click', handleFileInputClick, true) // Capture phase
     document.addEventListener('change', handleFileInputChange, true)
 
-    // Track any click within the page to suppress false-positive violations
+    // Track any click/mousedown within the page to suppress false-positive violations
     let internalClickTimeout: NodeJS.Timeout
-    const handleInternalClick = () => {
+    const handleInternalInteraction = () => {
       recentInternalClickRef.current = true
       clearTimeout(internalClickTimeout)
       internalClickTimeout = setTimeout(() => {
         recentInternalClickRef.current = false
-      }, 500)
+      }, 800) // Tăng từ 500ms lên 800ms để cover nhiều hơn các interaction chậm
     }
-    document.addEventListener('click', handleInternalClick, true)
+    document.addEventListener('click', handleInternalInteraction, true)
+    document.addEventListener('mousedown', handleInternalInteraction, true) // Bắt sớm hơn click
+    document.addEventListener('touchstart', handleInternalInteraction, true) // Mobile support
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -359,11 +411,16 @@ export default function ExamSecurityMonitor({
       window.removeEventListener('focus', handleFocus)
       document.removeEventListener('click', handleFileInputClick, true)
       document.removeEventListener('change', handleFileInputChange, true)
-      document.removeEventListener('click', handleInternalClick, true)
+      document.removeEventListener('click', handleInternalInteraction, true)
+      document.removeEventListener('mousedown', handleInternalInteraction, true)
+      document.removeEventListener('touchstart', handleInternalInteraction, true)
       clearTimeout(internalClickTimeout)
 
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)
+      }
+      if (blurTimeoutRef.current) {
+        clearTimeout(blurTimeoutRef.current)
       }
     }
   }, [isActive, handleTabSwitchViolation, requestFullscreen])
@@ -621,12 +678,18 @@ export default function ExamSecurityMonitor({
     }
   }, [isActive, sessionId])
 
-  // Cleanup fullscreen on component unmount (when test ends)
+  // Cleanup fullscreen AND exam security state on component unmount (when test ends)
   useEffect(() => {
     return () => {
       // Always exit fullscreen when component unmounts
       exitFullscreen()
       sessionStorage.removeItem(`fullscreen_${sessionId}`)
+      // Cleanup CSS/event listeners
+      cleanupExamSecurityState()
+      // Clear blur timeout
+      if (blurTimeoutRef.current) {
+        clearTimeout(blurTimeoutRef.current)
+      }
     }
   }, [sessionId, exitFullscreen])
 

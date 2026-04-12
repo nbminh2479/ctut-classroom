@@ -68,6 +68,10 @@ export function useDeviceSessionMonitor() {
         if (data.status === 'FORCE_LOGOUT') {
           console.warn('🚨 FORCE_LOGOUT detected! User logged in from another device.')
           
+          // 🔧 FIX: Set __skipBeforeUnload NGAY LẬP TỨC trước mọi thứ khác
+          // Để ExamSecurityMonitor's beforeunload handler không block redirect
+          ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
+          
           // Save test data trước logout nếu có testId
           if (data.testId) {
             try {
