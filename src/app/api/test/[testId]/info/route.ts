@@ -1,8 +1,6 @@
-// API to get test information for the login page
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 export async function GET(
   request: NextRequest,
@@ -20,9 +18,8 @@ export async function GET(
       )
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
-    
+    const db = await connectDB()
+
     const testConfig = await db.collection('test').findOne(
       { _id: new ObjectId(testId) },
       {
@@ -74,7 +71,5 @@ export async function GET(
       { error: 'Failed to fetch test info' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }

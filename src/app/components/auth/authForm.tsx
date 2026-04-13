@@ -11,7 +11,7 @@ interface Props {
   onModeChange: (mode: 'login' | 'register') => void
 
   onForgotPassword?: () => void // Thêm callback cho forgot password
-  onSuccess?: () => void
+  onSuccess?: (redirectTo?: string) => void
   onLoginRedirect?: () => void // Thêm callback riêng cho việc redirect về login
 }
 
@@ -192,7 +192,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
       const result = await login(formData.emailOrUsername, formData.password)
       
       if (result.success) {
-        onSuccess?.()
+        onSuccess?.(result.redirectTo)
       } else {
 
         // Kiểm tra nếu là lỗi tài khoản bị khóa

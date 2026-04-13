@@ -11,6 +11,7 @@ interface AuthContextType {
     success: boolean; 
     error?: string;
     code?: string; // Thêm code để phân biệt loại lỗi
+    redirectTo?: string; // URL redirect nếu có bài làm dở
   }>
 
  
@@ -137,6 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     success: boolean; 
     error?: string;
     code?: string;
+    redirectTo?: string;
   }> => {
 
 
@@ -160,21 +162,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (user._id && !user.id) {
           user.id = user._id.toString()
         }
-        setUser(user)
-        localStorage.setItem('auth_user', JSON.stringify(user))
         
-        // Set cookie for middleware - QUAN TRỌNG!
+        // Lưu auth data vào localStorage và cookie TRƯỚC
+        localStorage.setItem('auth_user', JSON.stringify(user))
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
         
-        // 🆕 Tạo device session và kiểm tra có bài làm dở không
+        // 🔧 FIX: Gọi createDeviceSession TRƯỚC setUser() để tránh race condition
+        // setUser() trigger re-render → useEffect redirect về /dashboard
+        // Nếu gọi createDeviceSession sau setUser, nó chưa kịp hoàn tất
+        let redirectTo: string | undefined
         const deviceResult = await createDeviceSession(user.id, user.fullName)
         if (deviceResult?.pausedTest?.testId) {
-          // Có bài làm dở ở thiết bị khác → redirect thẳng đến bài thi để khôi phục
-          console.log('🚀 Redirecting to paused test:', deviceResult.pausedTest.testId)
-          window.location.href = `/take-test/${deviceResult.pausedTest.testId}`
+          console.log('🚀 Found paused test:', deviceResult.pausedTest.testId)
+          redirectTo = `/take-test/${deviceResult.pausedTest.testId}`
         }
         
-        return { success: true }
+        // GIỜ mới setUser → trigger re-render
+        setUser(user)
+        
+        return { success: true, redirectTo }
       } else {
         const errorData = await response.json()
 
@@ -198,16 +204,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           fullName: 'Giáo viên Demo',
           avatar: undefined
         }
-        setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
-        // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
-        // 🆕 Tạo device session
+        let redirectTo1: string | undefined
         const deviceResult1 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
         if (deviceResult1?.pausedTest?.testId) {
-          window.location.href = `/take-test/${deviceResult1.pausedTest.testId}`
+          redirectTo1 = `/take-test/${deviceResult1.pausedTest.testId}`
         }
-        return { success: true }
+        setUser(dummyUser)
+        return { success: true, redirectTo: redirectTo1 }
       } else if ((emailOrUsername === 'student@test.com' || emailOrUsername === 'student_demo') && password === '123456') {
         const dummyUser: AuthUser = {
           id: '2',
@@ -217,16 +222,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           fullName: 'Học sinh Demo',
           avatar: undefined
         }
-        setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
-        // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
-        // 🆕 Tạo device session
+        let redirectTo2: string | undefined
         const deviceResult2 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
         if (deviceResult2?.pausedTest?.testId) {
-          window.location.href = `/take-test/${deviceResult2.pausedTest.testId}`
+          redirectTo2 = `/take-test/${deviceResult2.pausedTest.testId}`
         }
-        return { success: true }
+        setUser(dummyUser)
+        return { success: true, redirectTo: redirectTo2 }
 
       } else if ((emailOrUsername === 'admin@ctut.edu.vn' || emailOrUsername === 'admin') && password === '123456') {
         const dummyUser: AuthUser = {
@@ -237,16 +241,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           fullName: 'Administrator',
           avatar: undefined
         }
-        setUser(dummyUser)
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
-        // Set cookie for middleware
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(dummyUser))}; path=/; max-age=86400; SameSite=Lax`
-        // 🆕 Tạo device session
+        let redirectTo3: string | undefined
         const deviceResult3 = await createDeviceSession(dummyUser.id, dummyUser.fullName)
         if (deviceResult3?.pausedTest?.testId) {
-          window.location.href = `/take-test/${deviceResult3.pausedTest.testId}`
+          redirectTo3 = `/take-test/${deviceResult3.pausedTest.testId}`
         }
-        return { success: true }
+        setUser(dummyUser)
+        return { success: true, redirectTo: redirectTo3 }
 
       }
       return { success: false, error: 'Email/Username hoặc mật khẩu không đúng' }

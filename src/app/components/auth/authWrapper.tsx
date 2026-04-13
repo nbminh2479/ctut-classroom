@@ -6,7 +6,7 @@ import ForgotPasswordForm from './forgotPasswordForm'
 
 interface Props {
   initialMode?: 'login' | 'register'
-  onSuccess?: () => void
+  onSuccess?: (redirectTo?: string) => void
   onLoginRedirect?: () => void // Callback khi cần redirect đến trang login
   onRegisterRedirect?: () => void // Callback khi cần redirect đến trang register riêng
 }

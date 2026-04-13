@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
 import { useRouter } from 'next/navigation'
 import AuthWrapper from '@/app/components/auth/authWrapper'
@@ -18,6 +18,8 @@ export default function LoginPage() {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(true)
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
+  // 🔧 FIX: Ngăn useEffect auto-redirect về /dashboard khi có bài làm dở cần redirect về /take-test
+  const skipAutoRedirectRef = useRef(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -33,13 +35,17 @@ export default function LoginPage() {
     // 🔧 Safety net: Cleanup mọi residual exam security CSS/state khi login page mount
     // Phòng trường hợp ExamSecurityMonitor không cleanup được (crash, force close, etc.)
     cleanupExamSecurityState()
-    // Reset __skipBeforeUnload flag
-    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
+      // Reset __skipBeforeUnload flag
+      ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
   }, [])
 
   useEffect(() => {
     // Nếu đã đăng nhập, chuyển hướng về dashboard/admin dựa trên role
     if (user) {
+      // 🔧 FIX: Không auto-redirect nếu đang chờ redirect về /take-test (bài làm dở)
+      if (skipAutoRedirectRef.current) {
+        return
+      }
       if (user.role === 'admin') {
         router.push('/admin')
       } else {
@@ -50,8 +56,14 @@ export default function LoginPage() {
     }
   }, [user, router])
 
-  const handleSuccess = () => {
-    // Redirect dựa trên role
+  const handleSuccess = (redirectTo?: string) => {
+    if (redirectTo) {
+      // Có bài làm dở → hard redirect đến trang thi để khôi phục session
+      skipAutoRedirectRef.current = true
+      window.location.href = redirectTo
+      return
+    }
+    // Redirect bình thường dựa trên role (useEffect cũng sẽ handle, nhưng gọi tường minh cho chắc)
     if (user?.role === 'admin') {
       router.push('/admin')
     } else {
@@ -86,9 +98,11 @@ export default function LoginPage() {
           <GuideCarousel fullscreen />
         </div>
 
-        <div className="relative z-20 flex items-center justify-center md:justify-end min-h-full md:h-full px-4 sm:px-8 md:px-12 lg:px-20 py-8 md:py-4 pointer-events-none">
-          <div className="w-full max-w-sm md:max-h-full flex flex-col pointer-events-auto md:min-h-0">
-            <div className="bg-white/95 backdrop-blur-3xl shadow-2xl overflow-hidden flex flex-col md:h-[520px] md:max-h-full rounded-2xl sm:rounded-3xl border border-white/60 md:min-h-0">
+        {/* Navigation/Carousel overlay doesn't need pointer-events-none if we use explicit layout */}
+        <div className="relative z-20 flex items-center justify-center md:justify-end min-h-full md:h-full px-4 sm:px-8 md:px-12 lg:px-20 py-8 md:py-4">
+          <div className="w-full max-w-sm md:max-h-full flex flex-col md:min-h-0 bg-transparent">
+            {/* 🔧 FIX: Đảm bảo pointer-events hoạt động trên form */}
+            <div className="bg-white/95 backdrop-blur-3xl shadow-2xl overflow-hidden flex flex-col md:h-[520px] md:max-h-full rounded-2xl sm:rounded-3xl border border-white/60 md:min-h-0 relative z-30">
               <div className="p-4 sm:p-5 md:p-6 text-center flex-shrink-0">
                 <h1 className="text-xl sm:text-2xl md:text-3xl font-bold mb-1 text-gray-800">
                   Đăng nhập

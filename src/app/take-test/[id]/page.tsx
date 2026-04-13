@@ -22,7 +22,7 @@ export default function TakeTestPage() {
   const [loading, setLoading] = useState(false)
   const [showLoginForm, setShowLoginForm] = useState(true)
   const [testInfo, setTestInfo] = useState<TestInfo | null>(null)
-  
+
   // Form data
   const [studentName, setStudentName] = useState('')
   const [password, setPassword] = useState('')
@@ -33,7 +33,7 @@ export default function TakeTestPage() {
   // Function to start test session
   const handleStartTest = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!studentName.trim() || !password.trim()) {
       setFormError('Vui lòng nhập đầy đủ thông tin')
       return
@@ -41,7 +41,7 @@ export default function TakeTestPage() {
 
     setSubmitting(true)
     setFormError('')
-    
+
     try {
       // Lấy studentId từ authenticated user thay vì tạo từ tên
       if (!user) {
@@ -54,7 +54,7 @@ export default function TakeTestPage() {
         setFormError('Không tìm thấy ID người dùng')
         return
       }
-      
+
       const startResponse = await fetch(`/api/test/${testId}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -67,14 +67,14 @@ export default function TakeTestPage() {
       })
 
       const startResult = await startResponse.json()
-      
+
       if (startResult.success) {
         // Lưu session info
         localStorage.setItem('testSessionId', startResult.session.sessionId)
         localStorage.setItem('studentId', studentId.trim())
         localStorage.setItem('studentName', studentName.trim())
         localStorage.setItem(`testPassword_${testId}`, password.trim()) // Lưu theo testId
-        
+
         // 🆕 Cập nhật device session với testId và sessionId để thiết bị khác có thể khôi phục
         const deviceId = localStorage.getItem('device_id_v1')
         if (deviceId && startResult.session.sessionId) {
@@ -92,7 +92,7 @@ export default function TakeTestPage() {
 
         setSessionData(startResult.session)
         setShowLoginForm(false)
-        
+
         if (startResult.action === 'RESTORE') {
           console.log('🔄 Session restored:', {
             action: startResult.action,
@@ -129,7 +129,8 @@ export default function TakeTestPage() {
           const testData = await testResponse.json()
           setTestInfo(testData)
         } else {
-          console.error('Failed to fetch test info')
+          const errorText = await testResponse.text()
+          console.error(`Failed to fetch test info: [${testResponse.status}] ${testResponse.statusText}`, errorText, `testId: ${testId}`)
           setLoading(false)
           return
         }
@@ -138,11 +139,11 @@ export default function TakeTestPage() {
         const sessionId = localStorage.getItem('testSessionId')
         const studentId = localStorage.getItem('studentId')
         const savedStudentName = localStorage.getItem('studentName')
-        
+
         // Thử khôi phục session backup nếu có thông tin trong localStorage
         if (sessionId && studentId && savedStudentName) {
           console.log('🔍 Checking existing session:', { sessionId, studentId, testId })
-          
+
           const response = await fetch(`/api/test-session/save-answer?sessionId=${sessionId}&studentId=${studentId}&testId=${testId}`)
           const result = await response.json()
 
@@ -153,7 +154,7 @@ export default function TakeTestPage() {
               totalQuestions: result.session.totalQuestions,
               remainingTime: result.session.remainingTime
             })
-            
+
             // 🆕 Cập nhật device session với testId và sessionId mới (thiết bị này đang tiếp quản)
             const deviceId = localStorage.getItem('device_id_v1')
             if (deviceId && result.session.sessionId) {
@@ -168,7 +169,7 @@ export default function TakeTestPage() {
                 })
               }).catch(err => console.warn('Could not update device session:', err))
             }
-            
+
             setSessionData(result.session)
             setShowLoginForm(false)
             setLoading(false)
@@ -206,7 +207,7 @@ export default function TakeTestPage() {
         // Hiển thị form đăng nhập
         setShowLoginForm(true)
         setLoading(false)
-        
+
       } catch (error) {
         console.error('Error checking session:', error)
         setError('Lỗi kiểm tra phiên làm bài')
@@ -220,7 +221,7 @@ export default function TakeTestPage() {
   // Kiểm tra bài kiểm tra đã kết thúc chưa
   const isTestEnded = () => {
     if (!testInfo?.endDate) return false // Không có endDate thì không giới hạn
-    
+
     const now = new Date()
     const endDate = new Date(testInfo.endDate)
     return now > endDate
@@ -229,7 +230,7 @@ export default function TakeTestPage() {
   // Login form UI - Modern glassmorphic design
   const canStartTest = () => {
     if (!testInfo?.startDate) return true // Không có startDate thì cho phép làm bất cứ lúc nào
-    
+
     const now = new Date()
     const startDate = new Date(testInfo.startDate)
     return now >= startDate
@@ -238,17 +239,17 @@ export default function TakeTestPage() {
   // Tính thời gian còn lại đến khi có thể bắt đầu
   const getTimeUntilStart = () => {
     if (!testInfo?.startDate) return null
-    
+
     const now = new Date()
     const startDate = new Date(testInfo.startDate)
     const diff = startDate.getTime() - now.getTime()
-    
+
     if (diff <= 0) return null
-    
+
     const hours = Math.floor(diff / (1000 * 60 * 60))
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
     const seconds = Math.floor((diff % (1000 * 60)) / 1000)
-    
+
     return { hours, minutes, seconds }
   }
 
@@ -322,14 +323,14 @@ export default function TakeTestPage() {
                     <div>
                       <div className="font-semibold text-gray-800">Thời gian bắt đầu</div>
                       <div className="text-gray-600">
-                        {testInfo.startDate 
-                          ? new Date(testInfo.startDate).toLocaleString('vi-VN', { 
-                              day: '2-digit',
-                              month: '2-digit', 
-                              year: 'numeric',
-                              hour: '2-digit', 
-                              minute: '2-digit'
-                            })
+                        {testInfo.startDate
+                          ? new Date(testInfo.startDate).toLocaleString('vi-VN', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
                           : 'Không giới hạn'}
                       </div>
                     </div>
@@ -341,14 +342,14 @@ export default function TakeTestPage() {
                     <div>
                       <div className="font-semibold text-gray-800">Thời gian kết thúc</div>
                       <div className="text-red-600 font-semibold">
-                        {testInfo.endDate 
-                          ? new Date(testInfo.endDate).toLocaleString('vi-VN', { 
-                              day: '2-digit',
-                              month: '2-digit', 
-                              year: 'numeric',
-                              hour: '2-digit', 
-                              minute: '2-digit'
-                            })
+                        {testInfo.endDate
+                          ? new Date(testInfo.endDate).toLocaleString('vi-VN', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
                           : 'Không giới hạn'}
                       </div>
                     </div>
@@ -395,7 +396,7 @@ export default function TakeTestPage() {
           <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200/30 rounded-full blur-3xl translate-x-1/2 translate-y-1/2"></div>
           <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-purple-200/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
         </div>
-        
+
         <div className="bg-white/90 backdrop-blur-xl p-6 rounded-2xl shadow-2xl w-full max-w-xl border border-white/40 relative z-10">
           {/* Header Section */}
           <div className="text-center mb-6">
@@ -445,14 +446,14 @@ export default function TakeTestPage() {
                   <div>
                     <div className="font-semibold text-gray-800">Thời gian bắt đầu</div>
                     <div className="text-gray-600">
-                      {testInfo.startDate 
-                        ? new Date(testInfo.startDate).toLocaleString('vi-VN', { 
-                            day: '2-digit',
-                            month: '2-digit', 
-                            year: 'numeric',
-                            hour: '2-digit', 
-                            minute: '2-digit'
-                          })
+                      {testInfo.startDate
+                        ? new Date(testInfo.startDate).toLocaleString('vi-VN', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
                         : 'Không giới hạn'}
                     </div>
                   </div>
@@ -464,14 +465,14 @@ export default function TakeTestPage() {
                   <div>
                     <div className="font-semibold text-gray-800">Thời gian kết thúc</div>
                     <div className="text-gray-600">
-                      {testInfo.endDate 
-                        ? new Date(testInfo.endDate).toLocaleString('vi-VN', { 
-                            day: '2-digit',
-                            month: '2-digit', 
-                            year: 'numeric',
-                            hour: '2-digit', 
-                            minute: '2-digit'
-                          })
+                      {testInfo.endDate
+                        ? new Date(testInfo.endDate).toLocaleString('vi-VN', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
                         : 'Không giới hạn'}
                     </div>
                   </div>
@@ -479,7 +480,7 @@ export default function TakeTestPage() {
               </div>
             </div>
           )}
-          
+
           <form onSubmit={handleStartTest} className="space-y-5">
             {/* Student Name Input */}
             <div>
@@ -540,7 +541,7 @@ export default function TakeTestPage() {
                 </button>
               </div>
             </div>
-            
+
             {/* Error Message */}
             {formError && (
               <div className="p-4 bg-red-50 border-l-4 border-red-500 rounded-lg">
@@ -552,16 +553,15 @@ export default function TakeTestPage() {
                 </div>
               </div>
             )}
-            
+
             {/* Submit Button */}
             <button
               type="submit"
               disabled={submitting || !studentName.trim() || !password.trim() || !isTestReady}
-              className={`w-full py-4 px-6 rounded-xl font-semibold text-white transition-all duration-200 transform ${
-                submitting || !studentName.trim() || !password.trim() || !isTestReady
+              className={`w-full py-4 px-6 rounded-xl font-semibold text-white transition-all duration-200 transform ${submitting || !studentName.trim() || !password.trim() || !isTestReady
                   ? 'bg-gray-400 cursor-not-allowed'
                   : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98]'
-              }`}
+                }`}
             >
               {submitting ? (
                 <div className="flex items-center justify-center gap-3">
@@ -585,7 +585,7 @@ export default function TakeTestPage() {
               )}
             </button>
           </form>
-          
+
           {/* Footer Info */}
           <div className="mt-6 pt-6 border-t border-gray-200">
             <div className="flex items-center justify-center gap-2 text-xs text-gray-500">
@@ -618,7 +618,7 @@ export default function TakeTestPage() {
           <div className="text-6xl mb-4">❌</div>
           <h2 className="text-xl font-semibold mb-2 text-red-800">Lỗi tải bài kiểm tra</h2>
           <p className="text-red-600 mb-4">{error}</p>
-          <button 
+          <button
             onClick={() => window.location.reload()}
             className="px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-all duration-200 font-semibold"
           >

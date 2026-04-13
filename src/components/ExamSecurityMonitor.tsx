@@ -5,11 +5,30 @@ import GlassModal from '@/app/components/common/GlassModal'
 
 export function cleanupExamSecurityState() {
   try {
+    // 1. Clear inline styles
     document.body.style.userSelect = ''
     document.body.style.webkitUserSelect = ''
+    document.body.style.overflow = ''
+    document.body.style.pointerEvents = ''
+
+    // 2. Remove CSS classes
     document.body.classList.remove('exam-no-select')
+
+    // 3. Clear window properties
+    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
+
+    // 4. Khôi phục event gốc nếu có (thường browser reload tự làm, nhưng đề phòng soft navigation)
+    // Tự động giải phóng Focus
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+
+    // 5. Exit fullscreen if active
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {})
+    }
   } catch (err) {
-    // ignore
+    console.error('Error cleaning up exam security state:', err)
   }
 }
 
@@ -63,7 +82,7 @@ export default function ExamSecurityMonitor({
     // Check current fullscreen state instead of forcing it
     const isCurrentlyFullscreen = !!document.fullscreenElement
     setIsFullscreen(isCurrentlyFullscreen)
-    
+
     if (isCurrentlyFullscreen) {
       console.log('ℹ️ Already in fullscreen mode on mount')
       sessionStorage.setItem(`fullscreen_${sessionId}`, 'true')
@@ -154,19 +173,19 @@ export default function ExamSecurityMonitor({
   const handleTabSwitchViolation = useCallback(async () => {
     const now = Date.now()
     const timeSinceLastViolation = now - lastViolationTimeRef.current
-    
+
     // Nếu vi phạm trong vòng 300ms thì bỏ qua (cùng 1 hành động)
     if (timeSinceLastViolation < 300) {
       console.log('⏭️ Debounced violation (same action)')
       return
     }
-    
+
     lastViolationTimeRef.current = now
-    
+
     const newCount = violationCount + 1
     setViolationCount(newCount)
     setShowTabSwitchWarning(true)
-    
+
     // Send violation to server
     try {
       await fetch('/api/test-session/violation', {
@@ -217,7 +236,7 @@ export default function ExamSecurityMonitor({
     const handleFullscreenChange = () => {
       const isCurrentlyFullscreen = !!document.fullscreenElement
       setIsFullscreen(isCurrentlyFullscreen)
-      
+
       if (!isCurrentlyFullscreen && isActive) {
         // User exited fullscreen - force back in
         console.log('⚠️ Fullscreen exited - forcing back')
@@ -272,9 +291,9 @@ export default function ExamSecurityMonitor({
           console.log('ℹ️ Tab hidden but file dialog is open - skipping violation')
           return
         }
-        
+
         console.log('🚨 Tab switched away or minimized - violation')
-        
+
         // Clear any existing timeout
         if (visibilityTimeoutRef.current) {
           clearTimeout(visibilityTimeoutRef.current)
@@ -284,10 +303,10 @@ export default function ExamSecurityMonitor({
         handleTabSwitchViolation()
       } else {
         console.log('✅ Tab returned to focus')
-        
+
         // Clear file dialog flag when returning to tab
         isFileDialogOpenRef.current = false
-        
+
         // Clear timeout if user returns quickly
         if (visibilityTimeoutRef.current) {
           clearTimeout(visibilityTimeoutRef.current)
@@ -315,24 +334,24 @@ export default function ExamSecurityMonitor({
         console.log('ℹ️ Window lost focus but file dialog is open - skipping violation')
         return
       }
-      
+
       // QUAN TRỌNG: Dùng delay nhỏ để kiểm tra focus thực sự rời khỏi trang
       // Tránh false positive khi click vào button/element trong trang gây blur tạm thời
       if (blurTimeoutRef.current) {
         clearTimeout(blurTimeoutRef.current)
       }
-      
+
       blurTimeoutRef.current = setTimeout(() => {
         // Kiểm tra lại sau delay: focus vẫn ở ngoài trang?
         // Nếu activeElement vẫn trong document body → focus ở trong trang → không phải vi phạm
         const activeEl = document.activeElement
         const isStillInPage = activeEl && (activeEl !== document.body || document.hasFocus())
-        
+
         if (isStillInPage) {
           console.log('ℹ️ Window blur but focus still in page - skipping violation', activeEl?.tagName)
           return
         }
-        
+
         // Kiểm tra thêm: nếu tab đã hidden hoặc window mất focus thực sự
         if (document.hidden || !document.hasFocus()) {
           console.log('🚨 Window lost focus (Alt+Tab/Win key) - violation')
@@ -343,16 +362,16 @@ export default function ExamSecurityMonitor({
 
     const handleFocus = () => {
       console.log('✅ Window regained focus')
-      
+
       // Clear file dialog flag
       isFileDialogOpenRef.current = false
-      
+
       // Clear blur timeout nếu focus về nhanh (không phải real tab switch)
       if (blurTimeoutRef.current) {
         clearTimeout(blurTimeoutRef.current)
         blurTimeoutRef.current = null
       }
-      
+
       if (visibilityTimeoutRef.current) {
         clearTimeout(visibilityTimeoutRef.current)
         visibilityTimeoutRef.current = null
@@ -367,7 +386,7 @@ export default function ExamSecurityMonitor({
       if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
         console.log('📁 File input clicked - marking file dialog as open')
         isFileDialogOpenRef.current = true
-        
+
         // Reset flag after 30 seconds (in case dialog is closed without selection)
         setTimeout(() => {
           if (isFileDialogOpenRef.current) {
@@ -435,12 +454,12 @@ export default function ExamSecurityMonitor({
         e.preventDefault()
         console.log('📸 Screenshot attempt detected (Print Screen)')
         setShowScreenshotWarning(true)
-        
+
         // Auto-close warning after 3 seconds
         setTimeout(() => {
           setShowScreenshotWarning(false)
         }, 3000)
-        
+
         return false
       }
 
@@ -449,11 +468,11 @@ export default function ExamSecurityMonitor({
         e.preventDefault()
         console.log('📸 Screenshot attempt detected (Win+Shift+S)')
         setShowScreenshotWarning(true)
-        
+
         setTimeout(() => {
           setShowScreenshotWarning(false)
         }, 3000)
-        
+
         return false
       }
     }
@@ -583,7 +602,7 @@ export default function ExamSecurityMonitor({
       document.removeEventListener('copy', handleCopy, true)
       document.removeEventListener('cut', handleCut, true)
       document.removeEventListener('keydown', handleKeyDown, true)
-      
+
       // Restore text selection
       document.body.style.userSelect = ''
       document.body.style.webkitUserSelect = ''
@@ -604,7 +623,7 @@ export default function ExamSecurityMonitor({
         setShowAltTabWarning(true)
         return false
       }
-      
+
       // Alt+F4 detection
       if (e.altKey && e.key === 'F4') {
         e.preventDefault()
@@ -613,7 +632,7 @@ export default function ExamSecurityMonitor({
         setShowAltF4Warning(true)
         return false
       }
-      
+
       // Windows key detection (phím Windows)
       if (e.key === 'Meta' || e.metaKey) {
         e.preventDefault()
@@ -626,10 +645,10 @@ export default function ExamSecurityMonitor({
     const handleBeforeUnload = async (e: BeforeUnloadEvent) => {
       if ((window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload) return
       e.preventDefault()
-      
+
       // Count as violation (browser close)
       const newCount = violationCount + 1
-      
+
       // Try to send violation to server (may not complete before close)
       navigator.sendBeacon('/api/test-session/violation', JSON.stringify({
         sessionId,
@@ -642,9 +661,9 @@ export default function ExamSecurityMonitor({
 
       // Save to sessionStorage for next load
       sessionStorage.setItem(`violations_${sessionId}`, newCount.toString())
-      
+
       console.log('⚠️ Browser close detected - violation recorded:', newCount)
-      
+
       // Show browser's native confirmation dialog
       e.returnValue = 'Vui lòng nộp bài trước khi thoát trang. Điều này sẽ bị tính là vi phạm.'
       return e.returnValue

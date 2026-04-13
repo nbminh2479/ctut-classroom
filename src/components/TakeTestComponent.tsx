@@ -8,12 +8,12 @@ import ExamSecurityMonitor from './ExamSecurityMonitor'
 // 🖼️ Utility function to render HTML content with images (GridFS + Base64 support) and formatting (superscript, subscript)
 const renderHTMLContent = (content: string) => {
   if (!content) return null;
-  
+
   // If content contains HTML tags (img, sup, sub), use dangerouslySetInnerHTML for proper rendering
   if (content.includes('<img') || content.includes('<sup>') || content.includes('<sub>')) {
     // Process images for GridFS error handling
     let processedContent = content;
-    
+
     // Add responsive classes to images
     processedContent = processedContent.replace(
       /<img([^>]*)>/gi,
@@ -25,15 +25,15 @@ const renderHTMLContent = (content: string) => {
         return match;
       }
     );
-    
+
     return (
-      <span 
+      <span
         className="inline-block"
         dangerouslySetInnerHTML={{ __html: processedContent }}
       />
     );
   }
-  
+
   // For plain text content, return as-is
   return <span>{content}</span>;
 };
@@ -63,20 +63,21 @@ interface Question {
 export default function TakeTestComponent({ testId, sessionData }: TakeTestProps) {
   const router = useRouter()
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
-  const [selectedAnswers, setSelectedAnswers] = useState<{[key: number]: any}>({}) // Support various answer types
+  const [selectedAnswers, setSelectedAnswers] = useState<{ [key: number]: any }>({}) // Support various answer types
   const [timeRemaining, setTimeRemaining] = useState(sessionData.remainingTime || 0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
-  const [uploadedFiles, setUploadedFiles] = useState<{[key: number]: File[]}>({}) // Store uploaded files
-  const [writingTexts, setWritingTexts] = useState<{[key: number]: string}>({}) // Store essay texts
-  
+  const [uploadedFiles, setUploadedFiles] = useState<{ [key: number]: File[] }>({}) // Store uploaded files
+  const [writingTexts, setWritingTexts] = useState<{ [key: number]: string }>({}) // Store essay texts
+  const [isForceLoggedOut, setIsForceLoggedOut] = useState(false) // Track force logout state
+
   // 🎨 New UI states
   const [viewMode, setViewMode] = useState<'single' | 'multiple'>('single') // View mode toggle
   const [questionsPerPage] = useState(5) // Number of questions in multiple view
   const [currentPageIndex, setCurrentPageIndex] = useState(0) // For multiple view pagination
-  
+
   // 📊 Submission result state
   const [submissionResult, setSubmissionResult] = useState<{
     attemptId: string
@@ -86,7 +87,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     totalQuestions: number
     timeSpent: number
   } | null>(null)
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -100,7 +101,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     title: '',
     message: ''
   })
-  
+
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
@@ -141,12 +142,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         keys: Object.keys(sessionData.selectedAnswers),
         types: Object.entries(sessionData.selectedAnswers).map(([k, v]) => [k, typeof v, Array.isArray(v)])
       })
-      
+
       // 🔧 CRITICAL FIX: Parse JSON strings back to objects/arrays before setting state
-      const parsedAnswers: {[key: number]: any} = {}
+      const parsedAnswers: { [key: number]: any } = {}
       Object.entries(sessionData.selectedAnswers).forEach(([key, value]) => {
         let parsedValue = value
-        
+
         // Parse JSON strings
         if (typeof value === 'string') {
           try {
@@ -157,23 +158,23 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             parsedValue = value
           }
         }
-        
+
         parsedAnswers[parseInt(key)] = parsedValue
       })
-      
+
       console.log('📦 Setting parsed answers:', parsedAnswers)
       setSelectedAnswers(parsedAnswers)
 
       // 🔧 Khôi phục writingTexts từ selectedAnswers
-      const restoredWritingTexts: {[key: number]: string} = {}
+      const restoredWritingTexts: { [key: number]: string } = {}
       Object.entries(sessionData.selectedAnswers).forEach(([key, value]) => {
         const questionIndex = parseInt(key)
         const question = questions[questionIndex]
-        
+
         // Chỉ xử lý câu WRITING
         if (question?.type?.toUpperCase() === 'WRITING') {
           let answerData = value
-          
+
           // Parse nếu là string
           if (typeof value === 'string') {
             try {
@@ -182,7 +183,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
               answerData = value
             }
           }
-          
+
           // Lấy text nếu có
           if (typeof answerData === 'object' && answerData !== null && 'text' in answerData) {
             restoredWritingTexts[questionIndex] = (answerData as any).text
@@ -200,7 +201,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   // 🆕 Lắng nghe sự kiện force logout - lưu tất cả đáp án trước khi bị đăng xuất
   useEffect(() => {
     const handleForceLogout = async () => {
-      console.warn('⚠️ TakeTestComponent: Force logout - saving all answers now...')
+      console.warn('⚠️ TakeTestComponent: Force logout - saving all answers now and disabling security monitor...')
+      setIsForceLoggedOut(true) // Disable security monitor immediately
 
       const savePromises = Object.entries(selectedAnswers)
         .filter(([, answer]) => answer !== null && answer !== undefined)
@@ -239,17 +241,17 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           `/api/test-session/save-answer?sessionId=${sessionData.sessionId}&studentId=${sessionData.studentId}&testId=${testId}`
         )
         const result = await response.json()
-        
+
         if (result.success && result.session) {
           const serverRemainingTime = result.session.remainingTime || 0
-          
+
           setTimeRemaining((currentTime: number) => {
             console.log('⏰ Server time sync:', {
               serverTime: serverRemainingTime,
               clientTime: currentTime,
               diff: Math.abs(serverRemainingTime - currentTime)
             })
-            
+
             // Cập nhật thời gian từ server nếu chênh lệch > 5 giây
             if (Math.abs(serverRemainingTime - currentTime) > 5) {
               console.log('⏰ Time difference detected, syncing with server')
@@ -257,7 +259,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             }
             return currentTime
           })
-          
+
           // Nếu server báo hết giờ, tự động submit
           if (serverRemainingTime <= 0) {
             console.log('⏰ Time is up from server - auto submitting')
@@ -299,10 +301,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
     // Sync ngay khi mount
     syncTimeWithServer()
-    
+
     // Sync mỗi 30 giây
     const syncInterval = setInterval(syncTimeWithServer, 30000)
-    
+
     return () => clearInterval(syncInterval)
   }, [sessionData.sessionId, sessionData.studentId, sessionData.testDuration, testId, isSubmitting])
 
@@ -345,14 +347,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         setLastSaved(new Date())
-        const safeAnswer = typeof answer === 'string' && answer.includes('data:image/') 
+        const safeAnswer = typeof answer === 'string' && answer.includes('data:image/')
           ? `[BASE64_IMAGE:${answer.length}chars]`
           : typeof answer === 'string' && answer.length > 200
-          ? `[LONG_STRING:${answer.length}chars]`
-          : answer
+            ? `[LONG_STRING:${answer.length}chars]`
+            : answer
         console.log('✅ Answer saved:', { questionIndex, answer: safeAnswer })
       } else {
         throw new Error(result.message || 'Lỗi lưu đáp án')
@@ -360,7 +362,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     } catch (error) {
       console.error('Save error:', error)
       setSaveError(error instanceof Error ? error.message : 'Lỗi khi lưu đáp án')
-      
+
       // Retry sau 2 giây
       setTimeout(() => {
         saveAnswerToServer(questionIndex, answer)
@@ -385,14 +387,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     if (normalizedType === '2A') {
       // Multiple choice - toggle selection (ensure clean array)
       let currentAnswers = selectedAnswers[questionIndex] || []
-      
+
       console.log('🔄 Multiple choice DEBUG - Before processing:', {
         currentAnswers,
         type: typeof currentAnswers,
         isArray: Array.isArray(currentAnswers),
         stringValue: typeof currentAnswers === 'string' ? currentAnswers : null
       })
-      
+
       // Parse if string (from restore)
       if (typeof currentAnswers === 'string') {
         try {
@@ -404,9 +406,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           currentAnswers = []
         }
       }
-      
+
       const answerArray = Array.isArray(currentAnswers) ? currentAnswers : []
-      
+
       if (answerArray.includes(answerValue)) {
         // Uncheck - remove from array
         finalAnswer = answerArray.filter(a => a !== answerValue)
@@ -419,7 +421,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         }
         finalAnswer = [...answerArray, answerValue]
       }
-      
+
       console.log('🔄 Multiple choice update:', {
         questionIndex: questionIndex,
         answerValue,
@@ -472,13 +474,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     const maxSize = 5 * 1024 * 1024 // 5MB in bytes
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
-    
+
     let totalSize = 0
     const validFiles: File[] = []
-    
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
-      
+
       // Check file type
       if (!allowedTypes.includes(file.type)) {
         setModal({
@@ -489,7 +491,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         })
         continue
       }
-      
+
       // Check size
       totalSize += file.size
       if (totalSize > maxSize) {
@@ -501,14 +503,14 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         })
         return
       }
-      
+
       validFiles.push(file)
     }
 
     if (validFiles.length > 0) {
       try {
         console.log('📤 Starting file upload to GridFS...', validFiles.length, 'files')
-        
+
         // Upload files to GridFS one by one
         const uploadedFileData = await Promise.all(
           validFiles.map(async (file) => {
@@ -531,7 +533,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
             const result = await response.json()
             console.log('✅ File uploaded:', result.data)
-            
+
             return {
               fileId: result.data.fileId,
               filename: result.data.filename,
@@ -546,7 +548,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         // 🔧 FIX: Merge files with existing text instead of replacing
         const currentAnswer = selectedAnswers[questionIndex] || {}
         let parsedAnswer = currentAnswer
-        
+
         // Parse nếu là string
         if (typeof currentAnswer === 'string') {
           try {
@@ -555,7 +557,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             parsedAnswer = {}
           }
         }
-        
+
         // Merge files với text hiện có
         const mergedAnswer = {
           ...parsedAnswer,
@@ -575,7 +577,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         }))
 
         console.log('🎯 All files uploaded successfully:', uploadedFileData.length)
-        
+
       } catch (error) {
         console.error('❌ Error uploading files:', error)
         setModal({
@@ -599,7 +601,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     // 🔧 FIX: Merge text with existing files instead of replacing
     const currentAnswer = selectedAnswers[questionIndex] || {}
     let parsedAnswer = currentAnswer
-    
+
     // Parse nếu là string
     if (typeof currentAnswer === 'string') {
       try {
@@ -608,13 +610,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         parsedAnswer = {}
       }
     }
-    
+
     // Merge text với files hiện có
     const mergedAnswer = {
       ...parsedAnswer,
       text: text
     }
-    
+
     // Update answer with merged data
     const question = questions[questionIndex]
     handleAnswerSelect(mergedAnswer, question?.type || 'WRITING', questionIndex)
@@ -657,7 +659,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionType = (question.type || '1A').toUpperCase()
     const rawAnswer = selectedAnswers[questionIndex]
     const currentAnswer = parseAnswerForDisplay(rawAnswer)
-    
+
     // 🖼️ Lấy ảnh câu hỏi từ session data cho multiple view
     const questionImage = sessionData.questionImages?.[questionIndex]
 
@@ -668,15 +670,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '300px' }}
                 />
               </div>
             )}
-            
+
             <div className="space-y-3">
               {(sessionData.answerOrders?.[questionIndex] ||
                 question.answers?.map((_: any, idx: number) => idx) || []
@@ -689,36 +691,35 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
 
                 return (
-              <div
-                key={answerIndex}
-                onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
-                className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
-                  isSelected
-                    ? 'bg-blue-50 border-blue-400 shadow-sm'
-                    : 'border-gray-200'
-                }`}
-              >
-                <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${
-                  isSelected
-                    ? 'border-blue-500 bg-blue-500'
-                    : 'border-gray-300'
-                }`}>
-                  {isSelected && (
-                    <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
-                  )}
-                </div>
-                {hasHTML ? (
                   <div
-                    className="flex-1 text-gray-800"
-                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
-                  />
-                ) : (
-                  <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                    key={answerIndex}
+                    onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
+                    className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
+                        ? 'bg-blue-50 border-blue-400 shadow-sm'
+                        : 'border-gray-200'
+                      }`}
+                  >
+                    <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
+                        ? 'border-blue-500 bg-blue-500'
+                        : 'border-gray-300'
+                      }`}>
+                      {isSelected && (
+                        <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                      )}
+                    </div>
+                    {hasHTML ? (
+                      <div
+                        className="flex-1 text-gray-800"
+                        dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
+                      />
+                    ) : (
+                      <div className="flex-1 text-gray-800">
+                        {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )})}
+                )
+              })}
             </div>
           </div>
         )
@@ -729,15 +730,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '300px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-xl shadow-sm">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">📋</span>
@@ -746,7 +747,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 </span>
               </div>
             </div>
-            
+
             <div className="space-y-3">
               {(sessionData.answerOrders?.[questionIndex] ||
                 question.answers?.map((_: any, idx: number) => idx) || []
@@ -759,38 +760,37 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
 
                 return (
-              <div
-                key={answerIndex}
-                onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
-                className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
-                  isSelected
-                    ? 'bg-green-50 border-green-400 shadow-sm'
-                    : 'border-gray-200'
-                }`}
-              >
-                <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${
-                  isSelected
-                    ? 'border-green-500 bg-green-500'
-                    : 'border-gray-300'
-                }`}>
-                  {isSelected && (
-                    <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
-                      <path d="M5 13l4 4L19 7"></path>
-                    </svg>
-                  )}
-                </div>
-                {hasHTML ? (
                   <div
-                    className="flex-1 text-gray-800"
-                    dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
-                  />
-                ) : (
-                  <div className="flex-1 text-gray-800">
-                    {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                    key={answerIndex}
+                    onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
+                    className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
+                        ? 'bg-green-50 border-green-400 shadow-sm'
+                        : 'border-gray-200'
+                      }`}
+                  >
+                    <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
+                        ? 'border-green-500 bg-green-500'
+                        : 'border-gray-300'
+                      }`}>
+                      {isSelected && (
+                        <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
+                          <path d="M5 13l4 4L19 7"></path>
+                        </svg>
+                      )}
+                    </div>
+                    {hasHTML ? (
+                      <div
+                        className="flex-1 text-gray-800"
+                        dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
+                      />
+                    ) : (
+                      <div className="flex-1 text-gray-800">
+                        {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )})}
+                )
+              })}
             </div>
           </div>
         )
@@ -801,15 +801,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '300px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl shadow-sm">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-2xl">📝</span>
@@ -842,21 +842,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '300px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
               <span className="text-purple-700 text-sm font-medium">
                 ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
               </span>
             </div>
-            
+
             {/* Math-enabled text editor */}
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">Nội dung bài làm:</label>
@@ -934,7 +934,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         // 🎯 Show submission result component
         setSubmissionResult({
@@ -1013,13 +1013,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       console.log('📤 Submit response:', result)
-      
+
       if (!response.ok) {
         throw new Error(result.message || result.error || 'Lỗi khi nộp bài')
       }
-      
+
       if (result.success) {
         // 🎯 Show submission result component instead of redirecting
         setSubmissionResult({
@@ -1091,7 +1091,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionType = (currentQuestion.type || '1A').toUpperCase() // Normalize to uppercase
     const rawAnswer = selectedAnswers[currentQuestionIndex]
     const currentAnswer = parseAnswerForDisplay(rawAnswer)
-    
+
     // 🖼️ Lấy ảnh câu hỏi từ session data
     const questionImage = sessionData.questionImages?.[currentQuestionIndex]
 
@@ -1120,15 +1120,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '400px' }}
                 />
               </div>
             )}
-            
+
             {/* Danh sách đáp án */}
             <div className="space-y-3">
               {(sessionData.answerOrders?.[currentQuestionIndex] ||
@@ -1143,38 +1143,37 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
 
                 return (
-                <div
-                  key={answerIndex}
-                  onClick={() => {
-                    handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')
-                  }}
-                  className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
-                    isSelected
-                      ? 'bg-blue-50 border-blue-400 shadow-sm'
-                      : 'border-gray-200'
-                  }`}
-                >
-                  <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${
-                    isSelected
-                      ? 'border-blue-500 bg-blue-500'
-                      : 'border-gray-300'
-                  }`}>
-                    {isSelected && (
-                      <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                  <div
+                    key={answerIndex}
+                    onClick={() => {
+                      handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')
+                    }}
+                    className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
+                        ? 'bg-blue-50 border-blue-400 shadow-sm'
+                        : 'border-gray-200'
+                      }`}
+                  >
+                    <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
+                        ? 'border-blue-500 bg-blue-500'
+                        : 'border-gray-300'
+                      }`}>
+                      {isSelected && (
+                        <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                      )}
+                    </div>
+                    {hasHTML ? (
+                      <div
+                        className="flex-1 text-gray-800"
+                        dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
+                      />
+                    ) : (
+                      <div className="flex-1 text-gray-800">
+                        {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                      </div>
                     )}
                   </div>
-                  {hasHTML ? (
-                    <div
-                      className="flex-1 text-gray-800"
-                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
-                    />
-                  ) : (
-                    <div className="flex-1 text-gray-800">
-                      {String.fromCharCode(65 + displayIndex)}. {answerContent}
-                    </div>
-                  )}
-                </div>
-              )})}
+                )
+              })}
             </div>
           </div>
         )
@@ -1185,21 +1184,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '400px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-blue-700 text-sm font-medium">
                 📝 Câu hỏi nhiều đáp án đúng - Chọn tối đa 2 đáp án
               </span>
             </div>
-            
+
             <div className="space-y-3">
               {(sessionData.answerOrders?.[currentQuestionIndex] ||
                 currentQuestion.answers?.map((_: any, idx: number) => idx) || []
@@ -1213,40 +1212,39 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 const hasHTML = answerContent && (answerContent.includes('<img') || answerContent.includes('<sup>') || answerContent.includes('<sub>'))
 
                 return (
-                <div
-                  key={answerIndex}
-                  onClick={() => {
-                    handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')
-                  }}
-                  className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${
-                    isSelected
-                      ? 'bg-green-50 border-green-400 shadow-sm'
-                      : 'border-gray-200'
-                  }`}
-                >
-                  <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${
-                    isSelected
-                      ? 'border-green-500 bg-green-500'
-                      : 'border-gray-300'
-                  }`}>
-                    {isSelected && (
-                      <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
-                        <path d="M5 13l4 4L19 7"></path>
-                      </svg>
+                  <div
+                    key={answerIndex}
+                    onClick={() => {
+                      handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')
+                    }}
+                    className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
+                        ? 'bg-green-50 border-green-400 shadow-sm'
+                        : 'border-gray-200'
+                      }`}
+                  >
+                    <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
+                        ? 'border-green-500 bg-green-500'
+                        : 'border-gray-300'
+                      }`}>
+                      {isSelected && (
+                        <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
+                          <path d="M5 13l4 4L19 7"></path>
+                        </svg>
+                      )}
+                    </div>
+                    {hasHTML ? (
+                      <div
+                        className="flex-1 text-gray-800"
+                        dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
+                      />
+                    ) : (
+                      <div className="flex-1 text-gray-800">
+                        {String.fromCharCode(65 + displayIndex)}. {answerContent}
+                      </div>
                     )}
                   </div>
-                  {hasHTML ? (
-                    <div
-                      className="flex-1 text-gray-800"
-                      dangerouslySetInnerHTML={{ __html: `${String.fromCharCode(65 + displayIndex)}. ${answerContent}` }}
-                    />
-                  ) : (
-                    <div className="flex-1 text-gray-800">
-                      {String.fromCharCode(65 + displayIndex)}. {answerContent}
-                    </div>
-                  )}
-                </div>
-              )})}
+                )
+              })}
             </div>
           </div>
         )
@@ -1257,21 +1255,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '400px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
               <span className="text-green-700 text-sm font-medium">
                 📝 Nhập câu trả lời vào ô bên dưới (hỗ trợ ký tự toán học)
               </span>
             </div>
-            
+
             {/* If formFields exist, render structured form */}
             {currentQuestion.formFields && currentQuestion.formFields.length > 0 ? (
               currentQuestion.formFields.map((field) => (
@@ -1308,21 +1306,21 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             {/* Hiển thị ảnh câu hỏi nếu có */}
             {questionImage && (
               <div className="mb-4">
-                <img 
-                  src={questionImage} 
+                <img
+                  src={questionImage}
                   alt="Hình ảnh câu hỏi"
                   className="max-w-full h-auto rounded-lg border shadow-sm"
                   style={{ maxHeight: '400px' }}
                 />
               </div>
             )}
-            
+
             <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
               <span className="text-purple-700 text-sm font-medium">
                 ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
               </span>
             </div>
-            
+
             {/* Math-enabled text editor */}
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">Nội dung bài làm:</label>
@@ -1363,7 +1361,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       </div>
                     ))}
                   </div>
-                  
+
                   {/* Show extracted text preview for Word documents */}
                   {currentAnswer?.files?.some((f: any) => f.extractedText) && (
                     <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded">
@@ -1427,460 +1425,449 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
       <div className="max-w-7xl mx-auto p-4 sm:p-6">
-      {/* Header với thông tin timer và progress */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-blue-100">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-md">
-              📝
+        {/* Header với thông tin timer và progress */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-blue-100">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-md">
+                📝
+              </div>
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{sessionData.testTitle}</h1>
+                <span className="text-xs text-gray-500">Bài kiểm tra trực tuyến</span>
+              </div>
             </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{sessionData.testTitle}</h1>
-              <span className="text-xs text-gray-500">Bài kiểm tra trực tuyến</span>
+            <span className="px-3 py-1.5 text-sm bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-lg shadow-sm font-medium">
+              {viewMode === 'single'
+                ? `Câu ${currentQuestionIndex + 1}/${totalQuestions}`
+                : `Trang ${currentPageIndex + 1}/${Math.ceil(totalQuestions / questionsPerPage)}`
+              }
+            </span>
+
+            {/* 🎨 View Mode Toggle */}
+            <div className="flex items-center gap-1 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl p-1 shadow-md border border-gray-200">
+              <button
+                onClick={() => {
+                  setViewMode('single')
+                  // Giữ nguyên vị trí câu hiện tại
+                }}
+                className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${viewMode === 'single'
+                    ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
+                    : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
+                  }`}
+              >
+                📄 1 câu
+              </button>
+              <button
+                onClick={() => {
+                  setViewMode('multiple')
+                  // Scroll đến câu hiện tại sau khi chuyển mode
+                  setTimeout(() => {
+                    const currentQuestionElement = document.getElementById(`question-${currentQuestionIndex}`)
+                    if (currentQuestionElement) {
+                      currentQuestionElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    }
+                  }, 100)
+                }}
+                className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${viewMode === 'multiple'
+                    ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
+                    : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
+                  }`}
+              >
+                📋 5 câu
+              </button>
             </div>
           </div>
-          <span className="px-3 py-1.5 text-sm bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-lg shadow-sm font-medium">
-            {viewMode === 'single' 
-              ? `Câu ${currentQuestionIndex + 1}/${totalQuestions}`
-              : `Trang ${currentPageIndex + 1}/${Math.ceil(totalQuestions / questionsPerPage)}`
-            }
-          </span>
-          
-          {/* 🎨 View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl p-1 shadow-md border border-gray-200">
-            <button
-              onClick={() => {
-                setViewMode('single')
-                // Giữ nguyên vị trí câu hiện tại
-              }}
-              className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${
-                viewMode === 'single' 
-                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105' 
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
-              }`}
-            >
-              📄 1 câu
-            </button>
-            <button
-              onClick={() => {
-                setViewMode('multiple')
-                // Scroll đến câu hiện tại sau khi chuyển mode
-                setTimeout(() => {
-                  const currentQuestionElement = document.getElementById(`question-${currentQuestionIndex}`)
-                  if (currentQuestionElement) {
-                    currentQuestionElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
+          <div className="flex items-center gap-4">
+            {/* Progress */}
+            <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
+              <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-sm">
+                {progressPercent}%
+              </div>
+              <div className="text-xs sm:text-sm font-medium text-gray-700">
+                <div>{answeredCount}/{totalQuestions} câu</div>
+              </div>
+            </div>
+
+            {/* Timer */}
+            <div className={`px-4 py-2 rounded-xl font-mono text-base sm:text-lg font-bold shadow-lg border-2 ${timeRemaining <= 300
+                ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-red-300 animate-pulse'
+                : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white border-green-300'
+              }`}>
+              ⏰ {formatTime(timeRemaining)}
+            </div>
+          </div>
+        </div>
+
+
+
+        {saveError && (
+          <div className="mb-4 p-4 bg-gradient-to-r from-red-50 to-pink-50 border border-red-300 rounded-xl shadow-md">
+            <div className="flex items-center gap-3 text-red-700">
+              <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white text-lg animate-bounce">⚠</div>
+              <span className="font-medium">Lỗi lưu đáp án: {saveError}. Hệ thống đang thử lại...</span>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Question navigation sidebar - Sticky on all screen sizes */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-2 z-10 bg-white/90 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg">
+              {/* Collapsible header for mobile */}
+              <button
+                onClick={() => {
+                  const sidebar = document.getElementById('question-sidebar-content');
+                  if (sidebar) {
+                    sidebar.classList.toggle('hidden');
                   }
-                }, 100)
-              }}
-              className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${
-                viewMode === 'multiple' 
-                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105' 
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
-              }`}
-            >
-              📋 5 câu
-            </button>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-4">
-          {/* Progress */}
-          <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
-            <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-sm">
-              {progressPercent}%
-            </div>
-            <div className="text-xs sm:text-sm font-medium text-gray-700">
-              <div>{answeredCount}/{totalQuestions} câu</div>
-            </div>
-          </div>
-          
-          {/* Timer */}
-          <div className={`px-4 py-2 rounded-xl font-mono text-base sm:text-lg font-bold shadow-lg border-2 ${
-            timeRemaining <= 300 
-              ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-red-300 animate-pulse' 
-              : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white border-green-300'
-          }`}>
-            ⏰ {formatTime(timeRemaining)}
-          </div>
-        </div>
-      </div>
-
-    
-
-      {saveError && (
-        <div className="mb-4 p-4 bg-gradient-to-r from-red-50 to-pink-50 border border-red-300 rounded-xl shadow-md">
-          <div className="flex items-center gap-3 text-red-700">
-            <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white text-lg animate-bounce">⚠</div>
-            <span className="font-medium">Lỗi lưu đáp án: {saveError}. Hệ thống đang thử lại...</span>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Question navigation sidebar - Sticky on all screen sizes */}
-        <div className="lg:col-span-1">
-          <div className="sticky top-2 z-10 bg-white/90 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg">
-            {/* Collapsible header for mobile */}
-            <button
-              onClick={() => {
-                const sidebar = document.getElementById('question-sidebar-content');
-                if (sidebar) {
-                  sidebar.classList.toggle('hidden');
-                }
-              }}
-              className="w-full p-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-2xl lg:cursor-default"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                  <span className="text-lg">📋</span>
-                  Danh sách câu hỏi
-                </h3>
-                <span className="lg:hidden text-gray-600">
-                  <svg className="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </span>
-              </div>
-            </button>
-            <div id="question-sidebar-content" className="hidden lg:block p-4">
-              <div className="grid grid-cols-5 lg:grid-cols-3 gap-3 max-h-[50vh] lg:max-h-96 overflow-y-auto p-1">
-                {questions.map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => {
-                      goToQuestion(index);
-                      // Auto collapse on mobile after selection
-                      if (window.innerWidth < 1024) {
-                        const sidebar = document.getElementById('question-sidebar-content');
-                        if (sidebar) {
-                          sidebar.classList.add('hidden');
+                }}
+                className="w-full p-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-2xl lg:cursor-default"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                    <span className="text-lg">📋</span>
+                    Danh sách câu hỏi
+                  </h3>
+                  <span className="lg:hidden text-gray-600">
+                    <svg className="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </span>
+                </div>
+              </button>
+              <div id="question-sidebar-content" className="hidden lg:block p-4">
+                <div className="grid grid-cols-5 lg:grid-cols-3 gap-3 max-h-[50vh] lg:max-h-96 overflow-y-auto p-1">
+                  {questions.map((_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => {
+                        goToQuestion(index);
+                        // Auto collapse on mobile after selection
+                        if (window.innerWidth < 1024) {
+                          const sidebar = document.getElementById('question-sidebar-content');
+                          if (sidebar) {
+                            sidebar.classList.add('hidden');
+                          }
                         }
-                      }
-                    }}
-                    className={`w-11 h-11 rounded-lg text-sm font-bold transition-all duration-300 transform hover:scale-105 shadow-sm flex items-center justify-center ${
-                      index === currentQuestionIndex
-                        ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg ring-2 ring-blue-300 scale-105'
-                        : selectedAnswers[index]
-                        ? 'bg-gradient-to-br from-green-400 to-emerald-500 text-white shadow-md'
-                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600 hover:from-gray-200 hover:to-gray-300'
-                    }`}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
-              </div>
-              
-              <div className="mt-4 p-3 space-y-2.5 text-xs bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl border border-blue-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg shadow-sm"></div>
-                  <span className="font-medium text-gray-700">Câu hiện tại</span>
+                      }}
+                      className={`w-11 h-11 rounded-lg text-sm font-bold transition-all duration-300 transform hover:scale-105 shadow-sm flex items-center justify-center ${index === currentQuestionIndex
+                          ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg ring-2 ring-blue-300 scale-105'
+                          : selectedAnswers[index]
+                            ? 'bg-gradient-to-br from-green-400 to-emerald-500 text-white shadow-md'
+                            : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600 hover:from-gray-200 hover:to-gray-300'
+                        }`}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 bg-gradient-to-br from-green-400 to-emerald-500 rounded-lg shadow-sm"></div>
-                  <span className="font-medium text-gray-700">Đã làm</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg shadow-sm"></div>
-                  <span className="font-medium text-gray-700">Chưa làm</span>
+
+                <div className="mt-4 p-3 space-y-2.5 text-xs bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl border border-blue-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg shadow-sm"></div>
+                    <span className="font-medium text-gray-700">Câu hiện tại</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 bg-gradient-to-br from-green-400 to-emerald-500 rounded-lg shadow-sm"></div>
+                    <span className="font-medium text-gray-700">Đã làm</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg shadow-sm"></div>
+                    <span className="font-medium text-gray-700">Chưa làm</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Main question area */}
-        <div className="lg:col-span-3">
-          {viewMode === 'single' ? (
-            /* Single Question View */
-            <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl overflow-hidden">
-              <div className="p-5 sm:p-6 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <h3 className="text-lg sm:text-xl font-bold text-gray-800">
-                    Câu {currentQuestionIndex + 1}
-                    {currentQuestion.points !== undefined && currentQuestion.points !== null && (
-                      <span className="text-lg sm:text-xl font-bold text-gray-800">
-                        {' '}({currentQuestion.points}đ)
+          {/* Main question area */}
+          <div className="lg:col-span-3">
+            {viewMode === 'single' ? (
+              /* Single Question View */
+              <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <h3 className="text-lg sm:text-xl font-bold text-gray-800">
+                      Câu {currentQuestionIndex + 1}
+                      {currentQuestion.points !== undefined && currentQuestion.points !== null && (
+                        <span className="text-lg sm:text-xl font-bold text-gray-800">
+                          {' '}({currentQuestion.points}đ)
+                        </span>
+                      )}
+                    </h3>
+                  </div>
+                  <div className="text-gray-800 text-base leading-relaxed">
+                    {renderHTMLContent(currentQuestion.question)}
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 bg-gradient-to-br from-white to-blue-50/30">
+                  {renderQuestionContent()}
+
+                  {/* Navigation buttons - Single question view with mobile responsive */}
+                  <div className="flex flex-col gap-3 mt-6 pt-6 border-t border-blue-100">
+                    <div className="flex justify-between items-center gap-2">
+                      <button
+                        onClick={() => goToQuestion(currentQuestionIndex - 1)}
+                        disabled={currentQuestionIndex === 0}
+                        className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentQuestionIndex === 0
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                          }`}
+                      >
+                        <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
+                      </button>
+
+                      <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
+                        {currentQuestionIndex + 1} / {totalQuestions}
                       </span>
-                    )}
-                  </h3>
-                </div>
-                <div className="text-gray-800 text-base leading-relaxed">
-                  {renderHTMLContent(currentQuestion.question)}
-                </div>
-              </div>
-              <div className="p-5 sm:p-6 bg-gradient-to-br from-white to-blue-50/30">
-                {renderQuestionContent()}
 
-                {/* Navigation buttons - Single question view with mobile responsive */}
-                <div className="flex flex-col gap-3 mt-6 pt-6 border-t border-blue-100">
-                  <div className="flex justify-between items-center gap-2">
-                    <button
-                      onClick={() => goToQuestion(currentQuestionIndex - 1)}
-                      disabled={currentQuestionIndex === 0}
-                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
-                        currentQuestionIndex === 0
-                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
-                      }`}
-                    >
-                      <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
-                    </button>
-
-                    <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
-                      {currentQuestionIndex + 1} / {totalQuestions}
-                    </span>
-
-                    <button
-                      onClick={() => goToQuestion(currentQuestionIndex + 1)}
-                      disabled={currentQuestionIndex === totalQuestions - 1}
-                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
-                        currentQuestionIndex === totalQuestions - 1
-                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
-                      }`}
-                    >
-                      <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
-                    </button>
-                  </div>
-
-                  <div className="flex justify-center">
-                    <button
-                      onClick={() => setShowSubmitConfirm(true)}
-                      disabled={isSubmitting}
-                      className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
-                        isSubmitting
-                          ? 'bg-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
-                      }`}
-                    >
-                      📤 Nộp bài
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Multiple Questions View */
-            <div className="space-y-6">
-              {getCurrentPageQuestions().map((question) => (
-                <div key={question.absoluteIndex} id={`question-${question.absoluteIndex}`} className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
-                  <div className="p-4 sm:p-5 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
-                    <div className="flex items-center justify-between gap-3 mb-3">
-                      <h3 className="text-base sm:text-lg font-bold text-gray-800">
-                        Câu {question.absoluteIndex + 1}
-                        {question.points !== undefined && question.points !== null && (
-                          <span className="text-base sm:text-lg font-bold text-gray-800">
-                            {' '}({question.points}đ)
-                          </span>
-                        )}
-                      </h3>
+                      <button
+                        onClick={() => goToQuestion(currentQuestionIndex + 1)}
+                        disabled={currentQuestionIndex === totalQuestions - 1}
+                        className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentQuestionIndex === totalQuestions - 1
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                          }`}
+                      >
+                        <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
+                      </button>
                     </div>
-                    <div className="text-sm sm:text-base text-gray-800 leading-relaxed">
-                      {renderHTMLContent(question.question)}
+
+                    <div className="flex justify-center">
+                      <button
+                        onClick={() => setShowSubmitConfirm(true)}
+                        disabled={isSubmitting}
+                        className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${isSubmitting
+                            ? 'bg-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                          }`}
+                      >
+                        📤 Nộp bài
+                      </button>
                     </div>
                   </div>
-                  <div className="p-4 sm:p-5 bg-gradient-to-br from-white to-blue-50/30">
-                    {renderQuestionContentForIndex(question.absoluteIndex)}
-                  </div>
                 </div>
-              ))}
-              
-              {/* Page navigation and submit - Multiple questions view with mobile responsive */}
-              <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-lg">
-                <div className="flex flex-col gap-3">
-                  <div className="flex justify-between items-center gap-2">
-                    <button
-                      onClick={() => goToPage(currentPageIndex - 1)}
-                      disabled={currentPageIndex === 0}
-                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
-                        currentPageIndex === 0
-                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
-                      }`}
-                    >
-                      <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
-                    </button>
-
-                    <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
-                      Trang {currentPageIndex + 1}/{Math.ceil(totalQuestions / questionsPerPage)}
-                    </span>
-                    
-                    <button
-                      onClick={() => goToPage(currentPageIndex + 1)}
-                      disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
-                      className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${
-                        currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
-                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
-                      }`}
-                    >
-                      <span className="hidden sm:inline">Trang sau</span>
-                      <span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
-                    </button>
+              </div>
+            ) : (
+              /* Multiple Questions View */
+              <div className="space-y-6">
+                {getCurrentPageQuestions().map((question) => (
+                  <div key={question.absoluteIndex} id={`question-${question.absoluteIndex}`} className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                    <div className="p-4 sm:p-5 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
+                      <div className="flex items-center justify-between gap-3 mb-3">
+                        <h3 className="text-base sm:text-lg font-bold text-gray-800">
+                          Câu {question.absoluteIndex + 1}
+                          {question.points !== undefined && question.points !== null && (
+                            <span className="text-base sm:text-lg font-bold text-gray-800">
+                              {' '}({question.points}đ)
+                            </span>
+                          )}
+                        </h3>
+                      </div>
+                      <div className="text-sm sm:text-base text-gray-800 leading-relaxed">
+                        {renderHTMLContent(question.question)}
+                      </div>
+                    </div>
+                    <div className="p-4 sm:p-5 bg-gradient-to-br from-white to-blue-50/30">
+                      {renderQuestionContentForIndex(question.absoluteIndex)}
+                    </div>
                   </div>
+                ))}
 
-                  <div className="flex justify-center">
-                    <button
-                      onClick={() => setShowSubmitConfirm(true)}
-                      disabled={isSubmitting}
-                      className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${
-                        isSubmitting
-                          ? 'bg-gray-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
-                      }`}
-                    >
-                      📤 Nộp bài
-                    </button>
+                {/* Page navigation and submit - Multiple questions view with mobile responsive */}
+                <div className="bg-white/80 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-lg">
+                  <div className="flex flex-col gap-3">
+                    <div className="flex justify-between items-center gap-2">
+                      <button
+                        onClick={() => goToPage(currentPageIndex - 1)}
+                        disabled={currentPageIndex === 0}
+                        className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentPageIndex === 0
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                          }`}
+                      >
+                        <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
+                      </button>
+
+                      <span className="text-sm sm:text-base font-medium text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm whitespace-nowrap">
+                        Trang {currentPageIndex + 1}/{Math.ceil(totalQuestions / questionsPerPage)}
+                      </span>
+
+                      <button
+                        onClick={() => goToPage(currentPageIndex + 1)}
+                        disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
+                        className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                          }`}
+                      >
+                        <span className="hidden sm:inline">Trang sau</span>
+                        <span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
+                      </button>
+                    </div>
+
+                    <div className="flex justify-center">
+                      <button
+                        onClick={() => setShowSubmitConfirm(true)}
+                        disabled={isSubmitting}
+                        className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${isSubmitting
+                            ? 'bg-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                          }`}
+                      >
+                        📤 Nộp bài
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Submit confirmation modal with Glassmorphism */}
-      {showSubmitConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Glassmorphism background overlay */}
-          <div 
-            className="absolute inset-0 bg-gradient-to-br from-slate-500/30 via-blue-500/20 to-indigo-500/30 backdrop-blur-md"
-            onClick={() => setShowSubmitConfirm(false)}
-          />
-          
-          {/* Modal content with glassmorphism */}
-          <div className="relative bg-white/90 backdrop-blur-xl border border-blue-200/50 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
-            {/* Gradient background overlay */}
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/40 via-indigo-50/20 to-transparent" />
-            
-            {/* Content */}
-            <div className="relative z-10">
-              {/* Header with gradient */}
-              <div className="p-6 border-b border-blue-200/30 bg-gradient-to-r from-blue-500/10 to-indigo-500/10">
-                <div className="flex items-center gap-3">
-                  
-                  <h3 className="text-xl font-bold text-gray-800">
-                    Xác nhận nộp bài
-                  </h3>
+        {/* Submit confirmation modal with Glassmorphism */}
+        {showSubmitConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Glassmorphism background overlay */}
+            <div
+              className="absolute inset-0 bg-gradient-to-br from-slate-500/30 via-blue-500/20 to-indigo-500/30 backdrop-blur-md"
+              onClick={() => setShowSubmitConfirm(false)}
+            />
+
+            {/* Modal content with glassmorphism */}
+            <div className="relative bg-white/90 backdrop-blur-xl border border-blue-200/50 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+              {/* Gradient background overlay */}
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-50/40 via-indigo-50/20 to-transparent" />
+
+              {/* Content */}
+              <div className="relative z-10">
+                {/* Header with gradient */}
+                <div className="p-6 border-b border-blue-200/30 bg-gradient-to-r from-blue-500/10 to-indigo-500/10">
+                  <div className="flex items-center gap-3">
+
+                    <h3 className="text-xl font-bold text-gray-800">
+                      Xác nhận nộp bài
+                    </h3>
+                  </div>
                 </div>
-              </div>
-              
-              {/* Body */}
-              <div className="p-6">
-                {/* Stats card */}
-                <div className="mb-6 p-4 bg-white/50 backdrop-blur-sm rounded-xl border border-blue-200/30">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">📊</span>
-                      <div>
-                        <div className="text-sm text-gray-600">Tiến độ làm bài</div>
-                        <div className="text-lg font-bold text-gray-800">
-                          {answeredCount}/{totalQuestions} câu
+
+                {/* Body */}
+                <div className="p-6">
+                  {/* Stats card */}
+                  <div className="mb-6 p-4 bg-white/50 backdrop-blur-sm rounded-xl border border-blue-200/30">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">📊</span>
+                        <div>
+                          <div className="text-sm text-gray-600">Tiến độ làm bài</div>
+                          <div className="text-lg font-bold text-gray-800">
+                            {answeredCount}/{totalQuestions} câu
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-2xl font-bold text-green-600">
-                        {Math.round((answeredCount / totalQuestions) * 100)}%
+                      <div className="text-right">
+                        <div className="text-2xl font-bold text-green-600">
+                          {Math.round((answeredCount / totalQuestions) * 100)}%
+                        </div>
+                        <div className="text-xs text-gray-500">hoàn thành</div>
                       </div>
-                      <div className="text-xs text-gray-500">hoàn thành</div>
+                    </div>
+
+                    {/* Progress bar */}
+                    <div className="mt-3 w-full bg-white/20 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-green-400 to-green-600 transition-all duration-300"
+                        style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}
+                      />
                     </div>
                   </div>
-                  
-                  {/* Progress bar */}
-                  <div className="mt-3 w-full bg-white/20 rounded-full h-2 overflow-hidden">
-                    <div 
-                      className="h-full bg-gradient-to-r from-green-400 to-green-600 transition-all duration-300"
-                      style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}
-                    />
+
+                  <div className="text-center mb-6">
+                    <p className="text-gray-700 text-lg">
+                      {answeredCount === totalQuestions ? (
+                        <>
+                          <span className="text-green-600 font-semibold">🎉 Hoàn thành!</span>
+                          <br />
+                          Bạn đã trả lời tất cả câu hỏi.
+                        </>
+                      ) : (
+                        <>
+                          Còn <span className="font-bold text-orange-600">{totalQuestions - answeredCount}</span> câu chưa làm.
+                          <br />
+                          Bạn có chắc muốn nộp bài?
+                        </>
+                      )}
+                    </p>
                   </div>
-                </div>
-                
-                <div className="text-center mb-6">
-                  <p className="text-gray-700 text-lg">
-                    {answeredCount === totalQuestions ? (
-                      <>
-                        <span className="text-green-600 font-semibold">🎉 Hoàn thành!</span>
-                        <br />
-                        Bạn đã trả lời tất cả câu hỏi.
-                      </>
-                    ) : (
-                      <>
-                        Còn <span className="font-bold text-orange-600">{totalQuestions - answeredCount}</span> câu chưa làm.
-                        <br />
-                        Bạn có chắc muốn nộp bài?
-                      </>
-                    )}
-                  </p>
-                </div>
-                
-                {/* Action buttons */}
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setShowSubmitConfirm(false)}
-                    className="flex-1 px-6 py-3 bg-white/60 backdrop-blur-sm border border-blue-200/40 text-gray-700 rounded-xl hover:bg-white/70 transition-all duration-200 font-medium"
-                  >
-                    ❌ Hủy
-                  </button>
-                  <button
-                    onClick={handleManualSubmit}
-                    disabled={isSubmitting}
-                    className={`flex-1 px-6 py-3 rounded-xl font-medium transition-all duration-200 ${
-                      isSubmitting
-                        ? 'bg-gray-400/50 text-gray-600 cursor-not-allowed backdrop-blur-sm'
-                        : 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg hover:shadow-xl hover:from-green-600 hover:to-green-700 transform hover:scale-105'
-                    }`}
-                  >
-                    {isSubmitting ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        Đang nộp...
-                      </span>
-                    ) : (
-                      '✅ Nộp bài'
-                    )}
-                  </button>
+
+                  {/* Action buttons */}
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setShowSubmitConfirm(false)}
+                      className="flex-1 px-6 py-3 bg-white/60 backdrop-blur-sm border border-blue-200/40 text-gray-700 rounded-xl hover:bg-white/70 transition-all duration-200 font-medium"
+                    >
+                      ❌ Hủy
+                    </button>
+                    <button
+                      onClick={handleManualSubmit}
+                      disabled={isSubmitting}
+                      className={`flex-1 px-6 py-3 rounded-xl font-medium transition-all duration-200 ${isSubmitting
+                          ? 'bg-gray-400/50 text-gray-600 cursor-not-allowed backdrop-blur-sm'
+                          : 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg hover:shadow-xl hover:from-green-600 hover:to-green-700 transform hover:scale-105'
+                        }`}
+                    >
+                      {isSubmitting ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          Đang nộp...
+                        </span>
+                      ) : (
+                        '✅ Nộp bài'
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <GlassModal
-        isOpen={modal.isOpen}
-        onClose={() => setModal({ ...modal, isOpen: false })}
-        type={modal.type}
-        title={modal.title}
-        message={modal.message}
-        onConfirm={modal.onConfirm}
-      />
+        <GlassModal
+          isOpen={modal.isOpen}
+          onClose={() => setModal({ ...modal, isOpen: false })}
+          type={modal.type}
+          title={modal.title}
+          message={modal.message}
+          onConfirm={modal.onConfirm}
+        />
 
-      {/* Loading overlay when submitting */}
-      {isSubmitting && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl p-8 shadow-2xl max-w-md mx-4 text-center">
-            <div className="mb-4 flex justify-center">
-              <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+        {/* Loading overlay when submitting */}
+        {isSubmitting && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl p-8 shadow-2xl max-w-md mx-4 text-center">
+              <div className="mb-4 flex justify-center">
+                <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+              </div>
+              <h3 className="text-xl font-bold text-gray-800 mb-2">Đang nộp bài...</h3>
+              <p className="text-gray-600 text-sm">
+                Vui lòng đợi trong giây lát. Không tắt trang này.
+              </p>
             </div>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">Đang nộp bài...</h3>
-            <p className="text-gray-600 text-sm">
-              Vui lòng đợi trong giây lát. Không tắt trang này.
-            </p>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Security Monitor */}
-      <ExamSecurityMonitor
-        testId={testId}
-        sessionId={sessionData.sessionId}
-        studentId={sessionData.studentId}
-        isActive={!submissionResult}
-        onViolation={handleViolation}
-        onForceSubmit={handleForceSubmit}
-        initialViolationCount={sessionData.violationCount || 0}
-      />
+        {/* Security Monitor */}
+        <ExamSecurityMonitor
+          testId={testId}
+          sessionId={sessionData.sessionId}
+          studentId={sessionData.studentId}
+          isActive={!submissionResult && !isForceLoggedOut}
+          onViolation={handleViolation}
+          onForceSubmit={handleForceSubmit}
+          initialViolationCount={sessionData.violationCount || 0}
+        />
       </div>
     </div>
   )
