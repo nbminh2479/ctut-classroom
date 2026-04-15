@@ -62,7 +62,7 @@ export default function RegisterPage() {
                   Đăng ký
                 </h1>
                 <p className="text-gray-600 text-xs sm:text-sm md:text-base">
-                  Tạo tài khoản mới với CTUT Test
+                  Tạo tài khoản mới với CTUT classroom
                 </p>
               </div>
 

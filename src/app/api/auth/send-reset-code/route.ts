@@ -53,11 +53,11 @@ export async function POST(request: NextRequest) {
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: email,
-      subject: 'Mã xác thực đặt lại mật khẩu - CTUT Test',
+      subject: 'Mã xác thực đặt lại mật khẩu - CTUT classroom',
       html: `
         <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
           <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 28px;">CTUT Test System</h1>
+            <h1 style="color: white; margin: 0; font-size: 28px;">CTUT classroom</h1>
             <p style="color: white; margin: 10px 0 0 0; opacity: 0.9;">Đặt lại mật khẩu tài khoản</p>
           </div>
           
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
             <h2 style="color: #333; margin: 0 0 20px 0;">Xin chào!</h2>
             
             <p style="color: #666; line-height: 1.6; margin: 0 0 20px 0;">
-              Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại CTUT Test System. Để tiếp tục, vui lòng sử dụng mã xác thực bên dưới:
+              Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại CTUT classroom. Để tiếp tục, vui lòng sử dụng mã xác thực bên dưới:
             </p>
             
             <div style="background: #f8f9fa; border: 2px dashed #ef4444; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0;">
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
             <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
             
             <p style="color: #999; font-size: 12px; text-align: center; margin: 0;">
-              © 2025 CTUT Test System. Đây là email tự động, vui lòng không trả lời.
+              © 2025 CTUT classroom. Đây là email tự động, vui lòng không trả lời.
             </p>
           </div>
         </div>

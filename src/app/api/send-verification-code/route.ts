@@ -53,11 +53,11 @@ export async function POST(request: NextRequest) {
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: email,
-      subject: 'Mã xác thực tài khoản CTUT Test',
+      subject: 'Mã xác thực tài khoản CTUT classroom',
       html: `
         <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 28px;">CTUT Test System</h1>
+            <h1 style="color: white; margin: 0; font-size: 28px;">CTUT classroom</h1>
             <p style="color: white; margin: 10px 0 0 0; opacity: 0.9;">Xác thực tài khoản của bạn</p>
           </div>
           
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
             <h2 style="color: #333; margin: 0 0 20px 0;">Chào bạn!</h2>
             
             <p style="color: #666; line-height: 1.6; margin: 0 0 20px 0;">
-              Cảm ơn bạn đã đăng ký tài khoản tại CTUT Test System. Để hoàn tất quá trình đăng ký, vui lòng sử dụng mã xác thực bên dưới:
+              Cảm ơn bạn đã đăng ký tài khoản tại CTUT classroom. Để hoàn tất quá trình đăng ký, vui lòng sử dụng mã xác thực bên dưới:
             </p>
             
             <div style="background: #f8f9fa; border: 2px dashed #667eea; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0;">
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
             <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
             
             <p style="color: #999; font-size: 12px; text-align: center; margin: 0;">
-              © 2025 CTUT Test System. Đây là email tự động, vui lòng không trả lời.
+              © 2025 CTUT classroom. Đây là email tự động, vui lòng không trả lời.
             </p>
           </div>
         </div>

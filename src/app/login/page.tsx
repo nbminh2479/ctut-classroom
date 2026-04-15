@@ -108,7 +108,7 @@ export default function LoginPage() {
                   Đăng nhập
                 </h1>
                 <p className="text-gray-600 text-xs sm:text-sm md:text-base">
-                  Chào mừng trở lại với CTUT Test
+                  Chào mừng trở lại với CTUT classroom
                 </p>
               </div>
 

@@ -226,10 +226,10 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
                 <button
                   type="button"
                   onClick={() => {
-                    const subject = encodeURIComponent('Yêu cầu mở khóa tài khoản - CTUT Test System')
+                    const subject = encodeURIComponent('Yêu cầu mở khóa tài khoản - CTUT classroom')
                     const body = encodeURIComponent(`Xin chào,
 
-Tôi muốn yêu cầu mở khóa tài khoản của mình trên hệ thống CTUT Test.
+Tôi muốn yêu cầu mở khóa tài khoản của mình trên hệ thống CTUT classroom.
 
 Thông tin tài khoản:
 - Email/Username: ${formData.emailOrUsername}

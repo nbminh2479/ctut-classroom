@@ -5,7 +5,7 @@ import { DeviceSessionMonitorComponent } from '@/components/DeviceSessionMonitor
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'CTUT Test',
+  title: 'CTUT Classroom',
   description: 'Hệ thống tạo bài kiểm tra',
   viewport: 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no',
 }

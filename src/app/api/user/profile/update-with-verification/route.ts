@@ -62,11 +62,11 @@ export async function POST(request: NextRequest) {
         const mailOptions = {
           from: process.env.EMAIL_USER,
           to: currentEmail,
-          subject: 'Xác nhận cập nhật thông tin tài khoản - CTUT Test',
+          subject: 'Xác nhận cập nhật thông tin tài khoản - CTUT classroom',
           html: `
             <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
               <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-                <h1 style="color: white; margin: 0; font-size: 28px;">CTUT Test System</h1>
+                <h1 style="color: white; margin: 0; font-size: 28px;">CTUT classroom</h1>
                 <p style="color: white; margin: 10px 0 0 0; opacity: 0.9;">Xác nhận cập nhật thông tin</p>
               </div>
               
