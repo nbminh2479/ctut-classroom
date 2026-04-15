@@ -10,7 +10,7 @@ interface TakeTestProps {
 interface Question {
   question: string
   answers: string[]
-  correctAnswer: string | string[] // Support multiple correct answers
+  correctAnswer: string | string[] 
   type: string // '1A' = single choice, '2A' = multiple choice, 'FORM' = fill-in, 'WRITING' = essay
   formFields?: Array<{
     id: string
