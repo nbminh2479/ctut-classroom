@@ -6,10 +6,12 @@ import { useState } from 'react'
 import { FaUser, FaSignOutAlt } from 'react-icons/fa'
 import { useAuth } from '@/app/contexts/authContext'
 import Toast from '@/app/components/ui/toast'
+import useMediaQuery from '@mui/material/useMediaQuery'
 
 export default function PublicHeader() {
   const { user, logout } = useAuth()
   const [showToast, setShowToast] = useState(false)
+  const isMobile = useMediaQuery('(max-width:768px)') 
 
   const handleOnlineClassroomClick = () => {
     setShowToast(true)
@@ -97,9 +99,9 @@ export default function PublicHeader() {
           </div>
         ) : (
           // Hiển thị khi chưa đăng nhập
-          <div className="flex gap-3">
+          <div className={`flex gap-3 ${isMobile ? 'mb-6' : ''}`}>
             <Link href="/login">
-              <button className="bg-white/80 backdrop-blur-sm text-indigo-600 border border-indigo-200 px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium hover:bg-white hover:border-indigo-300 hover:shadow-md transition-all duration-200">
+              <button className="bg-white/80 backdrop-blur-sm text-indigo-600 border border-indigo-200 px-4 sm:px-5  py-2 rounded-full text-xs sm:text-sm font-medium hover:bg-white hover:border-indigo-300 hover:shadow-md transition-all duration-200">
                 Đăng nhập
               </button>
             </Link>

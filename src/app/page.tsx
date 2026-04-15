@@ -73,11 +73,7 @@ export default function HomePage() {
             </>
           )}
         </div>
-        
-        {/* Note cho nút Làm bài kiểm tra */}
-        <div className="mt-4">
-          <p className="text-xs text-gray-500 italic">* Làm bài kiểm tra không cần đăng nhập</p>
-        </div>
+      
       </div>
 
       {/* New Classroom System Section */}
@@ -86,41 +82,11 @@ export default function HomePage() {
           <div className="text-center mb-8">
             <h2 className="text-3xl font-bold text-gray-800 mb-4">🎓 Lớp học trực tuyến với AI</h2>
             <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-              Trải nghiệm lớp học trực tuyến thông minh với AI hỗ trợ, live streaming, và quản lý tài liệu tự động
+              Trải nghiệm lớp học trực tuyến thông minh với AI hỗ trợ giải đáp 24/7, live streaming, và quản lý lớp học hiệu quả  
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8 mb-8">
-            <div className="text-center">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">🤖</span>
-              </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">AI hỗ trợ học tập</h3>
-              <p className="text-gray-600">
-                AI tự động học tài liệu giảng dạy và trả lời câu hỏi của học sinh 24/7, giúp học sinh hiểu bài tốt hơn
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">📹</span>
-              </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Live Session tích hợp</h3>
-              <p className="text-gray-600">
-                Tạo buổi học trực tuyến với Jitsi Meet, chia sẻ màn hình và tương tác real-time
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">📚</span>
-              </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Quản lý tài liệu tự động</h3>
-              <p className="text-gray-600">
-                Upload tài liệu và AI tự động tạo tóm tắt, key points cho việc học tập hiệu quả
-              </p>
-            </div>
-          </div>
+          
 
          
         </div>
