@@ -73,7 +73,9 @@ export async function GET(request: NextRequest) {
           createdAt: 1,
           updatedAt: 1,
           isHidden: 1,
-          hiddenAt: 1
+          hiddenAt: 1,
+          assignedClassId: 1,
+          classroomId: 1
           // Không load questions, correctAnswers hay data lớn khác
         }
       })
@@ -114,7 +116,9 @@ export async function GET(request: NextRequest) {
       createdAt: test.createdAt,
       updatedAt: test.updatedAt,
       isHidden: test.isHidden || false,
-      hiddenAt: test.hiddenAt
+      hiddenAt: test.hiddenAt,
+      assignedClassId: test.assignedClassId ? test.assignedClassId.toString() : null,
+      classroomId: test.classroomId ? test.classroomId.toString() : null
     }))
 
     return NextResponse.json(formattedTests)

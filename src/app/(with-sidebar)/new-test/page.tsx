@@ -48,6 +48,19 @@ function NewTestContent() {
     classroomName: null
   })
 
+  // List of classrooms for this teacher
+  const [classrooms, setClassrooms] = useState<any[]>([])
+
+  useEffect(() => {
+    if (user?.id && user.role === 'teacher') {
+      fetch(`/api/classroom?teacherId=${user.id}`)
+        .then(res => res.json())
+        .then(data => setClassrooms(data.classrooms || []))
+        .catch(err => console.error('Error fetching classrooms:', err))
+    }
+  }, [user])
+
+
   // Get classroom info from URL params
   useEffect(() => {
     const classroomId = searchParams.get('classroomId')
@@ -578,6 +591,7 @@ function NewTestContent() {
                           currentUser={user ? { id: user.id || (user as any)._id?.toString() || '', fullName: user.fullName || '' } : undefined}
                           hasWritingQuestions={hasWritingQuestions}
                           classroomContext={classroomContext}
+                          classrooms={classrooms}
                         />
                       </>
                     ) : (
@@ -594,6 +608,7 @@ function NewTestContent() {
                           onConfigSave={handleAdvancedConfigSave}
                           hasWritingQuestions={hasWritingQuestions}
                           classroomContext={classroomContext}
+                          classrooms={classrooms}
                         />
                       </>
                     )}

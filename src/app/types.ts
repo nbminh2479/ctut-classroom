@@ -77,6 +77,7 @@ export type SimpleTestConfig = {
   password?: string
   questionSetId?: string
   classroomId?: string | null
+  assignedClassId?: string | null
   duration: number // minutes
   maxAttempts: number
   allowReview: boolean
@@ -102,6 +103,7 @@ export type TestConfig = {
   password?: string
   questionSetId?: string
   classroomId?: string | null
+  assignedClassId?: string | null
   duration: number // minutes
   maxAttempts: number
   allowReview: boolean

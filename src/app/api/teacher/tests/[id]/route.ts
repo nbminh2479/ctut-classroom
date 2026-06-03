@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { connectDB } from '@/lib/mongodb'
+import { sendExamNotification } from '@/lib/examNotification'
 
 export async function GET(
   request: NextRequest,
@@ -178,7 +179,9 @@ export async function GET(
         startDate: test.startDate,
         endDate: test.endDate,
         createdAt: test.createdAt,
-        updatedAt: test.updatedAt
+        updatedAt: test.updatedAt,
+        createdBy: test.createdBy,
+        assignedClassId: test.assignedClassId ? test.assignedClassId.toString() : (test.classroomId ? test.classroomId.toString() : null)
       },
       attempts: formattedAttempts,
       stats
@@ -235,6 +238,36 @@ export async function PUT(
       processedUpdateData.endDate = new Date(processedUpdateData.endDate)
     }
 
+    // Process assignedClassId and classroomId
+    let processedAssignedClassId = undefined
+    if (processedUpdateData.hasOwnProperty('assignedClassId')) {
+      const cid = processedUpdateData.assignedClassId
+      if (cid && typeof cid === 'string' && cid.trim() !== '') {
+        try {
+          processedAssignedClassId = new ObjectId(cid)
+        } catch (e) {
+          processedAssignedClassId = null
+        }
+      } else {
+        processedAssignedClassId = null
+      }
+      processedUpdateData.assignedClassId = processedAssignedClassId
+      processedUpdateData.classroomId = processedAssignedClassId // Keep in sync
+    } else if (processedUpdateData.hasOwnProperty('classroomId')) {
+      const cid = processedUpdateData.classroomId
+      if (cid && typeof cid === 'string' && cid.trim() !== '') {
+        try {
+          processedAssignedClassId = new ObjectId(cid)
+        } catch (e) {
+          processedAssignedClassId = null
+        }
+      } else {
+        processedAssignedClassId = null
+      }
+      processedUpdateData.assignedClassId = processedAssignedClassId
+      processedUpdateData.classroomId = processedAssignedClassId
+    }
+
     const db = await connectDB()
     
     // Kiểm tra test có phải của giáo viên này không
@@ -247,6 +280,16 @@ export async function PUT(
     if (existingTest.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only update your own tests' }, { status: 403 })
     }
+
+    // Check if class assignment changed to a new class (not null) to send notifications
+    let shouldSendNotification = false
+    if (processedAssignedClassId) {
+      const oldClassId = existingTest.assignedClassId || existingTest.classroomId
+      if (!oldClassId || oldClassId.toString() !== processedAssignedClassId.toString()) {
+        shouldSendNotification = true
+      }
+    }
+
     
     // Cập nhật test
     const result = await db.collection('test').updateOne(
@@ -271,6 +314,21 @@ export async function PUT(
     }
     
     console.log('Test updated successfully')
+
+    // Gửi thông báo tự động nếu lớp học thay đổi hoặc được gán mới
+    if (shouldSendNotification && processedAssignedClassId) {
+      sendExamNotification({
+        testId: id,
+        title: updatedTest.title,
+        duration: updatedTest.duration,
+        password: updatedTest.password,
+        startDate: updatedTest.startDate,
+        endDate: updatedTest.endDate,
+        assignedClassId: processedAssignedClassId,
+        createdBy: updatedTest.createdBy
+      }).catch(err => console.error('Failed to send exam notifications on update:', err))
+    }
+
     return NextResponse.json({
       id: updatedTest._id.toString(),
       title: updatedTest.title,
@@ -283,7 +341,8 @@ export async function PUT(
       startDate: updatedTest.startDate,
       endDate: updatedTest.endDate,
       createdAt: updatedTest.createdAt,
-      updatedAt: updatedTest.updatedAt
+      updatedAt: updatedTest.updatedAt,
+      assignedClassId: updatedTest.assignedClassId ? updatedTest.assignedClassId.toString() : (updatedTest.classroomId ? updatedTest.classroomId.toString() : null)
     })
   } catch (error) {
     console.error('Error updating test:', error)

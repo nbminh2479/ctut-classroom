@@ -41,6 +41,7 @@ interface Props {
     classroomId: string | null
     classroomName: string | null
   }
+  classrooms?: any[]
 }
 
 export default function AdvancedTestConfig({
@@ -51,8 +52,17 @@ export default function AdvancedTestConfig({
   onConfigSave,
   onConfigLoad,
   hasWritingQuestions,
-  classroomContext
+  classroomContext,
+  classrooms = []
 }: Props) {
+  const [assignedClassId, setAssignedClassId] = useState<string>('')
+
+  useEffect(() => {
+    if (classroomContext?.classroomId) {
+      setAssignedClassId(classroomContext.classroomId)
+    }
+  }, [classroomContext])
+
   // Tính tổng số câu hỏi đã phân loại
   const totalClassifiedQuestions = understandQuestions.length + applyQuestions.length + analyzeQuestions.length
 
@@ -173,7 +183,8 @@ export default function AdvancedTestConfig({
     const fullConfig: TestConfig = {
       ...config,
       id: Date.now().toString(),
-      classroomId: classroomContext?.classroomId || null,
+      classroomId: assignedClassId || null,
+      assignedClassId: assignedClassId || null,
       createdAt: new Date(),
       updatedAt: new Date()
     } as TestConfig
@@ -262,7 +273,7 @@ export default function AdvancedTestConfig({
       </div>
 
       {/* Thông tin cơ bản */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Tên bài kiểm tra *
@@ -329,7 +340,29 @@ export default function AdvancedTestConfig({
             Học sinh cần nhập mật khẩu này để làm bài
           </p>
         </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Lớp học
+          </label>
+          <select
+            value={assignedClassId}
+            onChange={(e) => setAssignedClassId(e.target.value)}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+          >
+            <option value="">Không có</option>
+            {classrooms.map((cls: any) => (
+              <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                {cls.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-gray-500 mt-1">
+            Chọn lớp học để áp dụng bài kiểm tra
+          </p>
+        </div>
       </div>
+
 
       <div className="mb-6">
         <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả</label>

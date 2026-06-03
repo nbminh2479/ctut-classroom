@@ -37,9 +37,18 @@ interface Props {
     classroomId: string | null
     classroomName: string | null
   }
+  classrooms?: any[]
 }
 
-export default function SimpleTestConfig({ questions, onConfigSave, currentUser, hasWritingQuestions, classroomContext }: Props) {
+export default function SimpleTestConfig({ questions, onConfigSave, currentUser, hasWritingQuestions, classroomContext, classrooms = [] }: Props) {
+  const [assignedClassId, setAssignedClassId] = useState<string>('')
+
+  useEffect(() => {
+    if (classroomContext?.classroomId) {
+      setAssignedClassId(classroomContext.classroomId)
+    }
+  }, [classroomContext])
+
   const [config, setConfig] = useState<Partial<SimpleTestConfig>>({
     title: '',
     description: '',
@@ -127,7 +136,8 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
       ...config,
       id: Date.now().toString(),
       createdBy: currentUser.id,
-      classroomId: classroomContext?.classroomId || null,
+      classroomId: assignedClassId || null,
+      assignedClassId: assignedClassId || null,
       createdAt: new Date(),
       updatedAt: new Date()
     } as SimpleTestConfig
@@ -266,6 +276,30 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
             </p>
           </div>
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Lớp học
+            </label>
+            <select
+              value={assignedClassId}
+              onChange={(e) => setAssignedClassId(e.target.value)}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+            >
+              <option value="">Không có</option>
+              {classrooms.map((cls: any) => (
+                <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                  {cls.name}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              Chọn lớp học được áp dụng bài kiểm tra này
+            </p>
+          </div>
+        </div>
+
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả</label>

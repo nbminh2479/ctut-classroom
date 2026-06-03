@@ -1,5 +1,5 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { MdClose, MdPeople, MdTimer, MdWarning, MdCheckCircle, MdCancel, MdSchedule, MdComputer, MdFlag, MdEdit, MdContentCopy, MdLink, MdKey, MdInfo } from 'react-icons/md'
 import { QRCodeSVG } from 'qrcode.react'
 
@@ -231,6 +231,9 @@ interface TestConfig {
   startDate?: Date | string
   endDate?: Date | string
   createdAt: string | Date
+  createdBy?: string
+  assignedClassId?: string | null
+  classroomId?: string | null
 }
 
 interface TestDetail {
@@ -254,6 +257,18 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
   const [forceSubmitLoading, setForceSubmitLoading] = useState<{[key: string]: boolean}>({})
   const [forceSubmitSuccess, setForceSubmitSuccess] = useState<{[key: string]: boolean}>({})
   const [forceSubmitError, setForceSubmitError] = useState<{[key: string]: string}>({})
+  
+  const [classrooms, setClassrooms] = useState<any[]>([])
+
+  useEffect(() => {
+    if (activeTab === 'edit' && testDetail.test.createdBy) {
+      fetch(`/api/classroom?teacherId=${testDetail.test.createdBy}`)
+        .then(res => res.json())
+        .then(data => setClassrooms(data.classrooms || []))
+        .catch(err => console.error('Error fetching classrooms in detail modal:', err))
+    }
+  }, [activeTab, testDetail.test.createdBy])
+
 
   // Utility function to format date for datetime-local input
   const formatDateForInput = (date?: Date | string): string => {
@@ -440,6 +455,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         setTimeout(() => {
           setShowSuccessModal(false)
           onClose()
+          window.location.reload()
         }, 2000)
       } else {
         alert('Có lỗi xảy ra khi cập nhật')
@@ -1109,6 +1125,30 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   Học sinh phải nhập mật khẩu này để có thể làm bài kiểm tra
                 </p>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Lớp học
+                  </label>
+                  <select
+                    value={(editedTest as any).assignedClassId || ''}
+                    onChange={(e) => setEditedTest(prev => ({ ...prev, assignedClassId: e.target.value || null }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                  >
+                    <option value="">Không có</option>
+                    {classrooms.map((cls: any) => (
+                      <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                        {cls.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Chọn lớp học được áp dụng bài kiểm tra này (hoặc "Không có")
+                  </p>
+                </div>
+              </div>
+
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>

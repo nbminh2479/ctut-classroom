@@ -58,6 +58,18 @@ function Page() {
   const [currentPage, setCurrentPage] = useState(1)
   const [testsPerPage] = useState(8) // 8 tests per page (4x2 grid)
 
+  const [classrooms, setClassrooms] = useState<any[]>([])
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
+
+  const classroomsMap = React.useMemo(() => {
+    const map: Record<string, string> = {}
+    classrooms.forEach(c => {
+      map[c._id || c.id] = c.name
+    })
+    return map
+  }, [classrooms])
+
+
   // Debug user info
   useEffect(() => {
     // User info logging removed for security
@@ -89,6 +101,13 @@ function Page() {
         } else {
           const errorText = await response.text()
           console.error('Failed to fetch tests:', errorText)
+        }
+
+        // Tải danh sách lớp học để hiển thị tên
+        const classroomsResponse = await fetch(`/api/classroom?teacherId=${user.id}`)
+        if (classroomsResponse.ok) {
+          const classroomsData = await classroomsResponse.json()
+          setClassrooms(classroomsData.classrooms || [])
         }
       } catch (error) {
         console.error('Error fetching tests:', error)
@@ -375,7 +394,29 @@ function Page() {
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h1 className="text-2xl font-semibold">Quản lý bài kiểm tra</h1>
           
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 items-center">
+            <div className="flex bg-gray-200/60 rounded-lg p-0.5 border border-gray-300">
+              <button
+                onClick={() => setViewMode('card')}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                  viewMode === 'card'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Dạng thẻ
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                  viewMode === 'table'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Bảng biểu
+              </button>
+            </div>
             <button 
               onClick={() => setShowHidden(!showHidden)}
               className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${
@@ -394,6 +435,7 @@ function Page() {
               Tạo bài kiểm tra mới
             </button>
           </div>
+
         </div>
 
         {/* Bộ lọc và tìm kiếm */}
@@ -512,152 +554,285 @@ function Page() {
           </div>
         ) : (
           <>
-            {(() => {
+             {(() => {
               // Calculate pagination
               const totalPages = Math.ceil(filteredTests.length / testsPerPage)
               const startIndex = (currentPage - 1) * testsPerPage
               const endIndex = Math.min(startIndex + testsPerPage, filteredTests.length)
               const currentTests = filteredTests.slice(startIndex, endIndex)
               
-              return (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {currentTests.map(test => {
-                    const status = getTestStatus(test)
-                    
-                    return (
-                      <div key={test.id} className={`bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow ${
-                        test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
-                      }`}>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className={`text-lg font-semibold ${test.isHidden ? 'text-orange-800' : 'text-gray-800'}`}>
-                        {test.title}
-                        {test.isHidden && <span className="text-sm text-orange-600 ml-2">(Đang ẩn)</span>}
-                      </h3>
-                      {test.isPublic ? (
-                        <MdPublic className="text-green-600" size={16} title="Công khai" />
-                      ) : (
-                        <MdLock className="text-gray-400" size={16} title="Riêng tư" />
-                      )}
-                    </div>
-                    
-                    <p className="text-gray-600 text-sm mb-3 line-clamp-2">
-                      {test.description}
-                    </p>
-                    
-                    <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-${status.color}-100 text-${status.color}-800`}>
-                      {status.label}
-                    </div>
-                  </div>
-                </div>
+              if (viewMode === 'card') {
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {currentTests.map(test => {
+                      const status = getTestStatus(test)
+                      const classId = test.assignedClassId || test.classroomId || ''
+                      const assignedClassName = classId ? (classroomsMap[classId] || 'Không có') : 'Không có'
+                      
+                      return (
+                        <div key={test.id} className={`bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow ${
+                          test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
+                        }`}>
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                <h3 className={`text-lg font-semibold ${test.isHidden ? 'text-orange-800' : 'text-gray-800'}`}>
+                                  {test.title}
+                                  {test.isHidden && <span className="text-sm text-orange-600 ml-2">(Đang ẩn)</span>}
+                                </h3>
+                                {test.isPublic ? (
+                                  <MdPublic className="text-green-600" size={16} title="Công khai" />
+                                ) : (
+                                  <MdLock className="text-gray-400" size={16} title="Riêng tư" />
+                                )}
+                              </div>
+                              
+                              <p className="text-gray-600 text-sm mb-3 line-clamp-2">
+                                {test.description}
+                              </p>
 
-                {/* Thông tin chi tiết */}
-                <div className="grid grid-cols-2 gap-4 mb-4 text-sm text-gray-600">
-                  <div className="flex items-center gap-2">
-                    <MdTimer size={16} />
-                    <span>{test.duration} phút</span>
+                              <div className="mb-3 flex items-center gap-1 text-xs font-semibold text-blue-700">
+                                <span className={assignedClassName === 'Không có' ? 'text-gray-400 italic bg-gray-100 px-2 py-1 rounded' : 'bg-blue-50 px-2 py-1 rounded'}>
+                                  Lớp: {assignedClassName}
+                                </span>
+                              </div>
+                              
+                              <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-${status.color}-100 text-${status.color}-800`}>
+                                {status.label}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Thông tin chi tiết */}
+                          <div className="grid grid-cols-2 gap-4 mb-4 text-sm text-gray-600">
+                            <div className="flex items-center gap-2">
+                              <MdTimer size={16} />
+                              <span>{test.duration} phút</span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2">
+                              <MdPeople size={16} />
+                              <span>{test.totalQuestions} câu hỏi</span>
+                            </div>
+                            
+                            <div className="col-span-2">
+                              <div className="text-xs text-gray-500">
+                                {test.questionDistribution ? (
+                                  <>Phân bổ: {test.questionDistribution.understand} TH, {test.questionDistribution.apply} VD, {test.questionDistribution.analyze} VDC</>
+                                ) : (
+                                  <>Lấy ngẫu nhiên: {test.totalQuestions} câu</>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Thời gian */}
+                          {(test.startDate || test.endDate) && (
+                            <div className="mb-4 p-3 bg-gray-50 rounded-lg text-xs text-gray-600">
+                              {test.startDate && (
+                                <div>Bắt đầu: {formatDate(test.startDate)}</div>
+                              )}
+                              {test.endDate && (
+                                <div>Kết thúc: {formatDate(test.endDate)}</div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Hành động */}
+                          <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                            <div className="flex gap-2">
+                              {!test.isHidden ? (
+                                <>
+                                  <button
+                                    onClick={() => handleViewTestDetail(test)}
+                                    className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition"
+                                    title="Xem chi tiết và kết quả"
+                                  >
+                                    <MdBarChart size={18} />
+                                  </button>
+                                  
+                                  <button
+                                    onClick={() => handlePreviewTest(test)}
+                                    className="text-purple-600 hover:text-purple-800 p-1 rounded hover:bg-purple-50 transition"
+                                    title="Xem thử bài kiểm tra (Giáo viên)"
+                                  >
+                                    <MdPlayArrow size={18} />
+                                  </button>
+                                  
+                                  <button
+                                    onClick={() => handleExportScores(test)}
+                                    className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition"
+                                    title="Xuất điểm Excel/PDF"
+                                  >
+                                    <MdFileDownload size={18} />
+                                  </button>
+                                  
+                                  {checkIfTestNeedsGrading(test) && (
+                                    <button
+                                      onClick={() => handleGradeTest(test)}
+                                      className="text-orange-600 hover:text-orange-800 p-1 rounded hover:bg-orange-50 transition"
+                                      title="Chấm điểm bài kiểm tra"
+                                    >
+                                      <MdGrade size={18} />
+                                    </button>
+                                  )}
+                                  
+                                  <button
+                                    onClick={() => handleDeleteTest(test.id!)}
+                                    className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition"
+                                    title="Xóa/Ẩn"
+                                  >
+                                    <MdDelete size={18} />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  onClick={() => handleRestoreTest(test.id!)}
+                                  className="text-orange-600 hover:text-orange-800 px-3 py-1 rounded border border-orange-300 hover:bg-orange-50 transition text-sm"
+                                  title="Khôi phục bài kiểm tra"
+                                >
+                                  Khôi phục
+                                </button>
+                              )}
+                            </div>
+                            
+                            <div className="text-xs text-gray-500">
+                              {test.isHidden && test.hiddenAt ? (
+                                <>Ẩn: {formatDate(test.hiddenAt)}</>
+                              ) : (
+                                <>Tạo: {formatDate(test.createdAt)}</>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <MdPeople size={16} />
-                    <span>{test.totalQuestions} câu hỏi</span>
-                  </div>
-                  
-                  <div className="col-span-2">
-                    <div className="text-xs text-gray-500">
-                      {test.questionDistribution ? (
-                        <>Phân bổ: {test.questionDistribution.understand} TH, {test.questionDistribution.apply} VD, {test.questionDistribution.analyze} VDC</>
-                      ) : (
-                        <>Lấy ngẫu nhiên: {test.totalQuestions} câu</>
-                      )}
+                )
+              } else {
+                return (
+                  <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Tên bài kiểm tra</th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Áp dụng cho lớp</th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Thời gian</th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Số câu hỏi</th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Thời gian thi</th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Trạng thái</th>
+                            <th className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {currentTests.map(test => {
+                            const status = getTestStatus(test)
+                            const classId = test.assignedClassId || test.classroomId || ''
+                            const assignedClassName = classId ? (classroomsMap[classId] || 'Không có') : 'Không có'
+                            
+                            return (
+                              <tr key={test.id} className={test.isHidden ? 'bg-orange-50/50' : 'hover:bg-gray-50 transition-colors'}>
+                                <td className="px-6 py-4">
+                                  <div className="font-semibold text-gray-800 flex items-center gap-1.5">
+                                    {test.title}
+                                    {test.isHidden && <span className="text-xs text-orange-600 font-normal">(Đang ẩn)</span>}
+                                    {test.isPublic ? (
+                                      <MdPublic className="text-green-600 inline-block" size={14} title="Công khai" />
+                                    ) : (
+                                      <MdLock className="text-gray-400 inline-block" size={14} title="Riêng tư" />
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-gray-500 line-clamp-1 max-w-xs">{test.description || 'Không có mô tả'}</div>
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <span className={assignedClassName === 'Không có' ? 'text-gray-400 italic bg-gray-100 px-2.5 py-1 rounded text-xs' : 'bg-blue-50 text-blue-700 font-semibold px-2.5 py-1 rounded text-xs'}>
+                                    {assignedClassName}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 text-sm text-gray-600 font-medium">{test.duration} phút</td>
+                                <td className="px-6 py-4 text-sm text-gray-600">{test.totalQuestions} câu</td>
+                                <td className="px-6 py-4 text-xs text-gray-500">
+                                  {test.startDate || test.endDate ? (
+                                    <div className="space-y-0.5">
+                                      {test.startDate && <div>Bắt đầu: {formatDate(test.startDate)}</div>}
+                                      {test.endDate && <div>Kết thúc: {formatDate(test.endDate)}</div>}
+                                    </div>
+                                  ) : (
+                                    <span className="text-gray-400 italic">Không giới hạn</span>
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-${status.color}-100 text-${status.color}-800`}>
+                                    {status.label}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 text-right text-sm font-medium">
+                                  <div className="flex gap-2 justify-end">
+                                    {!test.isHidden ? (
+                                      <>
+                                        <button
+                                          onClick={() => handleViewTestDetail(test)}
+                                          className="text-blue-600 hover:text-blue-800 p-1.5 rounded hover:bg-blue-50 transition"
+                                          title="Xem chi tiết và kết quả"
+                                        >
+                                          <MdBarChart size={18} />
+                                        </button>
+                                        
+                                        <button
+                                          onClick={() => handlePreviewTest(test)}
+                                          className="text-purple-600 hover:text-purple-800 p-1.5 rounded hover:bg-purple-50 transition"
+                                          title="Xem thử bài kiểm tra"
+                                        >
+                                          <MdPlayArrow size={18} />
+                                        </button>
+                                        
+                                        <button
+                                          onClick={() => handleExportScores(test)}
+                                          className="text-green-600 hover:text-green-800 p-1.5 rounded hover:bg-green-50 transition"
+                                          title="Xuất điểm Excel/PDF"
+                                        >
+                                          <MdFileDownload size={18} />
+                                        </button>
+                                        
+                                        {checkIfTestNeedsGrading(test) && (
+                                          <button
+                                            onClick={() => handleGradeTest(test)}
+                                            className="text-orange-600 hover:text-orange-800 p-1.5 rounded hover:bg-orange-50 transition"
+                                            title="Chấm điểm bài kiểm tra"
+                                          >
+                                            <MdGrade size={18} />
+                                          </button>
+                                        )}
+                                        
+                                        <button
+                                          onClick={() => handleDeleteTest(test.id!)}
+                                          className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50 transition"
+                                          title="Xóa/Ẩn"
+                                        >
+                                          <MdDelete size={18} />
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        onClick={() => handleRestoreTest(test.id!)}
+                                        className="text-orange-600 hover:text-orange-800 px-3 py-1 rounded border border-orange-300 hover:bg-orange-50 transition text-sm"
+                                        title="Khôi phục bài kiểm tra"
+                                      >
+                                        Khôi phục
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                </div>
-
-                {/* Thời gian */}
-                {(test.startDate || test.endDate) && (
-                  <div className="mb-4 p-3 bg-gray-50 rounded-lg text-xs text-gray-600">
-                    {test.startDate && (
-                      <div>Bắt đầu: {formatDate(test.startDate)}</div>
-                    )}
-                    {test.endDate && (
-                      <div>Kết thúc: {formatDate(test.endDate)}</div>
-                    )}
-                  </div>
-                )}
-
-                {/* Hành động */}
-                <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                  <div className="flex gap-2">
-                    {!test.isHidden ? (
-                      <>
-                        <button
-                          onClick={() => handleViewTestDetail(test)}
-                          className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition"
-                          title="Xem chi tiết và kết quả"
-                        >
-                          <MdBarChart size={18} />
-                        </button>
-                        
-                        <button
-                          onClick={() => handlePreviewTest(test)}
-                          className="text-purple-600 hover:text-purple-800 p-1 rounded hover:bg-purple-50 transition"
-                          title="Xem thử bài kiểm tra (Giáo viên)"
-                        >
-                          <MdPlayArrow size={18} />
-                        </button>
-                        
-                        <button
-                          onClick={() => handleExportScores(test)}
-                          className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition"
-                          title="Xuất điểm Excel/PDF"
-                        >
-                          <MdFileDownload size={18} />
-                        </button>
-                        
-                        {checkIfTestNeedsGrading(test) && (
-                          <button
-                            onClick={() => handleGradeTest(test)}
-                            className="text-orange-600 hover:text-orange-800 p-1 rounded hover:bg-orange-50 transition"
-                            title="Chấm điểm bài kiểm tra"
-                          >
-                            <MdGrade size={18} />
-                          </button>
-                        )}
-                        
-                        <button
-                          onClick={() => handleDeleteTest(test.id!)}
-                          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition"
-                          title="Xóa/Ẩn"
-                        >
-                          <MdDelete size={18} />
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        onClick={() => handleRestoreTest(test.id!)}
-                        className="text-orange-600 hover:text-orange-800 px-3 py-1 rounded border border-orange-300 hover:bg-orange-50 transition text-sm"
-                        title="Khôi phục bài kiểm tra"
-                      >
-                        Khôi phục
-                      </button>
-                    )}
-                  </div>
-                  
-                  <div className="text-xs text-gray-500">
-                    {test.isHidden && test.hiddenAt ? (
-                      <>Ẩn: {formatDate(test.hiddenAt)}</>
-                    ) : (
-                      <>Tạo: {formatDate(test.createdAt)}</>
-                    )}
-                  </div>
-                </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )
+                )
+              }
             })()}
             
             {/* Bottom pagination for multiple pages */}

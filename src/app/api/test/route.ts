@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 import { validateTeacherAccess } from '@/lib/auth'
+import { sendExamNotification } from '@/lib/examNotification'
 
 // POST - Tạo bài kiểm tra mới
 export async function POST(request: NextRequest) {
@@ -32,7 +33,8 @@ export async function POST(request: NextRequest) {
       createdBy,
       questions,
       sourceQuestionSetId, // *** NEW: Để liên kết với questionSet gốc ***
-      classroomId // *** NEW: Để liên kết với classroom ***
+      classroomId, // *** NEW: Để liên kết với classroom ***
+      assignedClassId // *** NEW: Phạm vi áp dụng ***
     } = body
 
     // Debug log để kiểm tra allowReview
@@ -53,6 +55,7 @@ export async function POST(request: NextRequest) {
     console.log('- Questions count:', questions?.length)
     console.log('- CreatedBy:', createdBy)
     console.log('- ClassroomId:', classroomId, '(type:', typeof classroomId, ')')
+    console.log('- AssignedClassId:', assignedClassId)
 
     // Kiểm tra createdBy phải khớp với user đang đăng nhập
     if (createdBy !== currentUser.id) {
@@ -140,22 +143,23 @@ export async function POST(request: NextRequest) {
     const testId = new ObjectId().toString()
     const testPassword = password || Math.random().toString(36).substr(2, 8).toUpperCase()
 
-    // Xử lý classroomId - đảm bảo nó là ObjectId hợp lệ hoặc null
+    // Xử lý classroomId và assignedClassId - đảm bảo nó là ObjectId hợp lệ hoặc null
     let processedClassroomId = null
-    if (classroomId && typeof classroomId === 'string' && classroomId.trim() !== '') {
+    const targetClassroomId = assignedClassId !== undefined ? assignedClassId : classroomId
+    if (targetClassroomId && typeof targetClassroomId === 'string' && targetClassroomId.trim() !== '') {
       try {
-        processedClassroomId = new ObjectId(classroomId)
-        console.log('✅ ClassroomId processed:', {
-          input: classroomId,
+        processedClassroomId = new ObjectId(targetClassroomId)
+        console.log('✅ ClassroomId/AssignedClassId processed:', {
+          input: targetClassroomId,
           output: processedClassroomId.toString(),
           type: 'ObjectId'
         })
       } catch (error) {
-        console.error('❌ Invalid classroomId format:', classroomId)
+        console.error('❌ Invalid classroomId format:', targetClassroomId)
         processedClassroomId = null
       }
     } else {
-      console.log('⚠️ No classroomId provided or invalid:', classroomId)
+      console.log('⚠️ No classroomId provided or invalid:', targetClassroomId)
     }
 
     const testData = {
@@ -176,6 +180,7 @@ export async function POST(request: NextRequest) {
       isPublic: isPublic || false,
       createdBy,
       classroomId: processedClassroomId, // *** Sử dụng processedClassroomId ***
+      assignedClassId: processedClassroomId, // *** Lưu assignedClassId ***
       sourceQuestionSetId: sourceQuestionSetId || null, // *** NEW: Liên kết với questionSet gốc ***
       // Copy trực tiếp questions từ questionSet (đã có [IMG:id] format)
       questions: questions.map((q: any) => ({
@@ -204,6 +209,21 @@ export async function POST(request: NextRequest) {
       classroomId: testData.classroomId ? testData.classroomId.toString() : null,
       createdBy: testData.createdBy
     })
+
+    // Gửi thông báo tự động cho lớp học
+    if (processedClassroomId) {
+      sendExamNotification({
+        testId: result.insertedId.toString(),
+        title: testData.title,
+        duration: testData.duration,
+        password: testData.password,
+        startDate: testData.startDate,
+        endDate: testData.endDate,
+        assignedClassId: processedClassroomId,
+        createdBy: testData.createdBy
+      }).catch(err => console.error('Failed to send exam notifications:', err))
+    }
+
 
     return NextResponse.json({
       message: 'Tạo bài kiểm tra thành công',

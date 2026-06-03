@@ -10,8 +10,10 @@ import {
   MdHistory,
   MdSchool,
   MdClass,
-  MdVideoCall
+  MdVideoCall,
+  MdCalendarToday
 } from 'react-icons/md';
+
 
 export interface MenuItem {
   icon: any;
@@ -37,6 +39,7 @@ export const teacherMenuItems: MenuItem[] = [
 // Menu items for students (limited functions)
 export const studentMenuItems: MenuItem[] = [
   { icon: MdHome, label: 'Trang chủ', path: '/dashboard' },
+  { icon: MdCalendarToday, label: 'Lịch thi', path: '/exam-schedule' },
   { icon: MdQuiz, label: 'Làm bài kiểm tra', path: '/take-test' },
   { icon: MdHistory, label: 'Lịch sử bài kiểm tra', path: '/test-history' },
   { icon: MdClass, label: 'Lớp học của tôi', path: '/online-classroom' },
