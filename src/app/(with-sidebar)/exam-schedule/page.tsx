@@ -31,7 +31,7 @@ interface Test {
 }
 
 export default function ExamSchedulePage() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const [tests, setTests] = useState<Test[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,11 +40,20 @@ export default function ExamSchedulePage() {
   const [activeTab, setActiveTab] = useState<'ongoing' | 'upcoming' | 'overdue'>('ongoing')
 
   // Verify access
-  useEffect(() => {
-    if (user && user.role !== 'student') {
-      router.push('/dashboard')
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-100">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'student') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
     }
-  }, [user, router])
+    return null;
+  }
 
   // Fetch student exam schedule
   const fetchSchedule = async () => {
@@ -209,11 +218,10 @@ export default function ExamSchedulePage() {
   }
 
   if (!user || user.role !== 'student') {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-100">
-        <div className="text-gray-500">Đang chuyển hướng...</div>
-      </div>
-    )
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   return (

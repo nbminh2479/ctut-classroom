@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, notFound } from 'next/navigation'
 import TakeTestComponent from '@/components/TakeTestComponent'
 import { useAuth } from '@/app/contexts/authContext'
 
@@ -251,6 +251,18 @@ export default function TakeTestPage() {
     const seconds = Math.floor((diff % (1000 * 60)) / 1000)
 
     return { hours, minutes, seconds }
+  }
+
+  // Chặn truy cập trái phép trực tiếp tại client
+  if (user) {
+    const isTeacherPreview = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('teacherOverride') === 'true' : false;
+    
+    if (user.role !== 'student' && !(user.role === 'teacher' && isTeacherPreview)) {
+      if (typeof window !== 'undefined') {
+        window.location.replace('/not-found');
+      }
+      return null;
+    }
   }
 
   // Login form UI - Modern glassmorphic design

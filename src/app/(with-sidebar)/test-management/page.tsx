@@ -41,7 +41,7 @@ interface TestDetail {
 
 function Page() {
   const isMobile = useMediaQuery('(max-width: 768px)')
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const [tests, setTests] = useState<TestConfig[]>([])
   const [selectedTest, setSelectedTest] = useState<TestDetail | null>(null)
@@ -86,8 +86,9 @@ function Page() {
 
       // Kiểm tra role - chỉ giáo viên mới được truy cập
       if (user.role !== 'teacher') {
-        console.log('Access denied: User is not a teacher')
-        router.push('/dashboard')
+        if (typeof window !== 'undefined') {
+          window.location.replace('/not-found');
+        }
         return
       }
       
@@ -125,7 +126,7 @@ function Page() {
   }, [searchTerm, filterStatus, showHidden])
 
   // Kiểm tra quyền truy cập - chỉ hiển thị cho giáo viên
-  if (!user) {
+  if (authLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
@@ -135,21 +136,11 @@ function Page() {
     )
   }
 
-  if (user.role !== 'teacher') {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-red-600 mb-4">Truy cập bị từ chối</h2>
-          <p className="text-gray-600 mb-4">Trang này chỉ dành cho giáo viên</p>
-          <button 
-            onClick={() => router.push('/dashboard')}
-            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
-          >
-            Quay về Dashboard
-          </button>
-        </div>
-      </div>
-    )
+  if (!user || user.role !== 'teacher') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   const handleCreateNewTest = () => {

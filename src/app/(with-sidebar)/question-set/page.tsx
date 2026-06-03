@@ -6,16 +6,25 @@ import { useRouter } from 'next/navigation'
 import QuestionSetList from '../../components/question/QuestionSetList'
 
 function Page() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const isMobile = useMediaQuery('(max-width: 768px)')
 
   // Kiểm tra quyền truy cập - chỉ giáo viên mới được quản lý bộ câu hỏi
-  useEffect(() => {
-    if (user && user.role !== 'teacher') {
-      router.push('/dashboard')
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'teacher') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
     }
-  }, [user, router])
+    return null;
+  }
 
   if (!user) {
     return (

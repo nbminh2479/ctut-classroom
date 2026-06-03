@@ -13,12 +13,14 @@ export function middleware(request: NextRequest) {
     '/take-test', 
     '/test-history',
     '/create-test',
-    '/admin'
+    '/admin',
+    '/online-classroom',
+    '/exam-schedule'
   ]
+  
   const isProtectedRoute = protectedRoutes.some(route => 
     request.nextUrl.pathname.startsWith(route)
   )
-
 
   // Routes chỉ dành cho admin
   const adminOnlyRoutes = ['/admin']
@@ -33,11 +35,10 @@ export function middleware(request: NextRequest) {
   )
 
   // Routes chỉ dành cho học sinh
-  const studentOnlyRoutes = ['/take-test', '/test-history']
+  const studentOnlyRoutes = ['/take-test', '/test-history', '/exam-schedule']
   const isStudentOnlyRoute = studentOnlyRoutes.some(route => 
     request.nextUrl.pathname.startsWith(route)
   )
-
 
   if (isProtectedRoute) {
     // Kiểm tra cookie hoặc header authentication
@@ -50,25 +51,40 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl)
     }
 
-
     // Kiểm tra role-based access
     try {
       const cookieValue = decodeURIComponent(authCookie.value)
       const user = JSON.parse(cookieValue)
       
-      // Nếu là route chỉ dành cho admin mà user không phải admin
-      if (isAdminOnlyRoute && user.role !== 'admin') {
-        return NextResponse.redirect(new URL('/dashboard', request.url))
-      }
-      
-      // Nếu là route chỉ dành cho giáo viên mà user là học sinh
-      if (isTeacherOnlyRoute && user.role === 'student') {
-        return NextResponse.redirect(new URL('/dashboard', request.url))
-      }
-      
-      // Nếu là route chỉ dành cho học sinh mà user là giáo viên hoặc admin
-      if (isStudentOnlyRoute && (user.role === 'teacher' || user.role === 'admin')) {
-        return NextResponse.redirect(new URL('/dashboard', request.url))
+      // Quản lý quyền truy cập nghiêm ngặt cho Admin
+      if (user.role === 'admin') {
+        // Admin chỉ được truy cập /admin và /profile
+        const isAdminAllowed = request.nextUrl.pathname.startsWith('/admin') || request.nextUrl.pathname.startsWith('/profile');
+        if (!isAdminAllowed) {
+          return NextResponse.redirect(new URL('/admin', request.url))
+        }
+      } 
+      // Quản lý quyền cho Giáo viên
+      else if (user.role === 'teacher') {
+        // Giáo viên không được vào trang Admin
+        if (isAdminOnlyRoute) {
+          return NextResponse.redirect(new URL('/dashboard', request.url))
+        }
+        
+        // Giáo viên không được vào trang Học sinh, ngoại trừ xem thử bài kiểm tra (teacherOverride=true)
+        if (isStudentOnlyRoute) {
+          const isPreview = request.nextUrl.searchParams.get('teacherOverride') === 'true'
+          if (!isPreview) {
+            return NextResponse.redirect(new URL('/dashboard', request.url))
+          }
+        }
+      } 
+      // Quản lý quyền cho Học sinh
+      else if (user.role === 'student') {
+        // Học sinh không được vào trang Admin hoặc Giáo viên
+        if (isAdminOnlyRoute || isTeacherOnlyRoute) {
+          return NextResponse.redirect(new URL('/dashboard', request.url))
+        }
       }
     } catch (error) {
       // Nếu không thể parse user data, redirect về login
@@ -92,6 +108,8 @@ export const config = {
     '/create-test/:path*',
     '/take-test/:path*',
     '/test-history/:path*',
-    '/admin/:path*'
+    '/admin/:path*',
+    '/online-classroom/:path*',
+    '/exam-schedule/:path*'
   ]
 }

@@ -30,7 +30,7 @@ interface Student {
 }
 
 export default function AdminClassroomsPage() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const isMobile = useMediaQuery('(max-width: 768px)')
   const [classrooms, setClassrooms] = useState<Classroom[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -247,16 +247,20 @@ export default function AdminClassroomsPage() {
     setCurrentPage(1)
   }, [searchTerm, yearFilter, statusFilter])
 
-  // Check admin permission
-  if (!user || user.role !== 'admin') {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-lg shadow-md max-w-md">
-          <h1 className="text-2xl font-bold text-gray-800 mb-4">Truy cập bị từ chối</h1>
-          <p className="text-gray-600">Bạn không có quyền truy cập trang này.</p>
-        </div>
+        <div className="text-gray-600">Đang tải...</div>
       </div>
     )
+  }
+
+  // Check admin permission
+  if (!user || user.role !== 'admin') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   const academicYears = [...new Set(classrooms.map(c => c.academicYear))]

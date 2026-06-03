@@ -43,7 +43,7 @@ interface QuestionSetDetail {
 }
 
 export default function AdminQuestionBankPage() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const isMobile = useMediaQuery('(max-width: 768px)')
   const [questionSets, setQuestionSets] = useState<QuestionSet[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -482,16 +482,20 @@ export default function AdminQuestionBankPage() {
     setCurrentPage(1)
   }, [searchTerm, subjectFilter, publicFilter, lockFilter])
 
-  // Kiểm tra quyền admin
-  if (!user || user.role !== 'admin') {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-lg shadow-md max-w-md">
-          <h1 className="text-2xl font-bold text-gray-800 mb-4">Truy cập bị từ chối</h1>
-          <p className="text-gray-600">Bạn không có quyền truy cập trang này.</p>
-        </div>
+        <div className="text-gray-600">Đang tải...</div>
       </div>
     )
+  }
+
+  // Kiểm tra quyền admin
+  if (!user || user.role !== 'admin') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   const subjects = [...new Set(questionSets.map(qs => qs.subject))]

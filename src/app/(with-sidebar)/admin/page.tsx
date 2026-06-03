@@ -42,7 +42,7 @@ interface AcademicPeriod {
 }
 
 export default function AdminDashboardPage() {
-  const { user, logout } = useAuth()
+  const { user, logout, loading: authLoading } = useAuth()
   const [showLogoutModal, setShowLogoutModal] = useState(false)
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [loading, setLoading] = useState(true)
@@ -76,33 +76,21 @@ export default function AdminDashboardPage() {
     }
   }, [user])
 
-  // Kiểm tra quyền admin
-  if (!user || user.role !== 'admin') {
+  // Chờ load auth xong
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-lg shadow-md max-w-md">
-          <h1 className="text-2xl font-bold text-gray-800 mb-4">Truy cập bị từ chối</h1>
-          <p className="text-gray-600 mb-4">
-            Bạn không có quyền truy cập trang admin. 
-            Vui lòng đăng nhập với tài khoản administrator.
-          </p>
-          <div className="space-y-3">
-            <Link 
-              href="/login"
-              className="block w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-center"
-            >
-              Đăng nhập lại
-            </Link>
-            <Link 
-              href="/"
-              className="block w-full bg-gray-100 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-200 text-center"
-            >
-              Về trang chủ
-            </Link>
-          </div>
-        </div>
+        <div className="text-gray-600">Đang tải...</div>
       </div>
     )
+  }
+
+  // Kiểm tra quyền admin
+  if (!user || user.role !== 'admin') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   const adminMenuItems: AdminMenuItem[] = [

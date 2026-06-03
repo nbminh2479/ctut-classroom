@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
+import { notFound } from 'next/navigation'
 import { MdDashboard, MdQuiz, MdBook, MdPerson, MdExitToApp, MdAssignment, MdHistory } from 'react-icons/md'
 import Link from 'next/link'
 import TakeExamModal from '@/app/components/test/takeExamModal'
@@ -17,7 +18,7 @@ interface MenuItem {
 }
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth()
+  const { user, logout, loading: authLoading } = useAuth()
   const [showLogoutModal, setShowLogoutModal] = useState(false)
   const [stats, setStats] = useState({
     testsCreated: 0,
@@ -140,6 +141,24 @@ export default function DashboardPage() {
   }
 
   const isTeacher = user.role === 'teacher'
+  const isStudent = user.role === 'student'
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  // Block any other roles (e.g. admin) from accessing dashboard
+  if (!isTeacher && !isStudent) {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
+  }
+
 
   const teacherMenuItems: MenuItem[] = [
     {

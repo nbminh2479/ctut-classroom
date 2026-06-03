@@ -14,16 +14,24 @@ import TestLinkModal from '@/app/components/test/testLinkModal'
 import QuestionBankSelector from '@/app/components/test/QuestionBankSelector'
 
 function NewTestContent() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
 
-  // Kiểm tra quyền truy cập - chỉ giáo viên mới được tạo test
-  useEffect(() => {
-    if (user && user.role !== 'teacher') {
-      router.push('/dashboard')
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'teacher') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
     }
-  }, [user, router])
+    return null;
+  }
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])

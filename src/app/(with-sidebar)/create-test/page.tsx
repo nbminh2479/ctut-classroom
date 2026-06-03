@@ -6,15 +6,24 @@ import { useRouter } from 'next/navigation'
 import CreateTestButton from '@/app/components/test/createTestButton'
 
 function Page() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
 
   // Kiểm tra quyền truy cập - chỉ giáo viên mới được tạo test
-  useEffect(() => {
-    if (user && user.role !== 'teacher') {
-      router.push('/dashboard')
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'teacher') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
     }
-  }, [user, router])
+    return null;
+  }
 
   // Authentication modal - similar to dashboard
   if (!user) {

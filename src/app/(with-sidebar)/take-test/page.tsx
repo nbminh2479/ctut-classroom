@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/authContext'
-import { useRouter } from 'next/navigation'
+import { useRouter, notFound } from 'next/navigation'
 import { MdVpnKey, MdPlayArrow } from 'react-icons/md'
 
 interface Test {
@@ -17,7 +17,7 @@ interface Test {
 }
 
 export default function TakeTestPage() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const [testCode, setTestCode] = useState('')
   const [error, setError] = useState('')
@@ -33,11 +33,23 @@ export default function TakeTestPage() {
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
-    if (user?.role !== 'student') {
-      router.push('/dashboard')
-      return
-    }
+    // Access check handled by the block below
   }, [user, router])
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (!user || user.role !== 'student') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
+  }
 
   const handleManualTestEntry = async () => {
     if (!testId.trim()) {
