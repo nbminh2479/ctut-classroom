@@ -170,7 +170,7 @@ export async function generateEmbeddings(chunks: TextChunk[]): Promise<TextChunk
         })
       )
 
-      // Add embeddings to chunks
+      // Add embeddings to chunks.
       batch.forEach((chunk, index) => {
         chunksWithEmbeddings.push({
           ...chunk,
