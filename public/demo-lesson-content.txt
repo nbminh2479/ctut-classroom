@@ -36,4 +36,5 @@ Q: IDE nào tốt nhất?
 A: Tùy thuộc vào ngôn ngữ, có thể là VS Code, PyCharm, hoặc Eclipse.
 
 ---
+
 Đây là nội dung demo cho việc test hệ thống AI chatbot và RAG.
