@@ -28,12 +28,12 @@ export default function TestPage() {
         // Lấy thông tin student từ session/auth
         const studentResponse = await fetch('/api/auth/student')
         const student = await studentResponse.json()
-        
+
         if (!student.id) {
           window.location.href = '/login'
           return
         }
-        
+
         setStudentId(student.id)
 
         // Lấy dữ liệu bài test
@@ -41,7 +41,7 @@ export default function TestPage() {
         if (!testResponse.ok) {
           throw new Error('Test not found')
         }
-        
+
         const test = await testResponse.json()
         setTestData(test)
 
@@ -82,10 +82,10 @@ export default function TestPage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="text-red-600 text-6xl mb-4">⚠️</div>
+          <div className="text-red-600 text-6xl mb-4"></div>
           <h1 className="text-2xl font-bold text-red-600 mb-2">Lỗi</h1>
           <p className="text-gray-600 mb-4">{error}</p>
-          <button 
+          <button
             onClick={() => window.location.href = '/'}
             className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
           >

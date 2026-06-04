@@ -100,7 +100,7 @@ export default function TakeTestPage() {
             answeredCount: Object.keys(startResult.session.selectedAnswers || {}).length
           })
         } else {
-          console.log('✅ New session created:', {
+          console.log(' New session created:', {
             action: startResult.action,
             questionsCount: startResult.session.shuffledQuestions?.length
           })
@@ -148,7 +148,7 @@ export default function TakeTestPage() {
           const result = await response.json()
 
           if (result.success && result.session) {
-            console.log('✅ Restored from session backup:', {
+            console.log(' Restored from session backup:', {
               questionsCount: result.session.shuffledQuestions?.length,
               answeredCount: Object.keys(result.session.selectedAnswers || {}).length,
               totalQuestions: result.session.totalQuestions,
@@ -256,7 +256,7 @@ export default function TakeTestPage() {
   // Chặn truy cập trái phép trực tiếp tại client
   if (user) {
     const isTeacherPreview = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('teacherOverride') === 'true' : false;
-    
+
     if (user.role !== 'student' && !(user.role === 'teacher' && isTeacherPreview)) {
       if (typeof window !== 'undefined') {
         window.location.replace('/not-found');
@@ -571,8 +571,8 @@ export default function TakeTestPage() {
               type="submit"
               disabled={submitting || !studentName.trim() || !password.trim() || !isTestReady}
               className={`w-full py-4 px-6 rounded-xl font-semibold text-white transition-all duration-200 transform ${submitting || !studentName.trim() || !password.trim() || !isTestReady
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98]'
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98]'
                 }`}
             >
               {submitting ? (
@@ -645,7 +645,7 @@ export default function TakeTestPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
         <div className="text-center p-8 bg-white/80 backdrop-blur-lg border border-yellow-200 rounded-2xl shadow-2xl max-w-md">
-          <div className="text-6xl mb-4">⚠️</div>
+          <div className="text-6xl mb-4"></div>
           <h2 className="text-xl font-semibold mb-2 text-yellow-800">Không tìm thấy dữ liệu</h2>
           <p className="text-yellow-600">Không thể tải thông tin bài kiểm tra</p>
         </div>

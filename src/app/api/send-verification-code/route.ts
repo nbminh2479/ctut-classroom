@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     // Kiểm tra email có tồn tại trong database không
     const db = await connectDB()
     const usersCollection = db.collection('user')
-    
+
     const existingUser = await usersCollection.findOne({ email })
     if (existingUser) {
       return NextResponse.json(
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
             
             <div style="background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px; padding: 15px; margin: 20px 0;">
               <p style="margin: 0; color: #856404; font-size: 14px;">
-                ⚠️ <strong>Lưu ý quan trọng:</strong>
+                 <strong>Lưu ý quan trọng:</strong>
                 <br>• Mã xác thực này có hiệu lực trong <strong>1 phút</strong>
                 <br>• Không chia sẻ mã này với bất kỳ ai
                 <br>• Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email
@@ -101,14 +101,14 @@ export async function POST(request: NextRequest) {
     // Gửi email
     try {
       await transporter.sendMail(mailOptions)
-      
+
       return NextResponse.json({
         message: 'Mã xác thực đã được gửi đến email của bạn',
         success: true
       })
     } catch (emailError) {
       console.error('Email sending error:', emailError)
-      
+
       return NextResponse.json(
         { message: 'Không thể gửi email xác thực. Vui lòng kiểm tra lại email và thử lại sau.' },
         { status: 500 }

@@ -3,12 +3,12 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '../../contexts/authContext'
-import { 
-  ArrowLeft, 
-  Users, 
-  Clock, 
-  FileText, 
-  CheckCircle, 
+import {
+  ArrowLeft,
+  Users,
+  Clock,
+  FileText,
+  CheckCircle,
   XCircle,
   Edit3,
   Save,
@@ -88,7 +88,7 @@ function TestResultContent() {
     try {
       setLoading(true)
       const response = await fetch(`/api/test/${testId}/results`)
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch test results')
       }
@@ -113,7 +113,7 @@ function TestResultContent() {
   const processedAttempts = () => {
     let filtered = attempts.filter(attempt => {
       const matchesSearch = attempt.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           attempt.studentEmail?.toLowerCase().includes(searchTerm.toLowerCase())
+        attempt.studentEmail?.toLowerCase().includes(searchTerm.toLowerCase())
       const matchesStatus = statusFilter === 'all' || attempt.status === statusFilter
       return matchesSearch && matchesStatus
     })
@@ -196,7 +196,7 @@ function TestResultContent() {
     try {
       let gradedCount = 0
       const totalAttempts = filteredAttempts.length
-      
+
       for (const attempt of filteredAttempts) {
         try {
           const response = await fetch(`/api/test-attempt/${attempt._id}/auto-grade`, {
@@ -205,10 +205,10 @@ function TestResultContent() {
               'Content-Type': 'application/json',
             },
           })
-          
+
           if (response.ok) {
             gradedCount++
-            console.log(`✅ Auto-graded attempt ${attempt._id} (${gradedCount}/${totalAttempts})`)
+            console.log(` Auto-graded attempt ${attempt._id} (${gradedCount}/${totalAttempts})`)
           } else {
             console.error(`❌ Failed to auto-grade attempt ${attempt._id}`)
           }
@@ -216,10 +216,10 @@ function TestResultContent() {
           console.error(`❌ Error auto-grading attempt ${attempt._id}:`, error)
         }
       }
-      
+
       // Refresh the results after auto-grading
       await fetchTestResults()
-      
+
       alert(`Đã chấm điểm tự động cho ${gradedCount}/${totalAttempts} bài làm thành công!`)
     } catch (error) {
       console.error('Error running auto-grading:', error)
@@ -254,7 +254,7 @@ function TestResultContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-xl font-semibold text-gray-900 mb-4">Không tìm thấy bài kiểm tra</h1>
-          <button 
+          <button
             onClick={() => router.back()}
             className="text-blue-600 hover:text-blue-700"
           >
@@ -517,7 +517,7 @@ function TestResultContent() {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
                     Chi tiết bài làm của {attempt.studentName}
                   </h3>
-                  
+
                   <div className="space-y-4">
                     {attempt.answers.map((answer, index) => (
                       <div key={index} className="border border-gray-200 rounded-lg p-4">
@@ -526,18 +526,17 @@ function TestResultContent() {
                             <h4 className="font-medium text-gray-900">Câu {index + 1}</h4>
                             {/* Display question type for teacher */}
                             {user?.role === 'teacher' && answer.questionType && (
-                              <span className={`px-2 py-1 rounded-full text-xs ${
-                                answer.questionType === '1A' ? 'bg-blue-100 text-blue-800' :
-                                answer.questionType === '2A' ? 'bg-purple-100 text-purple-800' :
-                                answer.questionType === 'FORM' ? 'bg-yellow-100 text-yellow-800' :
-                                answer.questionType === 'WRITING' ? 'bg-red-100 text-red-800' :
-                                'bg-gray-100 text-gray-800'
-                              }`}>
+                              <span className={`px-2 py-1 rounded-full text-xs ${answer.questionType === '1A' ? 'bg-blue-100 text-blue-800' :
+                                  answer.questionType === '2A' ? 'bg-purple-100 text-purple-800' :
+                                    answer.questionType === 'FORM' ? 'bg-yellow-100 text-yellow-800' :
+                                      answer.questionType === 'WRITING' ? 'bg-red-100 text-red-800' :
+                                        'bg-gray-100 text-gray-800'
+                                }`}>
                                 {answer.questionType === '1A' ? '1 đáp án' :
-                                 answer.questionType === '2A' ? 'Nhiều đáp án' :
-                                 answer.questionType === 'FORM' ? 'Điền khuyết' :
-                                 answer.questionType === 'WRITING' ? 'Tự luận' :
-                                 answer.questionType}
+                                  answer.questionType === '2A' ? 'Nhiều đáp án' :
+                                    answer.questionType === 'FORM' ? 'Điền khuyết' :
+                                      answer.questionType === 'WRITING' ? 'Tự luận' :
+                                        answer.questionType}
                               </span>
                             )}
                           </div>
@@ -561,11 +560,11 @@ function TestResultContent() {
                             )}
                           </div>
                         </div>
-                        
+
                         {answer.question && (
                           <p className="text-gray-700 mb-2">{answer.question}</p>
                         )}
-                        
+
                         <div className="bg-gray-50 rounded p-3 mb-2">
                           <p className="text-sm text-gray-600 mb-1">Câu trả lời của học sinh:</p>
                           {answer.questionType === '2A' && Array.isArray(answer.selectedAnswer) ? (
@@ -581,8 +580,8 @@ function TestResultContent() {
                             </div>
                           ) : (
                             <p className="text-gray-900">
-                              {typeof answer.selectedAnswer === 'string' 
-                                ? answer.selectedAnswer 
+                              {typeof answer.selectedAnswer === 'string'
+                                ? answer.selectedAnswer
                                 : JSON.stringify(answer.selectedAnswer) || 'Không trả lời'}
                             </p>
                           )}
@@ -602,8 +601,8 @@ function TestResultContent() {
                               </div>
                             ) : (
                               <p className="text-green-800 font-medium">
-                                {typeof answer.correctAnswer === 'string' 
-                                  ? answer.correctAnswer 
+                                {typeof answer.correctAnswer === 'string'
+                                  ? answer.correctAnswer
                                   : JSON.stringify(answer.correctAnswer)}
                               </p>
                             )}

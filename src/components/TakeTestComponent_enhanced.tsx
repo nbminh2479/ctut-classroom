@@ -10,7 +10,7 @@ interface TakeTestProps {
 interface Question {
   question: string
   answers: string[]
-  correctAnswer: string | string[] 
+  correctAnswer: string | string[]
   type: string // '1A' = single choice, '2A' = multiple choice, 'FORM' = fill-in, 'WRITING' = essay
   formFields?: Array<{
     id: string
@@ -25,15 +25,15 @@ interface Question {
 export default function TakeTestComponent({ testId, sessionData }: TakeTestProps) {
   const router = useRouter()
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
-  const [selectedAnswers, setSelectedAnswers] = useState<{[key: number]: any}>({}) // Support various answer types
+  const [selectedAnswers, setSelectedAnswers] = useState<{ [key: number]: any }>({}) // Support various answer types
   const [timeRemaining, setTimeRemaining] = useState(sessionData.remainingTime || 0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
-  const [uploadedFiles, setUploadedFiles] = useState<{[key: number]: File[]}>({}) // Store uploaded files
-  const [writingTexts, setWritingTexts] = useState<{[key: number]: string}>({}) // Store essay texts
-  
+  const [uploadedFiles, setUploadedFiles] = useState<{ [key: number]: File[] }>({}) // Store uploaded files
+  const [writingTexts, setWritingTexts] = useState<{ [key: number]: string }>({}) // Store essay texts
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -47,7 +47,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     title: '',
     message: ''
   })
-  
+
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
@@ -64,8 +64,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   useEffect(() => {
     const handleForceLogout = async (event: Event) => {
       const customEvent = event as CustomEvent
-      console.warn('⚠️ Force logout detected! Saving all answers...')
-      
+      console.warn(' Force logout detected! Saving all answers...')
+
       // Save all remaining answers immediately
       const savePromises = Object.entries(selectedAnswers).map(([qIndex, answer]) => {
         if (answer !== null && answer !== undefined) {
@@ -86,17 +86,17 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       await Promise.all(savePromises)
-      console.log('✅ All answers saved before logout')
+      console.log(' All answers saved before logout')
     }
 
     window.addEventListener('forceLogout', handleForceLogout)
-    
+
     return () => {
       window.removeEventListener('forceLogout', handleForceLogout)
     }
   }, [selectedAnswers, sessionData, testId])
 
-  // ⏰ Timer countdown
+  //  Timer countdown
   useEffect(() => {
     if (timeRemaining <= 0) return
 
@@ -132,17 +132,17 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         setLastSaved(new Date())
-        console.log('✅ Answer saved:', { questionIndex, answer })
+        console.log(' Answer saved:', { questionIndex, answer })
       } else {
         throw new Error(result.message || 'Lỗi lưu đáp án')
       }
     } catch (error) {
       console.error('Save error:', error)
       setSaveError(error instanceof Error ? error.message : 'Lỗi khi lưu đáp án')
-      
+
       // Retry sau 2 giây
       setTimeout(() => {
         saveAnswerToServer(questionIndex, answer)
@@ -158,7 +158,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       // Multiple choice - toggle selection
       const currentAnswers = selectedAnswers[currentQuestionIndex] || []
       const answerArray = Array.isArray(currentAnswers) ? currentAnswers : []
-      
+
       if (answerArray.includes(answerValue)) {
         finalAnswer = answerArray.filter(a => a !== answerValue)
       } else {
@@ -188,13 +188,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   const handleFileUpload = useCallback(async (files: FileList) => {
     const maxSize = 5 * 1024 * 1024 // 5MB in bytes
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
-    
+
     let totalSize = 0
     const validFiles: File[] = []
-    
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
-      
+
       // Check file type
       if (!allowedTypes.includes(file.type)) {
         setModal({
@@ -205,7 +205,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         })
         continue
       }
-      
+
       // Check size
       totalSize += file.size
       if (totalSize > maxSize) {
@@ -217,7 +217,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         })
         return
       }
-      
+
       validFiles.push(file)
     }
 
@@ -230,7 +230,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             reader.onloadend = () => resolve(reader.result as string)
             reader.readAsDataURL(file)
           })
-          
+
           return {
             name: file.name,
             type: file.type,
@@ -242,7 +242,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
       // Update answer with files
       handleAnswerSelect({ files: fileData }, 'WRITING')
-      
+
       // Update local file state
       setUploadedFiles(prev => ({
         ...prev,
@@ -269,11 +269,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }
 
-  // ⏰ Auto submit when time expires
+  //  Auto submit when time expires
   const handleAutoSubmit = useCallback(async () => {
     if (isSubmitting) return
 
-    console.log('⏰ Time expired - Auto submitting...')
+    console.log(' Time expired - Auto submitting...')
     setIsSubmitting(true)
 
     try {
@@ -289,13 +289,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         setModal({
           isOpen: true,
           type: 'info',
           title: 'Hết thời gian',
-          message: '⏰ Hết thời gian! Bài làm đã được nộp tự động.',
+          message: ' Hết thời gian! Bài làm đã được nộp tự động.',
           onConfirm: () => router.push(`/test-result/${result.resultId || 'auto'}`)
         })
       } else {
@@ -333,13 +333,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         setModal({
           isOpen: true,
           type: 'success',
           title: 'Nộp bài thành công',
-          message: `✅ Nộp bài thành công!\nĐiểm: ${result.result.score}/10\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`,
+          message: ` Nộp bài thành công!\nĐiểm: ${result.result.score}/10\nSố câu đúng: ${result.result.correctAnswers}/${result.result.totalQuestions}`,
           onConfirm: () => router.push(`/test-result/${result.result.attemptId}`)
         })
       } else {
@@ -377,16 +377,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       case '1A': // Single choice
         return (
           <div className="space-y-3">
-            {(sessionData.answerOrders?.[currentQuestionIndex] || 
+            {(sessionData.answerOrders?.[currentQuestionIndex] ||
               currentQuestion.answers?.map((_: any, idx: number) => idx) || []
             ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
-                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                  currentAnswer === answerIndex.toString()
-                    ? 'bg-blue-50 border-blue-300'
-                    : 'border-gray-200'
-                }`}
+                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${currentAnswer === answerIndex.toString()
+                  ? 'bg-blue-50 border-blue-300'
+                  : 'border-gray-200'
+                  }`}
               >
                 <input
                   type="radio"
@@ -412,16 +411,15 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 📝 Câu hỏi nhiều đáp án - Bạn có thể chọn nhiều đáp án
               </span>
             </div>
-            {(sessionData.answerOrders?.[currentQuestionIndex] || 
+            {(sessionData.answerOrders?.[currentQuestionIndex] ||
               currentQuestion.answers?.map((_: any, idx: number) => idx) || []
             ).map((answerIndex: number) => (
               <label
                 key={answerIndex}
-                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
-                  Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())
-                    ? 'bg-green-50 border-green-300'
-                    : 'border-gray-200'
-                }`}
+                className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${Array.isArray(currentAnswer) && currentAnswer.includes(answerIndex.toString())
+                  ? 'bg-green-50 border-green-300'
+                  : 'border-gray-200'
+                  }`}
               >
                 <input
                   type="checkbox"
@@ -472,7 +470,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 ✏️ Câu hỏi tự luận - Soạn thảo nội dung hoặc nộp file (tối đa 5MB)
               </span>
             </div>
-            
+
             {/* Text editor */}
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">Nội dung bài làm:</label>
@@ -530,7 +528,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-4 text-red-500 text-6xl">⚠️</div>
+          <div className="w-16 h-16 mx-auto mb-4 text-red-500 text-6xl"></div>
           <h2 className="text-xl font-semibold mb-2">Không tìm thấy câu hỏi</h2>
           <p className="text-gray-600">Vui lòng liên hệ giám thị để được hỗ trợ.</p>
         </div>
@@ -548,28 +546,27 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             Câu {currentQuestionIndex + 1}/{totalQuestions}
           </span>
         </div>
-        
+
         <div className="flex items-center gap-4">
           {/* Progress */}
           <div className="text-sm text-gray-600">
             {answeredCount}/{totalQuestions} câu đã làm ({progressPercent}%)
           </div>
-          
+
           {/* Timer */}
-          <div className={`px-3 py-1 rounded-lg font-mono text-lg ${
-            timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
-          }`}>
-            ⏰ {formatTime(timeRemaining)}
+          <div className={`px-3 py-1 rounded-lg font-mono text-lg ${timeRemaining <= 300 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+            }`}>
+            {formatTime(timeRemaining)}
           </div>
         </div>
       </div>
 
-     
-  
+
+
       {saveError && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
           <div className="flex items-center gap-2 text-red-700">
-            <span>⚠️</span>
+            <span></span>
             <span>Lỗi lưu đáp án: {saveError}. Hệ thống đang thử lại...</span>
           </div>
         </div>
@@ -588,19 +585,18 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <button
                     key={index}
                     onClick={() => goToQuestion(index)}
-                    className={`w-8 h-8 rounded text-sm font-medium transition-colors ${
-                      index === currentQuestionIndex
-                        ? 'bg-blue-600 text-white'
-                        : selectedAnswers[index]
+                    className={`w-8 h-8 rounded text-sm font-medium transition-colors ${index === currentQuestionIndex
+                      ? 'bg-blue-600 text-white'
+                      : selectedAnswers[index]
                         ? 'bg-green-100 text-green-700 border border-green-300'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {index + 1}
                   </button>
                 ))}
               </div>
-              
+
               <div className="mt-4 space-y-2 text-xs text-gray-600">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 bg-blue-600 rounded"></div>
@@ -635,11 +631,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <button
                   onClick={() => goToQuestion(currentQuestionIndex - 1)}
                   disabled={currentQuestionIndex === 0}
-                  className={`px-4 py-2 rounded flex items-center gap-2 ${
-                    currentQuestionIndex === 0
-                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                  className={`px-4 py-2 rounded flex items-center gap-2 ${currentQuestionIndex === 0
+                    ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
                 >
                   ← Câu trước
                 </button>
@@ -648,7 +643,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   <span className="text-sm text-gray-600">
                     {currentQuestionIndex + 1} / {totalQuestions}
                   </span>
-                  
+
                   <button
                     onClick={() => setShowSubmitConfirm(true)}
                     className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
@@ -660,11 +655,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <button
                   onClick={() => goToQuestion(currentQuestionIndex + 1)}
                   disabled={currentQuestionIndex === totalQuestions - 1}
-                  className={`px-4 py-2 rounded flex items-center gap-2 ${
-                    currentQuestionIndex === totalQuestions - 1
-                      ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                  className={`px-4 py-2 rounded flex items-center gap-2 ${currentQuestionIndex === totalQuestions - 1
+                    ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
                 >
                   Câu sau →
                 </button>
@@ -697,11 +691,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                 <button
                   onClick={handleManualSubmit}
                   disabled={isSubmitting}
-                  className={`flex-1 px-4 py-2 rounded ${
-                    isSubmitting
-                      ? 'bg-gray-400 text-white cursor-not-allowed'
-                      : 'bg-green-600 text-white hover:bg-green-700'
-                  }`}
+                  className={`flex-1 px-4 py-2 rounded ${isSubmitting
+                    ? 'bg-gray-400 text-white cursor-not-allowed'
+                    : 'bg-green-600 text-white hover:bg-green-700'
+                    }`}
                 >
                   {isSubmitting ? 'Đang nộp...' : 'Nộp bài'}
                 </button>

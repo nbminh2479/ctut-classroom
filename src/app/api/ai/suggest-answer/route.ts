@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
 
     // Kiểm tra xem có AI API key không
     const apiKey = process.env.AI_API_KEY
-    
+
     if (!apiKey) {
       return NextResponse.json(
         { error: 'AI API key not configured' },
@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Chuẩn bị danh sách đáp án mẫu
-    const answerList = Array.isArray(correctAnswers) 
-      ? correctAnswers.join(', ') 
+    const answerList = Array.isArray(correctAnswers)
+      ? correctAnswers.join(', ')
       : correctAnswers
 
     // Tạo prompt cho AI với khả năng hiểu ngữ nghĩa
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 📋 Đáp án mẫu (tham khảo): ${answerList}
 ✍️ Câu trả lời của học sinh: "${studentAnswer}"
 
-🎯 NGUYÊN TẮC CHẤM ĐIỂM - Ưu tiên hiểu ý nghĩa, không chỉ so khớp văn bản:
+ NGUYÊN TẮC CHẤM ĐIỂM - Ưu tiên hiểu ý nghĩa, không chỉ so khớp văn bản:
 
 1. **Hiểu ngữ nghĩa và ngữ cảnh**:
    - Số có thể viết bằng chữ số (8, 42, 3.14) hoặc chữ viết (tám, bốn mươi hai, ba phẩy mười bốn)
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
 
 📋 **YÊU CẦU QUAN TRỌNG VỀ "reason" (Lý do phân tích)**:
 
-✅ **KHI ĐÚNG** - Giải thích ngắn gọn tại sao đúng:
+ **KHI ĐÚNG** - Giải thích ngắn gọn tại sao đúng:
    - "Đúng - Số 8 và chữ 'tám' có cùng giá trị"
    - "Đúng - π và 3.14 đều biểu diễn số Pi"
    - "Đúng - lim[x→0] và 'giới hạn khi x tiến tới 0' cùng ý nghĩa"
@@ -151,13 +151,13 @@ export async function POST(request: NextRequest) {
 
 ❌ **KHI SAI** - PHẢI GIẢI THÍCH CỤ THỂ, KHÔNG ĐƯỢC NÓI CHUNG CHUNG:
    
-   🚫 KHÔNG được viết:
+    KHÔNG được viết:
    - "Không thể phân tích đáp án"
    - "Không khớp với đáp án mẫu"
    - "Sai"
    - "Không đúng"
    
-   ✅ PHẢI viết CỤ THỂ như:
+    PHẢI viết CỤ THỂ như:
    - "Sai - Đáp án mẫu là '8' nhưng học sinh viết 'lim[x→]8' (giới hạn bằng 8), câu hỏi hỏi kết quả tính toán 2*2+2*2, không phải giới hạn. Học sinh có thể hiểu nhầm đề bài."
    - "Sai - Kết quả đúng phải là 8 (từ 2×2+2×2=4+4), học sinh viết '6' là không chính xác về phép tính"
    - "Sai - Đáp án cần là số cụ thể '8', học sinh viết 'x²' là biến số không phải giá trị"
@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
 ⚡ **CÔNG THỨC VIẾT "reason" KHI SAI**:
    "Sai - [Đáp án đúng là gì] nhưng học sinh viết [đáp án của học sinh là gì], [giải thích cụ thể lỗi sai: tính toán sai/hiểu nhầm đề/dùng sai công thức/không liên quan]"
 
-⚠️ LƯU Ý QUAN TRỌNG:
+ LƯU Ý QUAN TRỌNG:
 - Không cứng nhắc về hình thức, tập trung vào **ý nghĩa đúng đắn**
 - Học sinh có thể diễn đạt khác nhưng nếu ý nghĩa đúng → CHO ĐIỂM ĐẦY ĐỦ
 - Đáp án mẫu chỉ là **tham khảo**, không phải duy nhất
@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
 
       const data = await response.json()
       const content = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
-      
+
       console.log('Gemini raw response:', content)
 
       // Parse JSON từ response

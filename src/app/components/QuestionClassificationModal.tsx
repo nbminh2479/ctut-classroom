@@ -27,18 +27,18 @@ interface ClassifiedQuestions {
 // Helper function to render content with images and formatting (superscript, subscript)
 const renderContentWithImages = (content: string, imageMap?: Record<string, string>) => {
   if (!content) return content
-  
+
   // Check if content has [IMG:uuid] markers
   if (content.includes('[IMG:')) {
     const htmlContent = convertIdFormatToImgTag(content, imageMap || {})
     return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
   }
-  
+
   // Check if content already has HTML tags (img, sup, sub)
   if (content.includes('<img') || content.includes('<sup>') || content.includes('<sub>')) {
     return <div dangerouslySetInnerHTML={{ __html: content }} />
   }
-  
+
   return content
 }
 
@@ -68,7 +68,7 @@ export default function QuestionClassificationModal({
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [deletedQuestions, setDeletedQuestions] = useState<Question[]>([])
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -83,15 +83,19 @@ export default function QuestionClassificationModal({
     message: ''
   })
 
-  // Initialize questions when modal opens
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
+  const [prevQuestions, setPrevQuestions] = useState(questions)
+
+  if (isOpen !== prevIsOpen || questions !== prevQuestions) {
+    setPrevIsOpen(isOpen)
+    setPrevQuestions(questions)
     if (isOpen && questions.length > 0) {
       setAllQuestions([...questions])
       setClassifiedQuestions({ easy: [], medium: [], hard: [] })
       setCurrentQuestionIndex(0)
       setSearchQuery('')
     }
-  }, [isOpen, questions])
+  }
 
   const currentQuestion = allQuestions[currentQuestionIndex]
   const totalQuestions = questions.length
@@ -123,7 +127,7 @@ export default function QuestionClassificationModal({
   // Add multiple questions to level
   const addMultipleToLevel = (level: 'easy' | 'medium' | 'hard', count: number) => {
     const questionsToMove = allQuestions.slice(0, Math.min(count, allQuestions.length))
-    
+
     const updatedClassified = {
       ...classifiedQuestions,
       [level]: [...classifiedQuestions[level], ...questionsToMove]
@@ -139,7 +143,7 @@ export default function QuestionClassificationModal({
   // Remove question from level and add back to main array
   const removeFromLevel = (level: 'easy' | 'medium' | 'hard', questionIndex: number) => {
     const questionToMove = classifiedQuestions[level][questionIndex]
-    
+
     const updatedClassified = {
       ...classifiedQuestions,
       [level]: classifiedQuestions[level].filter((_, index) => index !== questionIndex)
@@ -164,7 +168,7 @@ export default function QuestionClassificationModal({
   }
 
   // Helper to check if there are writing questions
-  const checkHasWritingQuestions = (questions: {easy: Question[], medium: Question[], hard: Question[]}) => {
+  const checkHasWritingQuestions = (questions: { easy: Question[], medium: Question[], hard: Question[] }) => {
     const allQuestions = [...questions.easy, ...questions.medium, ...questions.hard]
     return allQuestions.some(q => q.type?.toLowerCase() === 'writing')
   }
@@ -200,7 +204,7 @@ export default function QuestionClassificationModal({
 
   const handleDeleteQuestion = () => {
     if (!currentQuestion) return
-    
+
     setModal({
       isOpen: true,
       type: 'confirm',
@@ -209,10 +213,10 @@ export default function QuestionClassificationModal({
       onConfirm: () => {
         // Add to deleted questions
         setDeletedQuestions([...deletedQuestions, currentQuestion])
-        
+
         const updatedQuestions = allQuestions.filter((_, index) => index !== currentQuestionIndex)
         setAllQuestions(updatedQuestions)
-        
+
         // Adjust current index
         if (updatedQuestions.length === 0) {
           setCurrentQuestionIndex(0)
@@ -222,7 +226,7 @@ export default function QuestionClassificationModal({
       }
     })
   }
-  
+
   // Restore deleted question
   const handleRestoreQuestion = (questionIndex: number) => {
     const questionToRestore = deletedQuestions[questionIndex]
@@ -233,7 +237,7 @@ export default function QuestionClassificationModal({
   // Filter questions based on search
   const getFilteredCurrentQuestions = () => {
     if (!currentSearchQuery.trim()) return allQuestions
-    return allQuestions.filter(q => 
+    return allQuestions.filter(q =>
       q.question.toLowerCase().includes(currentSearchQuery.toLowerCase()) ||
       q.answer.some(ans => ans.toLowerCase().includes(currentSearchQuery.toLowerCase()))
     )
@@ -263,7 +267,7 @@ export default function QuestionClassificationModal({
   // Filtered questions for search
   const getFilteredQuestions = (questionsList: Question[]) => {
     if (!searchQuery.trim()) return questionsList
-    return questionsList.filter(q => 
+    return questionsList.filter(q =>
       q.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
       q.answer.some(ans => ans.toLowerCase().includes(searchQuery.toLowerCase()))
     )
@@ -274,11 +278,11 @@ export default function QuestionClassificationModal({
   return (
     <div className="fixed inset-0 z-50">
       {/* Full Screen Dark Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 bg-black/80 backdrop-blur-sm"
         onClick={onClose}
       />
-      
+
       {/* Full Screen Modal */}
       <div className="relative bg-white w-full h-full flex flex-col">
         {/* Header */}
@@ -306,7 +310,7 @@ export default function QuestionClassificationModal({
                 <h3 className="text-lg font-semibold text-gray-800">
                   Câu hỏi hiện tại ({currentQuestionIndex + 1}/{remainingQuestions})
                 </h3>
-                
+
                 <div className="flex gap-2">
                   <button
                     onClick={goToPrevious}
@@ -324,7 +328,7 @@ export default function QuestionClassificationModal({
                   </button>
                 </div>
               </div>
-              
+
               {/* Search and Management Bar */}
               <div className="flex items-center gap-2 mb-3">
                 <input
@@ -334,20 +338,20 @@ export default function QuestionClassificationModal({
                   onChange={(e) => setCurrentSearchQuery(e.target.value)}
                   className="flex-1 px-3 py-2 border border-blue-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm transition"
                 />
-                <button 
+                <button
                   onClick={handleAddQuestion}
                   className="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm transition"
                 >
                   Thêm
                 </button>
-                <button 
+                <button
                   onClick={handleEditQuestion}
                   disabled={!currentQuestion}
                   className="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
                 >
                   Sửa
                 </button>
-                <button 
+                <button
                   onClick={handleDeleteQuestion}
                   disabled={!currentQuestion}
                   className="px-3 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-sm transition"
@@ -364,7 +368,7 @@ export default function QuestionClassificationModal({
                     Tìm thấy {getFilteredCurrentQuestions().length} câu hỏi
                   </div>
                 )}
-                
+
                 {/* Question Type */}
                 <div className="mb-3">
                   <span className={`px-3 py-1 rounded-full text-sm font-medium ${getQuestionTypeDisplay(currentQuestion).color}`}>
@@ -381,9 +385,9 @@ export default function QuestionClassificationModal({
                   {/* Question Image */}
                   {currentQuestion.image && (
                     <div className="mb-3">
-                      <img 
-                        src={currentQuestion.image} 
-                        alt="Question Image" 
+                      <img
+                        src={currentQuestion.image}
+                        alt="Question Image"
                         className="max-w-full h-auto rounded border"
                         style={{ maxHeight: '200px' }}
                       />
@@ -439,23 +443,21 @@ export default function QuestionClassificationModal({
                     <div className="space-y-2">
                       {currentQuestion.answer && currentQuestion.answer.map((answer, index) => {
                         const letter = String.fromCharCode(65 + index)
-                        const isCorrect = Array.isArray(currentQuestion.correctAnswer) 
+                        const isCorrect = Array.isArray(currentQuestion.correctAnswer)
                           ? currentQuestion.correctAnswer.includes(answer)
                           : currentQuestion.correctAnswer === answer
-                        
+
                         return (
-                          <div 
+                          <div
                             key={index}
-                            className={`p-3 rounded border ${
-                              isCorrect 
-                                ? 'bg-green-50 border-green-300' 
+                            className={`p-3 rounded border ${isCorrect
+                                ? 'bg-green-50 border-green-300'
                                 : 'bg-white border-gray-200'
-                            }`}
+                              }`}
                           >
                             <div className="flex items-start gap-2">
-                              <span className={`font-medium min-w-[24px] ${
-                                isCorrect ? 'text-green-700' : 'text-gray-600'
-                              }`}>
+                              <span className={`font-medium min-w-[24px] ${isCorrect ? 'text-green-700' : 'text-gray-600'
+                                }`}>
                                 {letter}.
                               </span>
                               <div className="flex-1">
@@ -741,7 +743,7 @@ export default function QuestionClassificationModal({
                 </span>
               )}
             </div>
-            
+
             <div className="flex gap-3">
               <button
                 onClick={skipClassification}
@@ -778,7 +780,7 @@ export default function QuestionClassificationModal({
           onSave={(newQuestion) => {
             if (editingQuestion) {
               // Edit existing question
-              const updatedQuestions = allQuestions.map(q => 
+              const updatedQuestions = allQuestions.map(q =>
                 q.id === editingQuestion.id ? { ...newQuestion, id: editingQuestion.id } : q
               )
               setAllQuestions(updatedQuestions)
@@ -833,7 +835,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
     formAnswer: '',
     image: ''
   })
-  
+
   const [modal, setModal] = useState<{
     isOpen: boolean
     type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
@@ -847,7 +849,12 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
     message: ''
   })
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
+  const [prevInitialQuestion, setPrevInitialQuestion] = useState(initialQuestion)
+
+  if (isOpen !== prevIsOpen || initialQuestion !== prevInitialQuestion) {
+    setPrevIsOpen(isOpen)
+    setPrevInitialQuestion(initialQuestion)
     if (initialQuestion) {
       setFormData({
         question: initialQuestion.question || '',
@@ -867,7 +874,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
         image: ''
       })
     }
-  }, [initialQuestion, isOpen])
+  }
 
   const handleSave = () => {
     if (!formData.question?.trim()) {
@@ -935,11 +942,11 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center">
-      <div 
+      <div
         className="absolute inset-0 bg-black/80 backdrop-blur-sm"
         onClick={onClose}
       />
-      
+
       <div className="relative bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
         <div className="p-6">
           <div className="flex items-center justify-between mb-6">
@@ -962,8 +969,8 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
               </label>
               <select
                 value={formData.type}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
+                onChange={(e) => setFormData({
+                  ...formData,
                   type: e.target.value as Question['type'],
                   // Reset answers when changing type
                   answer: e.target.value === 'Writing' || e.target.value === 'Form' ? [] : ['', '', '', ''],
@@ -996,7 +1003,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Hình ảnh
               </label>
-              
+
               <div className="space-y-3">
                 {/* File Upload */}
                 <div className="flex items-center gap-3">
@@ -1016,7 +1023,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                           })
                           return
                         }
-                        
+
                         // Convert to base64 for preview and storage
                         const reader = new FileReader()
                         reader.onload = () => {
@@ -1032,9 +1039,9 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                     htmlFor="image-upload"
                     className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer transition flex items-center gap-2"
                   >
-                    📁 Chọn ảnh
+                    Chọn ảnh
                   </label>
-                  
+
                   {formData.image && (
                     <button
                       onClick={() => setFormData({ ...formData, image: '' })}
@@ -1044,7 +1051,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                     </button>
                   )}
                 </div>
-                
+
                 {/* URL Input Alternative */}
                 <div>
                   <input
@@ -1055,14 +1062,14 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                     placeholder="Hoặc nhập URL ảnh: https://..."
                   />
                 </div>
-                
+
                 {/* Image Preview */}
                 {formData.image && (
                   <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
                     <p className="text-sm text-gray-600 mb-2">Xem trước:</p>
-                    <img 
+                    <img
                       src={typeof formData.image === 'string' ? formData.image : ''}
-                      alt="Preview" 
+                      alt="Preview"
                       className="max-w-full max-h-48 rounded border object-contain mx-auto block"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement
@@ -1075,7 +1082,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                     />
                   </div>
                 )}
-                
+
                 <p className="text-xs text-gray-500">
                   Hỗ trợ: JPG, PNG, GIF. Tối đa 5MB
                 </p>
@@ -1119,7 +1126,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     >
                       <option value="">Chọn đáp án đúng</option>
-                      {(formData.answer || []).map((answer, index) => 
+                      {(formData.answer || []).map((answer, index) =>
                         answer.trim() && (
                           <option key={index} value={answer}>
                             {String.fromCharCode(65 + index)}. {answer}
@@ -1130,20 +1137,20 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                   ) : (
                     <div className="space-y-1">
                       <p className="text-sm text-gray-600">Chọn 2 đáp án đúng:</p>
-                      {(formData.answer || []).map((answer, index) => 
+                      {(formData.answer || []).map((answer, index) =>
                         answer.trim() && (
                           <label key={index} className="flex items-center gap-2">
                             <input
                               type="checkbox"
-                              checked={Array.isArray(formData.correctAnswer) ? 
-                                formData.correctAnswer.includes(answer) : 
+                              checked={Array.isArray(formData.correctAnswer) ?
+                                formData.correctAnswer.includes(answer) :
                                 formData.correctAnswer === answer
                               }
                               onChange={(e) => {
-                                let newCorrect: string[] = Array.isArray(formData.correctAnswer) ? 
-                                  [...formData.correctAnswer] : 
+                                let newCorrect: string[] = Array.isArray(formData.correctAnswer) ?
+                                  [...formData.correctAnswer] :
                                   formData.correctAnswer ? [formData.correctAnswer] : []
-                                
+
                                 if (e.target.checked) {
                                   if (!newCorrect.includes(answer)) {
                                     newCorrect.push(answer)
@@ -1151,7 +1158,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
                                 } else {
                                   newCorrect = newCorrect.filter(ans => ans !== answer)
                                 }
-                                
+
                                 setFormData({ ...formData, correctAnswer: newCorrect })
                               }}
                               className="w-4 h-4"

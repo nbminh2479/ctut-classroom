@@ -51,15 +51,15 @@ export async function GET(
     } else {
       // Tạo ObjectId từ classroomId string để so sánh chính xác
       const classroomObjectId = new ObjectId(classroomId)
-      
+
       // Tìm test có classroomId khớp (bao gồm cả ObjectId và string format)
       query.$or = [
         { classroomId: classroomObjectId }, // ObjectId format
         { classroomId: classroomId }, // String format (để đảm bảo)
       ]
-      
-      console.log('🔍 Query for classroom tests:', { 
-        classroomId, 
+
+      console.log('🔍 Query for classroom tests:', {
+        classroomId,
         classroomObjectId: classroomObjectId.toString(),
         query: query.$or
       })
@@ -78,7 +78,7 @@ export async function GET(
       .toArray()
 
     console.log('📋 Found tests:', tests.length)
-    
+
     // Debug: Log first few tests with their classroomId types
     if (tests.length > 0) {
       console.log('📋 Sample tests classroomId:', tests.slice(0, 3).map(t => ({
@@ -108,7 +108,7 @@ export async function POST(
   try {
     const { id: classroomId } = await params
     const body = await request.json()
-    
+
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
 
@@ -135,7 +135,7 @@ export async function POST(
 
     const result = await db.collection('test').insertOne(testData)
 
-    console.log('✅ Created test for classroom:', {
+    console.log(' Created test for classroom:', {
       testId: result.insertedId,
       classroomId,
       title: body.title

@@ -8,27 +8,27 @@ import { uploadFileToGridFS } from '@/lib/gridfs'
 // Helper function to convert [IMG:id] markers back to img tags
 function processQuestionsForDisplay(questions: any[]): any[] {
   if (!questions || !Array.isArray(questions)) return questions
-  
+
   return questions.map((q: any) => {
     if (!q.imageMap || Object.keys(q.imageMap).length === 0) {
       return q // No images to convert
     }
-    
+
     // Process questionText
     let processedQuestionText = q.questionText || q.question
     if (processedQuestionText && typeof processedQuestionText === 'string' && processedQuestionText.includes('[IMG:')) {
       processedQuestionText = convertIdFormatToImgTag(processedQuestionText, q.imageMap)
     }
-    
+
     // Process answers
-    const processedAnswers = Array.isArray(q.answer) 
-      ? q.answer.map((ans: string) => 
-          typeof ans === 'string' && ans.includes('[IMG:')
-            ? convertIdFormatToImgTag(ans, q.imageMap)
-            : ans
-        )
+    const processedAnswers = Array.isArray(q.answer)
+      ? q.answer.map((ans: string) =>
+        typeof ans === 'string' && ans.includes('[IMG:')
+          ? convertIdFormatToImgTag(ans, q.imageMap)
+          : ans
+      )
       : q.answer
-    
+
     // Process correctAnswer
     let processedCorrectAnswer = q.correctAnswer
     if (Array.isArray(q.correctAnswer)) {
@@ -40,13 +40,13 @@ function processQuestionsForDisplay(questions: any[]): any[] {
     } else if (typeof q.correctAnswer === 'string' && q.correctAnswer.includes('[IMG:')) {
       processedCorrectAnswer = convertIdFormatToImgTag(q.correctAnswer, q.imageMap)
     }
-    
+
     // Process formAnswer
     let processedFormAnswer = q.formAnswer
     if (processedFormAnswer && typeof processedFormAnswer === 'string' && processedFormAnswer.includes('[IMG:')) {
       processedFormAnswer = convertIdFormatToImgTag(processedFormAnswer, q.imageMap)
     }
-    
+
     return {
       ...q,
       questionText: processedQuestionText,
@@ -78,22 +78,22 @@ export async function GET(request: NextRequest) {
 
     // If requesting a specific question set by ID
     if (questionSetId) {
-      const questionSet = await questionSetsCollection.findOne({ 
-        _id: new ObjectId(questionSetId) 
+      const questionSet = await questionSetsCollection.findOne({
+        _id: new ObjectId(questionSetId)
       })
-      
+
       if (!questionSet) {
         return NextResponse.json(
           { message: 'Không tìm thấy bộ câu hỏi' },
           { status: 404 }
         )
       }
-      
+
       // Get teacher info
-      const teacher = await usersCollection.findOne({ 
-        _id: new ObjectId(questionSet.teacherId) 
+      const teacher = await usersCollection.findOne({
+        _id: new ObjectId(questionSet.teacherId)
       })
-      
+
       return NextResponse.json([{
         ...questionSet,
         questions: processQuestionsForDisplay(questionSet.questions || []),
@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
 
     // Build filter
     let filter: any = {}
-    
+
     if (isAdmin) {
       // Admin có thể xem tất cả bộ câu hỏi (không filter gì)
       // Nếu có teacherId cụ thể, filter theo teacherId đó
@@ -117,7 +117,7 @@ export async function GET(request: NextRequest) {
       // Sử dụng $or để lấy: (bộ của mình) HOẶC (bộ công khai không bị khóa)
       filter.$or = [
         { teacherId: teacherId }, // Tất cả bộ câu hỏi của giáo viên (kể cả private và locked)
-        { 
+        {
           isPublic: true,
           $or: [
             { isLocked: { $exists: false } }, // Bộ công khai chưa có field isLocked
@@ -137,11 +137,11 @@ export async function GET(request: NextRequest) {
         { isLocked: false }               // Có field isLocked và = false
       ]
     }
-    
+
     if (subject) {
       filter.subject = subject
     }
-    
+
     // Nếu yêu cầu cụ thể isPublic=true, chỉ lấy public và không bị khóa (override logic trên)
     if (isPublic === 'true' && !isAdmin) {
       filter = {
@@ -162,10 +162,10 @@ export async function GET(request: NextRequest) {
     // Populate teacher information
     const questionSetsWithTeacher = await Promise.all(
       questionSets.map(async (set) => {
-        const teacher = await usersCollection.findOne({ 
-          _id: new ObjectId(set.teacherId) 
+        const teacher = await usersCollection.findOne({
+          _id: new ObjectId(set.teacherId)
         })
-        
+
         return {
           ...set,
           // For list view, don't include questions at all - just metadata
@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
     }
 
     const contentType = request.headers.get('content-type') || ''
-    
+
     // Xử lý theo loại content
     if (contentType.includes('multipart/form-data')) {
       // Xử lý FormData (từ file upload Excel)
@@ -285,7 +285,7 @@ async function handleFormDataUpload(request: NextRequest) {
     //xác định đáp án đúng
     let correctAnswerText = ''
     const upperCorrect = String(correctAnswer).toUpperCase().trim()
-    
+
     if (upperCorrect === 'A') {
       correctAnswerText = String(answer1)
     } else if (upperCorrect === 'B') {
@@ -354,11 +354,11 @@ async function handleFormDataUpload(request: NextRequest) {
 // Xử lý upload từ JSON data (từ uploadButton.tsx)
 async function handleJsonUpload(request: NextRequest) {
   const body = await request.json()
-  const { 
-    title, 
-    description, 
-    subject, 
-    questions, 
+  const {
+    title,
+    description,
+    subject,
+    questions,
     createdBy,
     teacherName,
     questionSetId, // ID để update existing question set
@@ -382,7 +382,7 @@ async function handleJsonUpload(request: NextRequest) {
     // Global imageMap for this question
     // Initialize with existing imageMap from question (e.g., from Word upload)
     let questionImageMap: Record<string, string> = q.imageMap ? { ...q.imageMap } : {}
-    
+
     const baseQuestion: any = {
       _id: q._id ? new ObjectId(q._id) : new ObjectId(),
       questionText: q.question || q.questionText,
@@ -396,7 +396,7 @@ async function handleJsonUpload(request: NextRequest) {
     // Helper function to convert base64 in imageMap to GridFS
     const processImageMap = async (imageMap: Record<string, string>) => {
       const processedMap: Record<string, string> = {}
-      
+
       for (const [imageId, imageSrc] of Object.entries(imageMap)) {
         // If it's base64, upload to GridFS first
         if (imageSrc.startsWith('data:image/')) {
@@ -406,7 +406,7 @@ async function handleJsonUpload(request: NextRequest) {
               const [, imageFormat, base64Data] = matches
               const imageBuffer = Buffer.from(base64Data, 'base64')
               const filename = `question_image_${Date.now()}_${imageId}.${imageFormat}`
-              
+
               const uploadResult = await uploadFileToGridFS(
                 imageBuffer,
                 filename,
@@ -418,9 +418,9 @@ async function handleJsonUpload(request: NextRequest) {
                   sessionId: 'creation'
                 }
               )
-              
+
               processedMap[imageId] = `/api/images/${uploadResult.fileId}`
-              console.log(`✅ Converted base64 to GridFS for ${imageId}: ${uploadResult.fileId}`)
+              console.log(` Converted base64 to GridFS for ${imageId}: ${uploadResult.fileId}`)
             } else {
               processedMap[imageId] = imageSrc // Keep original if parsing fails
             }
@@ -433,7 +433,7 @@ async function handleJsonUpload(request: NextRequest) {
           processedMap[imageId] = imageSrc
         }
       }
-      
+
       return processedMap
     }
 
@@ -452,7 +452,7 @@ async function handleJsonUpload(request: NextRequest) {
         let answers1A = Array.isArray(q.answer) ? q.answer : [
           q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
         ]
-        
+
         // Convert <img> in answers to [IMG:uuid]
         baseQuestion.answer = await Promise.all(answers1A.map(async (ans: string) => {
           if (typeof ans === 'string' && ans.includes('<img')) {
@@ -463,12 +463,12 @@ async function handleJsonUpload(request: NextRequest) {
           }
           return ans
         }))
-        
+
         // Convert <img> in correctAnswer to [IMG:uuid]
-        let correctAns1A = typeof q.correctAnswer === 'string' 
-          ? q.correctAnswer 
+        let correctAns1A = typeof q.correctAnswer === 'string'
+          ? q.correctAnswer
           : (Array.isArray(q.correctAnswer) ? q.correctAnswer[0] : '')
-        
+
         if (correctAns1A && correctAns1A.includes('<img')) {
           const { formatted, imageMap } = convertAnswerToIdFormat(correctAns1A)
           baseQuestion.correctAnswer = formatted
@@ -484,7 +484,7 @@ async function handleJsonUpload(request: NextRequest) {
         let answers2A = Array.isArray(q.answer) ? q.answer : [
           q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
         ]
-        
+
         // Convert <img> in answers to [IMG:uuid]
         baseQuestion.answer = await Promise.all(answers2A.map(async (ans: string) => {
           if (typeof ans === 'string' && ans.includes('<img')) {
@@ -495,7 +495,7 @@ async function handleJsonUpload(request: NextRequest) {
           }
           return ans
         }))
-        
+
         // Convert <img> in correctAnswer array to [IMG:uuid]
         let correctAnswers2A: string[] = []
         if (Array.isArray(q.correctAnswer)) {
@@ -505,7 +505,7 @@ async function handleJsonUpload(request: NextRequest) {
         } else {
           correctAnswers2A = [q.correctAnswer]
         }
-        
+
         baseQuestion.correctAnswer = await Promise.all(correctAnswers2A.map(async (ans: string) => {
           if (typeof ans === 'string' && ans.includes('<img')) {
             const { formatted, imageMap } = convertAnswerToIdFormat(ans)
@@ -520,7 +520,7 @@ async function handleJsonUpload(request: NextRequest) {
       case 'Form':
         // Hình 4: Fill-in-blank - answer: Array(empty), formAnswer: "8, tám, Tám, TÁM"
         baseQuestion.answer = []
-        
+
         let formAns = q.formAnswer || q.correctAnswer || ''
         if (formAns && formAns.includes('<img')) {
           const { formatted, imageMap } = convertAnswerToIdFormat(formAns)
@@ -530,7 +530,7 @@ async function handleJsonUpload(request: NextRequest) {
         } else {
           baseQuestion.formAnswer = formAns
         }
-        
+
         baseQuestion.correctAnswer = ''
         break
 
@@ -546,7 +546,7 @@ async function handleJsonUpload(request: NextRequest) {
         let answersDefault = Array.isArray(q.answer) ? q.answer : [
           q.answer1 || '', q.answer2 || '', q.answer3 || '', q.answer4 || ''
         ]
-        
+
         baseQuestion.answer = await Promise.all(answersDefault.map(async (ans: string) => {
           if (typeof ans === 'string' && ans.includes('<img')) {
             const { formatted, imageMap } = convertAnswerToIdFormat(ans)
@@ -556,7 +556,7 @@ async function handleJsonUpload(request: NextRequest) {
           }
           return ans
         }))
-        
+
         let correctAnsDefault = q.correctAnswer || ''
         if (correctAnsDefault && correctAnsDefault.includes('<img')) {
           const { formatted, imageMap } = convertAnswerToIdFormat(correctAnsDefault)
@@ -579,7 +579,7 @@ async function handleJsonUpload(request: NextRequest) {
   // Check if updating existing question set
   if (questionSetId) {
     const updateResult = await questionSetsCollection.updateOne(
-      { 
+      {
         _id: new ObjectId(questionSetId),
         teacherId: createdBy
       },

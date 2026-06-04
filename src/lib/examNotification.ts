@@ -13,7 +13,7 @@ export async function sendExamNotification(params: {
   createdBy: string;
 }) {
   const { testId, title, duration, password, startDate, endDate, assignedClassId, createdBy } = params;
-  
+
   if (!assignedClassId || assignedClassId.toString().trim() === '') {
     console.log('No assignedClassId provided. Skipping notification.');
     return;
@@ -22,7 +22,7 @@ export async function sendExamNotification(params: {
   try {
     const db = await connectDB();
     const classIdObj = typeof assignedClassId === 'string' ? new ObjectId(assignedClassId) : assignedClassId;
-    
+
     const classroom = await db.collection('classrooms').findOne({ _id: classIdObj });
     if (!classroom) {
       console.error('Classroom not found for notification:', classIdObj.toString());
@@ -33,7 +33,7 @@ export async function sendExamNotification(params: {
     const announcementTitle = `[LỊCH THI] ${title}`;
     const startText = startDate ? new Date(startDate).toLocaleString('vi-VN') : 'Ngay lập tức';
     const endText = endDate ? new Date(endDate).toLocaleString('vi-VN') : 'Không giới hạn';
-    
+
     const announcementContent = `Bài kiểm tra "${title}" đã được lên lịch cho lớp học này.
 - Thời gian làm bài: ${duration} phút
 - Thời gian bắt đầu: ${startText}
@@ -55,7 +55,7 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
     };
 
     await db.collection('announcements').insertOne(newAnnouncement);
-    console.log('✅ Created exam announcement for classroom:', classIdObj.toString());
+    console.log(' Created exam announcement for classroom:', classIdObj.toString());
 
     // 2. Fetch student emails
     const studentIds = classroom.students || [];
@@ -138,9 +138,9 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
       };
 
       await transporter.sendMail(mailOptions);
-      console.log(`✅ Sent email notifications to ${emails.length} students for class ${classroom.name}`);
+      console.log(` Sent email notifications to ${emails.length} students for class ${classroom.name}`);
     } else {
-      console.log('⚠️ Email transporter credentials not found in env. Notification emails skipped.');
+      console.log(' Email transporter credentials not found in env. Notification emails skipped.');
     }
   } catch (error) {
     console.error('Error sending exam notifications:', error);

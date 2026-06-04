@@ -20,18 +20,18 @@ export interface TestSessionData {
   studentId: string
   testId: string
   sessionId: string
-  
-  // 🎯 Lưu toàn bộ câu hỏi đã shuffle để khôi phục y nguyên
+
+  //  Lưu toàn bộ câu hỏi đã shuffle để khôi phục y nguyên
   originalQuestionPool: any[] // Toàn bộ câu hỏi gốc từ question bank
   selectedQuestionIds: string[] // ID các câu được chọn random
   shuffledQuestions: ShuffledQuestion[] // Câu hỏi đã shuffle thứ tự + đáp án
   questionSeed: string // Seed để tái tạo random nếu cần
   answerShuffleSeed: string // Seed cho việc shuffle đáp án
-  
+
   // Test metadata
   totalQuestionsInBank: number // Tổng số câu trong ngân hàng
   questionsPerTest: number // Số câu được chọn cho bài thi này
-  
+
   currentQuestionIndex: number
   remainingTime: number
   startTime: string
@@ -61,8 +61,8 @@ class SessionManager {
       hash = ((hash << 5) - hash) + char
       hash = hash & hash // Convert to 32bit integer
     }
-    
-    return function() {
+
+    return function () {
       hash = ((hash * 9301) + 49297) % 233280
       return hash / 233280
     }
@@ -72,20 +72,20 @@ class SessionManager {
   private shuffleArray<T>(array: T[], seed: string): T[] {
     const shuffled = [...array]
     const random = this.seededRandom(seed)
-    
+
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
     }
-    
+
     return shuffled
   }
 
-  // 🎯 Tạo bài thi với câu hỏi và đáp án đã shuffle
+  //  Tạo bài thi với câu hỏi và đáp án đã shuffle
   generateShuffledTest(
-    questionBank: any[], 
-    questionsPerTest: number, 
-    studentId: string, 
+    questionBank: any[],
+    questionsPerTest: number,
+    studentId: string,
     testId: string
   ): {
     selectedQuestions: any[],
@@ -96,19 +96,19 @@ class SessionManager {
     // Tạo seeds duy nhất cho mỗi student + test
     const questionSeed = `${studentId}_${testId}_questions_${Date.now()}`
     const answerShuffleSeed = `${studentId}_${testId}_answers_${Date.now()}`
-    
+
     console.log(`🎲 Generating test with seeds:`, { questionSeed, answerShuffleSeed })
-    
+
     // 1. Random chọn câu hỏi từ question bank
     const shuffledBank = this.shuffleArray(questionBank, questionSeed)
     const selectedQuestions = shuffledBank.slice(0, questionsPerTest)
-    
+
     // 2. Shuffle thứ tự câu hỏi
     const shuffledQuestionOrder = this.shuffleArray(
-      selectedQuestions.map((q, index) => ({ ...q, originalIndex: index })), 
+      selectedQuestions.map((q, index) => ({ ...q, originalIndex: index })),
       questionSeed + '_order'
     )
-    
+
     // 3. Shuffle đáp án cho mỗi câu hỏi
     const shuffledQuestions: ShuffledQuestion[] = shuffledQuestionOrder.map((question, order) => {
       const answers = Array.isArray(question.answer) ? question.answer : [question.answer]
@@ -123,18 +123,18 @@ class SessionManager {
         image: typeof ans === 'object' ? ans.image : undefined,
         isCorrect: this.isCorrectAnswer(ans, question.correctAnswer)
       }))
-      
+
       // Shuffle đáp án với seed riêng cho câu này
       const shuffledAnswers = this.shuffleArray(
-        answersWithIndex, 
+        answersWithIndex,
         answerShuffleSeed + '_q' + question.originalIndex
       )
-      
+
       // Tìm text của đáp án đúng sau khi shuffle
       const correctAnswerText = shuffledAnswers
         .filter((ans) => ans.isCorrect)
         .map((ans) => ans.text)
-      
+
       return {
         originalId: question.id || question._id || `q_${question.originalIndex}`,
         questionText: question.question || question.questionText,
@@ -145,12 +145,12 @@ class SessionManager {
         questionOrder: order
       }
     })
-    
-    console.log(`✅ Generated shuffled test:`)
+
+    console.log(` Generated shuffled test:`)
     console.log(`   - Selected ${selectedQuestions.length}/${questionBank.length} questions`)
     console.log(`   - Shuffled question order`)
     console.log(`   - Shuffled answers for each question`)
-    
+
     return {
       selectedQuestions,
       shuffledQuestions,
@@ -162,19 +162,19 @@ class SessionManager {
   // 🔍 Check if answer is correct
   private isCorrectAnswer(answer: any, correctAnswer: any): boolean {
     const answerText = typeof answer === 'string' ? answer : answer.text
-    
+
     if (Array.isArray(correctAnswer)) {
       return correctAnswer.includes(answerText)
     }
-    
+
     return answerText === correctAnswer
   }
 
   // Khởi tạo session hoặc khôi phục từ database với shuffled questions
   async initializeSession(
-    studentId: string, 
-    testId: string, 
-    questionBank?: any[], 
+    studentId: string,
+    testId: string,
+    questionBank?: any[],
     questionsPerTest?: number
   ): Promise<TestSessionData | null> {
     try {
@@ -185,16 +185,16 @@ class SessionManager {
       if (result.success && result.hasBackup && result.session) {
         console.log('🔄 Restoring session from database with original shuffled questions')
         this.currentSession = result.session
-        
+
         // Verify session có đầy đủ shuffled data
         if (result.session.shuffledQuestions && result.session.shuffledQuestions.length > 0) {
-          console.log(`✅ Restored ${result.session.shuffledQuestions.length} shuffled questions`)
+          console.log(` Restored ${result.session.shuffledQuestions.length} shuffled questions`)
           console.log(`   - Question seed: ${result.session.questionSeed}`)
           console.log(`   - Answer seed: ${result.session.answerShuffleSeed}`)
           console.log(`   - Current question: ${result.session.currentQuestionIndex + 1}`)
           return result.session
         } else {
-          console.warn('⚠️ Session found but missing shuffled questions data')
+          console.warn(' Session found but missing shuffled questions data')
           return null
         }
       } else {
@@ -215,27 +215,27 @@ class SessionManager {
     questionsPerTest: number
   ): TestSessionData {
     console.log(`🎲 Creating new session: ${questionsPerTest} questions from bank of ${questionBank.length}`)
-    
+
     // Generate shuffled test
-    const { selectedQuestions, shuffledQuestions, questionSeed, answerShuffleSeed } = 
+    const { selectedQuestions, shuffledQuestions, questionSeed, answerShuffleSeed } =
       this.generateShuffledTest(questionBank, questionsPerTest, studentId, testId)
-    
+
     const sessionData: TestSessionData = {
       studentId,
       testId,
       sessionId: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      
+
       // Lưu toàn bộ data để khôi phục y nguyên
       originalQuestionPool: questionBank,
       selectedQuestionIds: selectedQuestions.map(q => q.id || q._id || `q_${Date.now()}`),
       shuffledQuestions,
       questionSeed,
       answerShuffleSeed,
-      
+
       // Test metadata
       totalQuestionsInBank: questionBank.length,
       questionsPerTest,
-      
+
       // Session state
       currentQuestionIndex: 0,
       remainingTime: 1800, // Default 30 minutes
@@ -245,8 +245,8 @@ class SessionManager {
       status: 'ACTIVE',
       deviceFingerprint: typeof navigator !== 'undefined' ? navigator.userAgent : 'server'
     }
-    
-    console.log(`✅ New session created with ${shuffledQuestions.length} questions`)
+
+    console.log(` New session created with ${shuffledQuestions.length} questions`)
     this.currentSession = sessionData
     return sessionData
   }
@@ -286,7 +286,7 @@ class SessionManager {
     if (this.currentSession) {
       // Update local session
       this.currentSession = { ...this.currentSession, ...updates }
-      
+
       // Save immediately to database
       console.log('⚡ Immediate save triggered by user action:', Object.keys(updates))
       return await this.saveSession(this.currentSession)
@@ -295,7 +295,7 @@ class SessionManager {
   }
 
   // 🕐 Sync thời gian với server - tính toán chính xác remainingTime
-  async syncTimeWithServer(): Promise<{success: boolean, remainingTime?: number, expired?: boolean, autoSubmitted?: boolean}> {
+  async syncTimeWithServer(): Promise<{ success: boolean, remainingTime?: number, expired?: boolean, autoSubmitted?: boolean }> {
     if (!this.currentSession) {
       return { success: false }
     }
@@ -311,25 +311,25 @@ class SessionManager {
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         if (result.status === 'TIME_EXPIRED') {
-          console.log('⏰ Time expired - session auto-submitted by server')
+          console.log(' Time expired - session auto-submitted by server')
           this.currentSession = null // Clear local session
-          return { 
-            success: true, 
-            remainingTime: 0, 
-            expired: true, 
-            autoSubmitted: result.autoSubmitted 
+          return {
+            success: true,
+            remainingTime: 0,
+            expired: true,
+            autoSubmitted: result.autoSubmitted
           }
         } else {
           // Update local session với remainingTime từ server
           this.currentSession.remainingTime = result.remainingTime
           console.log(`🔄 Time synced with server: ${result.remainingTime}s remaining`)
-          return { 
-            success: true, 
-            remainingTime: result.remainingTime, 
-            expired: false 
+          return {
+            success: true,
+            remainingTime: result.remainingTime,
+            expired: false
           }
         }
       } else {
@@ -349,15 +349,15 @@ class SessionManager {
     const now = new Date()
     const startTime = new Date(this.currentSession.startTime)
     const elapsedTime = Math.floor((now.getTime() - startTime.getTime()) / 1000)
-    
+
     // Giả sử duration ban đầu (fallback)
     const originalDuration = this.currentSession.remainingTime + elapsedTime
     const remainingTime = Math.max(0, originalDuration - elapsedTime)
-    
+
     return remainingTime
   }
 
-  // 🎯 Get thời gian còn lại chính xác (ưu tiên server, fallback client)
+  //  Get thời gian còn lại chính xác (ưu tiên server, fallback client)
   async getRemainingTime(): Promise<number> {
     // Try server-side calculation first
     const serverSync = await this.syncTimeWithServer()
@@ -378,7 +378,7 @@ class SessionManager {
 
       const result = await response.json()
       this.currentSession = null
-      
+
       console.log('🗑️ Session cleaned up')
       return result.success
     } catch (error) {
@@ -403,7 +403,7 @@ class SessionManager {
 
       const result = await response.json()
       this.currentSession = null
-      
+
       console.log(`🗑️ Session cleaned up immediately - Reason: ${reason}`)
       return result.success
     } catch (error) {
@@ -412,12 +412,12 @@ class SessionManager {
     }
   }
 
-  // ⏰ Xóa session khi hết giờ
+  //  Xóa session khi hết giờ
   async cleanupOnTimeExpired(studentId: string, testId: string): Promise<boolean> {
     return await this.cleanupOnSubmit(studentId, testId, 'TIME_EXPIRED')
   }
 
-  // 🚫 Xóa session khi hết hạn vào làm
+  //  Xóa session khi hết hạn vào làm
   async cleanupOnAccessExpired(studentId: string, testId: string): Promise<boolean> {
     return await this.cleanupOnSubmit(studentId, testId, 'ACCESS_EXPIRED')
   }
@@ -427,8 +427,8 @@ class SessionManager {
     return await this.cleanupOnSubmit(studentId, testId, 'INVALID_SESSION')
   }
 
-  // 🎯 Auto-submit khi hết giờ hoặc hết hạn access
-  async autoSubmitExpiredSession(studentId: string, testId: string, reason: 'TIME_EXPIRED' | 'ACCESS_EXPIRED'): Promise<{success: boolean, scoring?: any}> {
+  //  Auto-submit khi hết giờ hoặc hết hạn access
+  async autoSubmitExpiredSession(studentId: string, testId: string, reason: 'TIME_EXPIRED' | 'ACCESS_EXPIRED'): Promise<{ success: boolean, scoring?: any }> {
     try {
       const response = await fetch('/api/auto-submit', {
         method: 'POST',
@@ -441,14 +441,14 @@ class SessionManager {
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         console.log(`🤖 Auto-submitted session: ${reason}`)
         console.log(`   - Score: ${result.scoring?.score || 0}/10`)
         console.log(`   - Answered: ${result.scoring?.answered || 0}/${result.scoring?.total || 0}`)
         this.currentSession = null // Clear local session
       }
-      
+
       return result
     } catch (error) {
       console.error('Failed to auto-submit session:', error)
@@ -456,8 +456,8 @@ class SessionManager {
     }
   }
 
-  // ⏰ Kiểm tra và auto-submit nếu hết giờ hoặc hết deadline
-  async checkAndAutoSubmitIfExpired(): Promise<{submitted: boolean, reason?: string, scoring?: any}> {
+  //  Kiểm tra và auto-submit nếu hết giờ hoặc hết deadline
+  async checkAndAutoSubmitIfExpired(): Promise<{ submitted: boolean, reason?: string, scoring?: any }> {
     if (!this.currentSession) {
       return { submitted: false }
     }
@@ -467,10 +467,10 @@ class SessionManager {
     // Auto-submit nếu hết giờ làm bài
     if (remainingTime <= 0) {
       const result = await this.autoSubmitExpiredSession(studentId, testId, 'TIME_EXPIRED')
-      return { 
-        submitted: result.success, 
+      return {
+        submitted: result.success,
         reason: 'TIME_EXPIRED',
-        scoring: result.scoring 
+        scoring: result.scoring
       }
     }
 
@@ -478,14 +478,14 @@ class SessionManager {
     try {
       const checkResponse = await fetch(`/api/auto-submit?studentId=${studentId}&testId=${testId}`)
       const checkResult = await checkResponse.json()
-      
+
       if (checkResult.candidatesFound > 0) {
         const candidate = checkResult.candidates[0]
         const result = await this.autoSubmitExpiredSession(studentId, testId, candidate.reason)
-        return { 
-          submitted: result.success, 
+        return {
+          submitted: result.success,
           reason: candidate.reason,
-          scoring: result.scoring 
+          scoring: result.scoring
         }
       }
     } catch (error) {
@@ -498,7 +498,7 @@ class SessionManager {
   // Emergency save khi user sắp thoát
   async emergencySave() {
     if (this.currentSession) {
-      console.log('🚨 Emergency saving session...')
+      console.log(' Emergency saving session...')
       await this.saveSession(this.currentSession)
     }
   }

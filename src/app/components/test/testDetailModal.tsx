@@ -34,20 +34,20 @@ interface StudentCardProps {
 
 function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusColor, getStatusText }: StudentCardProps) {
   const [showAllAttempts, setShowAllAttempts] = useState(false)
-  
+
   const scores = student.attempts
     .filter(a => a.score !== undefined)
     .map(a => a.score || 0)
   const highestScore = scores.length > 0 ? Math.max(...scores) : 0
-  const averageScore = scores.length > 0 
-    ? scores.reduce((a, b) => a + b, 0) / scores.length 
+  const averageScore = scores.length > 0
+    ? scores.reduce((a, b) => a + b, 0) / scores.length
     : 0
 
   // Lần làm gần nhất
   const latestAttempt = student.attempts[student.attempts.length - 1]
   // Các lần làm trước đó
   const previousAttempts = student.attempts.slice(0, -1)
-  
+
   // Check if has essay questions and scores not published
   const hasEssay = (latestAttempt as any)?.hasEssayQuestions
   const scoresPublished = (latestAttempt as any)?.scoresPublished
@@ -67,7 +67,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
               <div className="text-xs text-gray-600">Số lần làm</div>
               <div className="text-xl font-bold text-blue-600">{student.attempts.length}</div>
             </div>
-            
+
             {/* Điểm cao nhất */}
             <div className="text-center bg-white px-4 py-2 rounded-lg border border-green-200">
               <div className="text-xs text-gray-600">Điểm cao nhất</div>
@@ -75,7 +75,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                 {hasEssay && !scoresPublished ? 'Chưa chấm' : `${highestScore.toFixed(1)}/10`}
               </div>
             </div>
-            
+
             {/* Điểm trung bình */}
             <div className="text-center bg-white px-4 py-2 rounded-lg border border-orange-200">
               <div className="text-xs text-gray-600">Điểm TB</div>
@@ -98,7 +98,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
               {getStatusText(latestAttempt.status)}
             </span>
           </div>
-          
+
           {/* Toggle button - chỉ hiện khi có > 1 lần làm */}
           {student.attempts.length > 1 && (
             <button
@@ -119,13 +119,13 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
             </button>
           )}
         </div>
-        
+
         <div className="grid grid-cols-4 gap-4">
           <div>
             <div className="text-xs text-gray-600 mb-1">Điểm</div>
             <div className="text-lg font-bold text-gray-800">
-              {hasEssay && !scoresPublished 
-                ? 'Chưa chấm' 
+              {hasEssay && !scoresPublished
+                ? 'Chưa chấm'
                 : latestAttempt.score !== undefined ? `${latestAttempt.score}/10` : '-'
               }
             </div>
@@ -144,9 +144,8 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
           </div>
           <div>
             <div className="text-xs text-gray-600 mb-1">Cảnh báo</div>
-            <div className={`text-lg font-bold flex items-center gap-1 ${
-              latestAttempt.warningCount > 0 ? 'text-red-600' : 'text-green-600'
-            }`}>
+            <div className={`text-lg font-bold flex items-center gap-1 ${latestAttempt.warningCount > 0 ? 'text-red-600' : 'text-green-600'
+              }`}>
               {latestAttempt.warningCount > 0 && <MdWarning size={18} />}
               {latestAttempt.warningCount || 0}
             </div>
@@ -160,7 +159,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
           <h5 className="font-semibold text-gray-700 text-sm mb-2">Lịch sử các lần làm trước:</h5>
           {previousAttempts.map((attempt, index) => {
             const attemptNumber = index + 1
-            
+
             return (
               <div key={attempt.id} className="bg-white p-3 rounded-lg border border-gray-200">
                 <div className="flex items-center justify-between">
@@ -176,8 +175,8 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                     <div>
                       <span className="text-gray-600">Điểm: </span>
                       <span className="font-bold text-gray-800">
-                        {hasEssay && !scoresPublished 
-                          ? 'Chưa chấm' 
+                        {hasEssay && !scoresPublished
+                          ? 'Chưa chấm'
                           : attempt.score !== undefined ? `${attempt.score}/10` : '-'
                         }
                       </span>
@@ -254,10 +253,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
   const [editedTest, setEditedTest] = useState<TestConfig>(testDetail.test)
   const [copiedLink, setCopiedLink] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
-  const [forceSubmitLoading, setForceSubmitLoading] = useState<{[key: string]: boolean}>({})
-  const [forceSubmitSuccess, setForceSubmitSuccess] = useState<{[key: string]: boolean}>({})
-  const [forceSubmitError, setForceSubmitError] = useState<{[key: string]: string}>({})
-  
+  const [forceSubmitLoading, setForceSubmitLoading] = useState<{ [key: string]: boolean }>({})
+  const [forceSubmitSuccess, setForceSubmitSuccess] = useState<{ [key: string]: boolean }>({})
+  const [forceSubmitError, setForceSubmitError] = useState<{ [key: string]: string }>({})
+
   const [classrooms, setClassrooms] = useState<any[]>([])
 
   useEffect(() => {
@@ -293,7 +292,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
   const hasActiveStudents = testDetail.attempts.some(attempt => attempt.status === 'in-progress')
 
   // Tạo link làm bài kiểm tra
-  const testLink = typeof window !== 'undefined' 
+  const testLink = typeof window !== 'undefined'
     ? `${window.location.origin}/take-test/${testDetail.test.id}`
     : `https://yourdomain.com/take-test/${testDetail.test.id}`
 
@@ -312,26 +311,26 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         document.body.appendChild(textArea)
         textArea.focus()
         textArea.select()
-        
+
         const successful = document.execCommand('copy')
         document.body.removeChild(textArea)
-        
+
         if (!successful) {
           throw new Error('Document.execCommand failed')
         }
       }
-      
+
       if (type === 'Link') {
         setCopiedLink(true)
         setTimeout(() => setCopiedLink(false), 2000)
       }
-      
+
       // Show success message
       const successMessage = document.createElement('div')
       successMessage.textContent = `${type} đã được sao chép!`
       successMessage.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 transition-opacity'
       document.body.appendChild(successMessage)
-      
+
       setTimeout(() => {
         successMessage.style.opacity = '0'
         setTimeout(() => {
@@ -340,10 +339,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
           }
         }, 300)
       }, 2000)
-      
+
     } catch (err) {
       console.error('Failed to copy: ', err)
-      
+
       // Show error message with manual copy instruction
       const errorMessage = document.createElement('div')
       errorMessage.innerHTML = `
@@ -352,7 +351,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
       `
       errorMessage.className = 'fixed top-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 max-w-sm'
       document.body.appendChild(errorMessage)
-      
+
       setTimeout(() => {
         if (document.body.contains(errorMessage)) {
           document.body.removeChild(errorMessage)
@@ -398,17 +397,17 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
     }
   }
 
-  const studentsWithViolations = testDetail.attempts.filter(attempt => 
+  const studentsWithViolations = testDetail.attempts.filter(attempt =>
     attempt.warningCount > 0 || (Array.isArray(attempt.violations) && attempt.violations.length > 0)
   )
 
   // Kiểm tra trùng lặp tên và ID
   const duplicateStudents = testDetail.attempts.reduce((acc, attempt, index) => {
-    const duplicates = testDetail.attempts.filter((other, otherIndex) => 
-      otherIndex !== index && 
+    const duplicates = testDetail.attempts.filter((other, otherIndex) =>
+      otherIndex !== index &&
       (other.studentName === attempt.studentName || other.studentId === attempt.studentId)
     )
-    
+
     if (duplicates.length > 0) {
       const key = `${attempt.studentName}_${attempt.studentId}`
       if (!acc.find(group => group.key === key)) {
@@ -418,7 +417,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         })
       }
     }
-    
+
     return acc
   }, [] as Array<{ key: string; students: TestAttempt[] }>)
 
@@ -450,7 +449,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         onTestUpdate?.(updatedTest)
         setEditMode(false)
         setShowSuccessModal(true)
-        
+
         // Tự động đóng modal sau 2 giây
         setTimeout(() => {
           setShowSuccessModal(false)
@@ -478,7 +477,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
     try {
       // Get current user ID (teacher)
       const teacherId = localStorage.getItem('userId') || 'unknown'
-      
+
       const response = await fetch('/api/test-session/force-submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -495,7 +494,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
 
       if (result.success) {
         setForceSubmitSuccess({ ...forceSubmitSuccess, [attempt.id]: true })
-        alert(`✅ Đã thu bài của ${attempt.studentName} thành công!`)
+        alert(` Đã thu bài của ${attempt.studentName} thành công!`)
         // Reload page to update data
         window.location.reload()
       } else {
@@ -546,21 +545,19 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
           <nav className="flex">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                activeTab === 'overview'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'overview'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
             >
               Tổng quan
             </button>
             <button
               onClick={() => setActiveTab('info')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                activeTab === 'info'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'info'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
             >
               <div className="flex items-center gap-2">
                 <MdInfo />
@@ -569,22 +566,20 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
             </button>
             <button
               onClick={() => setActiveTab('students')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                activeTab === 'students'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'students'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
               title="Danh sách học sinh đã làm bài (không bao gồm giáo viên ra đề)"
             >
               Học sinh ({testDetail.stats.totalStudents})
             </button>
             <button
               onClick={() => setActiveTab('violations')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                activeTab === 'violations'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'violations'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
             >
               <div className="flex items-center gap-2">
                 <MdWarning />
@@ -593,11 +588,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
             </button>
             <button
               onClick={() => setActiveTab('edit')}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                activeTab === 'edit'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'edit'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
             >
               Chỉnh sửa
             </button>
@@ -620,7 +614,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="bg-green-50 p-4 rounded-lg">
                   <div className="flex items-center gap-3">
                     <MdCheckCircle className="text-green-600" size={24} />
@@ -630,7 +624,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="bg-yellow-50 p-4 rounded-lg">
                   <div className="flex items-center gap-3">
                     <MdSchedule className="text-yellow-600" size={24} />
@@ -640,7 +634,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="bg-red-50 p-4 rounded-lg">
                   <div className="flex items-center gap-3">
                     <MdCancel className="text-red-600" size={24} />
@@ -660,7 +654,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     {testDetail.stats.averageScore.toFixed(1)}/10
                   </div>
                 </div>
-                
+
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="font-semibold mb-2">Tỷ lệ đạt</h3>
                   <div className="text-3xl font-bold text-green-600">
@@ -712,11 +706,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     </code>
                     <button
                       onClick={() => copyToClipboard(testLink, 'Link')}
-                      className={`px-3 py-2 rounded-lg transition flex items-center gap-2 ${
-                        copiedLink 
-                          ? 'bg-green-100 text-green-700' 
-                          : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                      }`}
+                      className={`px-3 py-2 rounded-lg transition flex items-center gap-2 ${copiedLink
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                        }`}
                     >
                       <MdContentCopy size={16} />
                       {copiedLink ? 'Đã sao chép!' : 'Sao chép'}
@@ -726,11 +719,11 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 <p className="text-sm text-blue-600 mt-2">
                   Chia sẻ link này với học sinh để họ có thể làm bài kiểm tra. Học sinh sẽ cần nhập mật khẩu để truy cập.
                 </p>
-                
+
                 {/* QR Code */}
                 <div className="mt-4 flex justify-center">
                   <div className="bg-white p-4 rounded-lg border-2 border-blue-200 shadow-sm">
-                    <QRCodeSVG 
+                    <QRCodeSVG
                       value={testLink}
                       size={180}
                       level="H"
@@ -849,7 +842,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   <div className="flex items-start gap-3">
                     <span className="font-medium">3.</span>
                     <span>
-                      Cung cấp mật khẩu bắt buộc: 
+                      Cung cấp mật khẩu bắt buộc:
                       {testDetail.test.password ? (
                         <code className="bg-white px-1 rounded ml-1">{testDetail.test.password}</code>
                       ) : (
@@ -858,11 +851,11 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     </span>
                   </div>
                 </div>
-                
+
                 {!testDetail.test.password && (
                   <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
                     <p className="text-red-700 text-sm font-medium">
-                      ⚠️ Chưa thiết lập mật khẩu! Học sinh sẽ không thể làm bài kiểm tra mà không có mật khẩu.
+                      Chưa thiết lập mật khẩu! Học sinh sẽ không thể làm bài kiểm tra mà không có mật khẩu.
                     </p>
                     <p className="text-red-600 text-xs mt-1">
                       Hãy chỉnh sửa bài kiểm tra để thêm mật khẩu trước khi chia sẻ.
@@ -893,7 +886,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
 
                   // Sắp xếp attempts của mỗi học sinh theo thời gian
                   Object.values(groupedAttempts).forEach(student => {
-                    student.attempts.sort((a, b) => 
+                    student.attempts.sort((a, b) =>
                       new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
                     )
                   })
@@ -945,11 +938,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                           <button
                             onClick={() => handleForceSubmit(attempt)}
                             disabled={forceSubmitLoading[attempt.id]}
-                            className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-                              forceSubmitLoading[attempt.id]
-                                ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
-                                : 'bg-red-600 text-white hover:bg-red-700 shadow-md hover:shadow-lg'
-                            }`}
+                            className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${forceSubmitLoading[attempt.id]
+                              ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                              : 'bg-red-600 text-white hover:bg-red-700 shadow-md hover:shadow-lg'
+                              }`}
                           >
                             {forceSubmitLoading[attempt.id] ? (
                               <span className="flex items-center gap-2">
@@ -957,20 +949,20 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                                 Đang thu...
                               </span>
                             ) : forceSubmitSuccess[attempt.id] ? (
-                              '✅ Đã thu bài'
+                              ' Đã thu bài'
                             ) : (
-                              '🚨 Thu bài ngay'
+                              ' Thu bài ngay'
                             )}
                           </button>
                         )}
                         {attempt.status === 'completed' && (
                           <span className="px-4 py-2 bg-green-100 text-green-700 rounded-lg text-sm font-medium">
-                            ✅ Đã nộp bài
+                            Đã nộp bài
                           </span>
                         )}
                       </div>
                     </div>
-                    
+
                     {/* Render violations đúng format */}
                     {Array.isArray(attempt.violations) && attempt.violations.length > 0 && (
                       <div className="mt-3">
@@ -985,9 +977,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                                 <div className="text-xs text-red-600 mt-1">
                                   {new Date(violation.timestamp).toLocaleString('vi-VN')}
                                   {violation.severity && (
-                                    <span className={`ml-2 px-2 py-1 rounded text-xs font-medium ${
-                                      violation.severity === 'critical' ? 'bg-red-200 text-red-800' : 'bg-yellow-200 text-yellow-800'
-                                    }`}>
+                                    <span className={`ml-2 px-2 py-1 rounded text-xs font-medium ${violation.severity === 'critical' ? 'bg-red-200 text-red-800' : 'bg-yellow-200 text-yellow-800'
+                                      }`}>
                                       {violation.severity === 'critical' ? 'Nghiêm trọng' : 'Cảnh báo'}
                                     </span>
                                   )}
@@ -1033,8 +1024,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     <span className="font-medium">Hạn chế chỉnh sửa:</span>
                   </div>
                   <p className="text-red-700 text-sm mt-1">
-                    Hiện có <strong>{testDetail.stats.inProgress} học sinh</strong> đang làm bài. 
-                    Thời gian làm bài, ngày giờ bắt đầu/kết thúc không thể chỉnh sửa để đảm bảo tính công bằng. 
+                    Hiện có <strong>{testDetail.stats.inProgress} học sinh</strong> đang làm bài.
+                    Thời gian làm bài, ngày giờ bắt đầu/kết thúc không thể chỉnh sửa để đảm bảo tính công bằng.
                     Bạn chỉ có thể điều chỉnh điểm đạt, mật khẩu và các cài đặt khác.
                   </p>
                 </div>
@@ -1067,8 +1058,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     }}
                     onKeyDown={(e) => {
                       // Chặn tất cả ký tự không phải số
-                      if (!/[\d]/.test(e.key) && 
-                          !['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                      if (!/[\d]/.test(e.key) &&
+                        !['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                         e.preventDefault()
                       }
                     }}
@@ -1080,11 +1071,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                       }
                     }}
                     disabled={hasActiveStudents}
-                    className={`w-full border rounded-lg px-3 py-2 ${
-                      hasActiveStudents 
-                        ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed' 
-                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                    }`}
+                    className={`w-full border rounded-lg px-3 py-2 ${hasActiveStudents
+                      ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                      : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                      }`}
                     placeholder="Nhập thời gian làm bài"
                   />
                   {hasActiveStudents && (
@@ -1163,19 +1153,18 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   <input
                     type="datetime-local"
                     value={formatDateForInput(editedTest.startDate)}
-                    onChange={(e) => setEditedTest(prev => ({ 
-                      ...prev, 
-                      startDate: e.target.value ? parseDateFromInput(e.target.value) : undefined 
+                    onChange={(e) => setEditedTest(prev => ({
+                      ...prev,
+                      startDate: e.target.value ? parseDateFromInput(e.target.value) : undefined
                     }))}
                     disabled={hasActiveStudents}
-                    className={`w-full border rounded-lg px-3 py-2 ${
-                      hasActiveStudents 
-                        ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed' 
-                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                    }`}
+                    className={`w-full border rounded-lg px-3 py-2 ${hasActiveStudents
+                      ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                      : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                      }`}
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    {hasActiveStudents 
+                    {hasActiveStudents
                       ? 'Không thể thay đổi khi có học sinh đang làm bài'
                       : 'Để trống nếu muốn học sinh có thể làm bài ngay lập tức'
                     }
@@ -1194,19 +1183,18 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   <input
                     type="datetime-local"
                     value={formatDateForInput(editedTest.endDate)}
-                    onChange={(e) => setEditedTest(prev => ({ 
-                      ...prev, 
-                      endDate: e.target.value ? parseDateFromInput(e.target.value) : undefined 
+                    onChange={(e) => setEditedTest(prev => ({
+                      ...prev,
+                      endDate: e.target.value ? parseDateFromInput(e.target.value) : undefined
                     }))}
                     disabled={hasActiveStudents}
-                    className={`w-full border rounded-lg px-3 py-2 ${
-                      hasActiveStudents 
-                        ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed' 
-                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                    }`}
+                    className={`w-full border rounded-lg px-3 py-2 ${hasActiveStudents
+                      ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                      : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                      }`}
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    {hasActiveStudents 
+                    {hasActiveStudents
                       ? 'Không thể thay đổi khi có học sinh đang làm bài'
                       : 'Để trống nếu muốn bài kiểm tra không có thời hạn kết thúc'
                     }
@@ -1251,11 +1239,10 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 <button
                   onClick={handleUpdateTest}
                   disabled={!editedTest.password || editedTest.password.trim() === ''}
-                  className={`px-4 py-2 rounded-lg transition ${
-                    editedTest.password && editedTest.password.trim() !== ''
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  }`}
+                  className={`px-4 py-2 rounded-lg transition ${editedTest.password && editedTest.password.trim() !== ''
+                    ? 'bg-blue-600 text-white hover:bg-blue-700'
+                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    }`}
                 >
                   Cập nhật ngay
                 </button>
@@ -1286,7 +1273,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
               </p>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-1">
-              <div className="bg-green-600 h-1 rounded-full animate-pulse" style={{width: '100%'}}></div>
+              <div className="bg-green-600 h-1 rounded-full animate-pulse" style={{ width: '100%' }}></div>
             </div>
           </div>
         </div>

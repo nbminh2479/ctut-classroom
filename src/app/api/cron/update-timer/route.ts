@@ -14,9 +14,9 @@ export async function GET(request: NextRequest) {
   try {
     // Disable cron jobs on Vercel Hobby plan
     if (process.env.VERCEL && !process.env.VERCEL_PRO) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         message: 'Cron jobs disabled on Vercel Hobby plan',
-        disabled: true 
+        disabled: true
       }, { status: 200 })
     }
 
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     const client = new MongoClient(MONGODB_URI)
     await client.connect()
     const db = client.db(DB_NAME)
-    
+
     // Lấy tất cả active sessions
     const activeSessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
@@ -42,13 +42,13 @@ export async function GET(request: NextRequest) {
     let expiredCount = 0
     const expiredSessions = []
 
-    console.log(`⏰ Processing ${activeSessions.length} active sessions...`)
+    console.log(` Processing ${activeSessions.length} active sessions...`)
 
     for (const session of activeSessions) {
       try {
         // Lấy test config
-        const testConfig = await db.collection('question-sets').findOne({ 
-          id: session.testId 
+        const testConfig = await db.collection('question-sets').findOne({
+          id: session.testId
         })
 
         if (!testConfig) continue
@@ -61,11 +61,11 @@ export async function GET(request: NextRequest) {
         // Update remainingTime
         await db.collection('test_restore').updateOne(
           { _id: session._id },
-          { 
-            $set: { 
+          {
+            $set: {
               remainingTime: actualRemainingTime,
               lastSync: now
-            } 
+            }
           }
         )
 
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
 
     await client.close()
 
-    console.log(`✅ Vercel Cron completed: Updated ${updatedCount} sessions, found ${expiredCount} expired`)
+    console.log(` Vercel Cron completed: Updated ${updatedCount} sessions, found ${expiredCount} expired`)
 
     return NextResponse.json({
       success: true,
@@ -96,8 +96,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('update-timer failed:', error)
-    return NextResponse.json({ 
-      error: 'Cron job failed', 
+    return NextResponse.json({
+      error: 'Cron job failed',
       details: String(error)
     }, { status: 500 })
   }

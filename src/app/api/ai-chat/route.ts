@@ -16,7 +16,7 @@ function enhanceQueryUnderstanding(query: string): string {
     'minh': 'mình',
     'thì': 'thì',
     'di': 'đi',
-    'den': 'đến', 
+    'den': 'đến',
     'ma': 'mà',
     'nhu': 'như',
     'nhung': 'nhưng',
@@ -51,7 +51,7 @@ function enhanceQueryUnderstanding(query: string): string {
   }
 
   let enhancedQuery = query.toLowerCase()
-  
+
   // Apply corrections
   for (const [wrong, correct] of Object.entries(corrections)) {
     const regex = new RegExp(`\\b${wrong}\\b`, 'gi')
@@ -64,13 +64,13 @@ function enhanceQueryUnderstanding(query: string): string {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { 
-      classroomId, 
-      lessonId, 
-      query, 
+    const {
+      classroomId,
+      lessonId,
+      query,
       context = 'lesson',
       senderId,
-      senderName 
+      senderName
     } = body
 
     if (!classroomId || !query || !senderId) {
@@ -83,14 +83,14 @@ export async function POST(request: NextRequest) {
     // Enhance query understanding to handle spelling mistakes
     const enhancedQuery = enhanceQueryUnderstanding(query)
     const displayQuery = query // Keep original for display
-    
+
     const startTime = Date.now()
     const db = await connectDB()
-    
+
     // Get relevant materials
     const materialsCollection = db.collection('lesson_materials')
     const filter: any = { classroomId, isProcessed: true }
-    
+
     if (context === 'lesson' && lessonId) {
       filter.lessonId = lessonId
     }
@@ -140,18 +140,18 @@ Hãy trả lời:
     // Enhanced text search in extracted content
     const relevantMaterials = materials.filter((material: any) => {
       if (!material.extractedText) return false
-      
+
       const content = material.extractedText.toLowerCase()
       const title = (material.title || '').toLowerCase()
       const fileName = (material.fileName || '').toLowerCase()
-      
+
       // Search in content, title, and filename
-      return content.includes(query.toLowerCase()) || 
-             content.includes(enhancedQuery.toLowerCase()) ||
-             title.includes(query.toLowerCase()) ||
-             title.includes(enhancedQuery.toLowerCase()) ||
-             fileName.includes(query.toLowerCase()) ||
-             fileName.includes(enhancedQuery.toLowerCase())
+      return content.includes(query.toLowerCase()) ||
+        content.includes(enhancedQuery.toLowerCase()) ||
+        title.includes(query.toLowerCase()) ||
+        title.includes(enhancedQuery.toLowerCase()) ||
+        fileName.includes(query.toLowerCase()) ||
+        fileName.includes(enhancedQuery.toLowerCase())
     })
 
     if (relevantMaterials.length === 0) {
@@ -159,19 +159,19 @@ Hãy trả lời:
       const originalKeywords = query.toLowerCase().split(' ')
       const enhancedKeywords = enhancedQuery.toLowerCase().split(' ')
       const allKeywords = [...originalKeywords, ...enhancedKeywords]
-      
+
       const relatedMaterials = materials.filter((material: any) => {
         if (!material.extractedText) return false
-        
+
         const content = material.extractedText.toLowerCase()
         const title = (material.title || '').toLowerCase()
         const fileName = (material.fileName || '').toLowerCase()
-        
+
         return allKeywords.some((keyword: string) => {
           if (keyword.length <= 2) return false
-          return content.includes(keyword) || 
-                 title.includes(keyword) ||
-                 fileName.includes(keyword)
+          return content.includes(keyword) ||
+            title.includes(keyword) ||
+            fileName.includes(keyword)
         })
       })
 
@@ -313,20 +313,20 @@ Khi tài liệu không đủ thông tin:
 - TUYỆT ĐỐI BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào vấn đề.
 - Độ dài: Cực kỳ ngắn gọn, súc tích (100-200 từ).
 - Giọng văn tự nhiên, thân thiện như đang trò chuyện
-- Có thể dùng emoji phù hợp (📚 💡 ✅ 🔢) để làm rõ ý
+- Có thể dùng emoji phù hợp (📚 💡  🔢) để làm rõ ý
 - Kết thúc bằng câu hỏi gợi mở để học sinh suy nghĩ thêm
 
 Hãy trả lời:
 `
 
     const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
-    
+
     // Tối ưu tốc độ: Chạy song song việc sinh câu trả lời và sinh câu hỏi gợi ý
     const [result, suggestedQuestions] = await Promise.all([
       model.generateContent(prompt),
       generateSuggestedQuestions(enhancedQuery, context_text)
     ])
-    
+
     const aiMessage = result.response.text() || ''
 
     // Create source references
@@ -339,7 +339,7 @@ Hãy trả lời:
 
     // Save chat messages to database
     const chatCollection = db.collection('chat_messages')
-    
+
     const studentMessage = {
       classroomId,
       lessonId: lessonId || null,
@@ -388,7 +388,7 @@ Hãy trả lời:
 
   } catch (error) {
     console.error('Error processing AI chat:', error)
-    
+
     // Check for rate limit (429)
     if (error instanceof Error && (error.message.includes('429') || error.message.includes('Quota exceeded') || error.message.includes('Resource has been exhausted') || error.message.toLowerCase().includes('rate limit'))) {
       return NextResponse.json({

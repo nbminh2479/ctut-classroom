@@ -42,7 +42,6 @@ const renderWithImages = (content: string, imageMap?: Record<string, string>) =>
 
 export default function QuestionSetList({ teacherId, teacherName }: QuestionSetListProps) {
   const [questionSets, setQuestionSets] = useState<QuestionSet[]>([])
-  const [filteredQuestionSets, setFilteredQuestionSets] = useState<QuestionSet[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingQuestionSet, setEditingQuestionSet] = useState<QuestionSet | null>(null)
@@ -111,8 +110,25 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
     loadQuestionSets()
   }, [loadQuestionSets])
 
+  const [prevFilterState, setPrevFilterState] = useState({
+    searchQuery: '',
+    selectedSubject: 'all',
+    selectedOwnership: 'all',
+    sortBy: 'newest'
+  })
+
+  if (
+    searchQuery !== prevFilterState.searchQuery ||
+    selectedSubject !== prevFilterState.selectedSubject ||
+    selectedOwnership !== prevFilterState.selectedOwnership ||
+    sortBy !== prevFilterState.sortBy
+  ) {
+    setPrevFilterState({ searchQuery, selectedSubject, selectedOwnership, sortBy })
+    setCurrentPage(1) // Reset to first page when filters change
+  }
+
   // Filter and search logic
-  useEffect(() => {
+  const filteredQuestionSets = React.useMemo(() => {
     let filtered = [...questionSets]
 
     // Filter by ownership
@@ -155,8 +171,7 @@ export default function QuestionSetList({ teacherId, teacherName }: QuestionSetL
       filtered.sort((a, b) => a.title.localeCompare(b.title))
     }
 
-    setFilteredQuestionSets(filtered)
-    setCurrentPage(1) // Reset to first page when filters change
+    return filtered
   }, [questionSets, searchQuery, selectedSubject, selectedOwnership, sortBy, teacherId])
 
   // Get paginated data

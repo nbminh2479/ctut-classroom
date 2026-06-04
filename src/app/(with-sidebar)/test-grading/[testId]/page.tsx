@@ -45,7 +45,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
     try {
       setLoading(true)
       const response = await fetch(`/api/test-grading/${testId}/students`)
-      
+
       if (response.ok) {
         const data = await response.json()
         setTestInfo(data.testInfo || null)
@@ -91,7 +91,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
 
   const handlePublishScores = async () => {
     const ungradedEssays = attempts.filter(a => a.hasEssayQuestions && !a.isGraded)
-    
+
     if (ungradedEssays.length > 0) {
       alert(`Còn ${ungradedEssays.length} bài có câu tự luận chưa được chấm. Vui lòng chấm hết trước khi hiển thị điểm.`)
       return
@@ -99,7 +99,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
 
     const isPublished = testInfo?.scoresPublished || false
     const action = isPublished ? 'ẩn' : 'hiển thị'
-    
+
     if (!confirm(`Bạn có chắc muốn ${action} điểm cho học sinh?`)) {
       return
     }
@@ -130,7 +130,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
 
   const handleExportExcel = async () => {
     const ungradedEssays = attempts.filter(a => a.hasEssayQuestions && !a.isGraded)
-    
+
     if (ungradedEssays.length > 0) {
       alert(`Còn ${ungradedEssays.length} bài có câu tự luận chưa được chấm. Vui lòng chấm hết trước khi xuất file.`)
       return
@@ -187,7 +187,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
             <MdArrowBack size={20} />
             <span>Quay lại quản lý bài kiểm tra</span>
           </button>
-          
+
           <div className="bg-white rounded-2xl shadow-xl p-6">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
               <div className="flex-1">
@@ -208,20 +208,19 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                   </div>
                 )}
               </div>
-              
+
               {/* Action Buttons */}
               {attempts.length > 0 && (
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
                     onClick={handlePublishScores}
                     disabled={!allGraded || publishing}
-                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${
-                      allGraded && !publishing
+                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${allGraded && !publishing
                         ? testInfo?.scoresPublished
                           ? 'bg-orange-600 hover:bg-orange-700 text-white'
                           : 'bg-green-600 hover:bg-green-700 text-white'
                         : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    }`}
+                      }`}
                     title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
                   >
                     {testInfo?.scoresPublished ? (
@@ -236,15 +235,14 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                       </>
                     )}
                   </button>
-                  
+
                   <button
                     onClick={handleExportExcel}
                     disabled={!allGraded || exporting}
-                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${
-                      allGraded && !exporting
+                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${allGraded && !exporting
                         ? 'bg-blue-600 hover:bg-blue-700 text-white'
                         : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    }`}
+                      }`}
                     title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
                   >
                     <MdFileDownload size={20} />
@@ -303,38 +301,35 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
         <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex gap-2 flex-wrap">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-4 py-2 rounded-lg font-medium transition ${
-                filter === 'all'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Tất cả ({attempts.length})
-            </button>
-            <button
-              onClick={() => setFilter('pending')}
-              className={`px-4 py-2 rounded-lg font-medium transition ${
-                filter === 'pending'
-                  ? 'bg-orange-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Chưa chấm ({attempts.filter(a => !a.isGraded && a.needsManualGrading).length})
-            </button>
-            <button
-              onClick={() => setFilter('graded')}
-              className={`px-4 py-2 rounded-lg font-medium transition ${
-                filter === 'graded'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Đã chấm ({attempts.filter(a => a.isGraded).length})
-            </button>
+              <button
+                onClick={() => setFilter('all')}
+                className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'all'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+              >
+                Tất cả ({attempts.length})
+              </button>
+              <button
+                onClick={() => setFilter('pending')}
+                className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'pending'
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+              >
+                Chưa chấm ({attempts.filter(a => !a.isGraded && a.needsManualGrading).length})
+              </button>
+              <button
+                onClick={() => setFilter('graded')}
+                className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'graded'
+                    ? 'bg-green-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+              >
+                Đã chấm ({attempts.filter(a => a.isGraded).length})
+              </button>
             </div>
-            
+
             <div className="flex items-center gap-2">
               <MdSort className="text-gray-600" size={20} />
               <select
@@ -378,7 +373,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                       </div>
                       {attempt.warningCount && attempt.warningCount > 0 && (
                         <div className="text-xs text-red-600 font-medium mt-1 flex items-center gap-1">
-                          ⚠️ {attempt.warningCount} vi phạm
+                          {attempt.warningCount} vi phạm
                         </div>
                       )}
                     </td>

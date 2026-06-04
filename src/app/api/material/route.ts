@@ -76,11 +76,11 @@ export async function POST(request: NextRequest) {
     // Create temporary file for OCR processing in system temp dir (writable on Vercel)
     const tempDir = path.join(os.tmpdir(), 'materials')
     await mkdir(tempDir, { recursive: true })
-    
+
     const fileExtension = path.extname(file.name)
     const tempFileName = `${Date.now()}_${Math.random().toString(36).substring(7)}${fileExtension}`
     const tempFilePath = path.join(tempDir, tempFileName)
-    
+
     // Save temporary file for OCR processing
     await writeFile(tempFilePath, buffer)
 
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
     processFileInBackground(materialId, tempFilePath, file.type)
 
     return NextResponse.json({
-      message: queueLength > 0 
+      message: queueLength > 0
         ? `Material uploaded successfully. Processing started. Currently ${queueLength} files in queue. Estimated wait time: ${queueLength * 10} seconds.`
         : 'Material uploaded successfully. Processing started.',
       materialId,
@@ -164,11 +164,11 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     // Update status to processing
     await materialsCollection.updateOne(
       { _id: new ObjectId(materialId) },
-      { 
-        $set: { 
+      {
+        $set: {
           processingStatus: 'processing',
           updatedAt: new Date().toISOString()
-        } 
+        }
       }
     )
 
@@ -201,11 +201,11 @@ async function processFileInBackground(materialId: string, filePath: string, fil
             // Add to processing queue to prevent concurrent API calls
             queueLength++
             console.log(`Adding to OCR queue. Position: ${queueLength}`)
-            
+
             // Enforce minimum time between requests
             const timeSinceLastRequest = Date.now() - lastRequestTime
             const additionalDelay = Math.max(0, MIN_REQUEST_INTERVAL - timeSinceLastRequest)
-            
+
             const ocrResult = await processingQueue.then(async () => {
               console.log(`Processing OCR request. Queue length: ${queueLength}. Delay: ${GEMINI_DELAY + additionalDelay}ms`)
               await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY + additionalDelay))
@@ -216,11 +216,11 @@ async function processFileInBackground(materialId: string, filePath: string, fil
               return result
             })
             processingQueue = processingQueue.then(() => Promise.resolve())
-            
+
             if (ocrResult.text && ocrResult.text.length > extractedText.length) {
               extractedText = ocrResult.text
-              metadata = { 
-                ...metadata, 
+              metadata = {
+                ...metadata,
                 ...ocrResult.metadata,
                 extractionMethod: 'mixed'
               }
@@ -237,11 +237,11 @@ async function processFileInBackground(materialId: string, filePath: string, fil
           console.log('Trying OCR as fallback...')
           queueLength++
           console.log(`Adding fallback OCR to queue. Position: ${queueLength}`)
-          
+
           // Enforce minimum time between requests
           const timeSinceLastRequest = Date.now() - lastRequestTime
           const additionalDelay = Math.max(0, MIN_REQUEST_INTERVAL - timeSinceLastRequest)
-          
+
           const ocrResult = await processingQueue.then(async () => {
             console.log(`Processing fallback OCR. Queue length: ${queueLength}. Delay: ${GEMINI_DELAY + additionalDelay}ms`)
             await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY + additionalDelay))
@@ -252,46 +252,46 @@ async function processFileInBackground(materialId: string, filePath: string, fil
             return result
           })
           processingQueue = processingQueue.then(() => Promise.resolve())
-          
+
           extractedText = ocrResult.text
-          metadata = { 
-            ...metadata, 
+          metadata = {
+            ...metadata,
             ...ocrResult.metadata,
             extractionMethod: 'ocr'
           }
         } catch (ocrError: any) {
           console.error('Both text and OCR extraction failed:', ocrError)
-          
+
           // Check if it's a rate limit error (429) - DELETE FILE
           if (ocrError.message?.includes('429') || ocrError.message?.includes('RESOURCE_EXHAUSTED')) {
-            console.error('⚠️ Rate limit error (429) detected - Deleting file from storage...')
-            
+            console.error(' Rate limit error (429) detected - Deleting file from storage...')
+
             // Get material to get gridfsFileId
             const material = await materialsCollection.findOne({ _id: new ObjectId(materialId) })
-            
+
             if (material && material.gridfsFileId) {
               try {
                 // Delete from GridFS
                 await deleteMaterialFromGridFS(material.gridfsFileId)
-                console.log('✅ File deleted from GridFS due to 429 error')
+                console.log(' File deleted from GridFS due to 429 error')
               } catch (deleteError) {
                 console.error('❌ Error deleting file from GridFS:', deleteError)
               }
             }
-            
+
             // Delete material record from database
             await materialsCollection.deleteOne({ _id: new ObjectId(materialId) })
-            console.log('✅ Material record deleted from database due to 429 error')
-            
+            console.log(' Material record deleted from database due to 429 error')
+
             // Clean up temp file
             if (fs.existsSync(filePath)) {
               await unlink(filePath)
             }
-            
+
             // Don't update material - it's been deleted
             return
           } else if (ocrError.message?.includes('overloaded') || ocrError.message?.includes('503')) {
-            extractedText = `⚠️ Tạm thời không thể xử lý file do hệ thống AI đang quá tải.\n\nVui lòng thử lại sau 5-10 phút. File đã được lưu và có thể tải xuống bình thường.`
+            extractedText = ` Tạm thời không thể xử lý file do hệ thống AI đang quá tải.\n\nVui lòng thử lại sau 5-10 phút. File đã được lưu và có thể tải xuống bình thường.`
           } else {
             extractedText = `❌ Không thể trích xuất nội dung từ file ${fileType}.\n\nLỗi: ${ocrError.message || 'Lỗi không xác định'}\n\nFile vẫn có thể tải xuống bình thường.`
           }
@@ -303,7 +303,7 @@ async function processFileInBackground(materialId: string, filePath: string, fil
       try {
         queueLength++
         console.log(`Adding image OCR to queue. Position: ${queueLength}`)
-        
+
         const ocrResult = await processingQueue.then(async () => {
           console.log(`Processing image OCR. Queue length: ${queueLength}`)
           await new Promise(resolve => setTimeout(resolve, GEMINI_DELAY)) // 5s delay
@@ -313,10 +313,10 @@ async function processFileInBackground(materialId: string, filePath: string, fil
           return result
         })
         processingQueue = processingQueue.then(() => Promise.resolve())
-        
+
         extractedText = ocrResult.text
-        metadata = { 
-          ...metadata, 
+        metadata = {
+          ...metadata,
           ...ocrResult.metadata,
           extractionMethod: 'ocr',
           hasImages: true,
@@ -325,7 +325,7 @@ async function processFileInBackground(materialId: string, filePath: string, fil
       } catch (error) {
         console.error('Image OCR failed:', error)
         extractedText = 'Image OCR failed'
-        metadata = { 
+        metadata = {
           ...metadata,
           extractionMethod: 'failed',
           hasImages: true,
@@ -357,20 +357,20 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     // Update material with results
     await materialsCollection.updateOne(
       { _id: new ObjectId(materialId) },
-      { 
-        $set: { 
+      {
+        $set: {
           extractedText,
           chunks: chunksWithEmbeddings.map(chunk => chunk._id.toString()),
           isProcessed: true,
           processingStatus: 'completed',
           metadata,
           updatedAt: new Date().toISOString()
-        } 
+        }
       }
     )
 
     console.log(`Material ${materialId} processed successfully in ${processingTime}s`)
-    
+
     // Clean up temporary file
     try {
       if (fs.existsSync(filePath)) {
@@ -382,19 +382,19 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     }
   } catch (error) {
     console.error(`Error processing material ${materialId}:`, error)
-    
+
     // Update status to failed
     const db = await connectDB()
     const materialsCollection = db.collection('lesson_materials')
-    
+
     await materialsCollection.updateOne(
       { _id: new ObjectId(materialId) },
-      { 
-        $set: { 
+      {
+        $set: {
           processingStatus: 'failed',
           processingError: error instanceof Error ? error.message : 'Unknown error',
           updatedAt: new Date().toISOString()
-        } 
+        }
       }
     )
   }

@@ -18,13 +18,13 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
   const [copiedLink, setCopiedLink] = useState(false)
   const router = useRouter()
   const { user } = useAuth()
-  
+
   if (!isOpen) return null
 
   const testUrl = `${window.location.origin}/take-test/${testId}`
   // URL xem thử cho giáo viên với teacherOverride và userId
-  const teacherPreviewUrl = user ? 
-    `${window.location.origin}/take-test/${testId}?teacherOverride=true&userId=${user.id}&password=${encodeURIComponent(password)}` : 
+  const teacherPreviewUrl = user ?
+    `${window.location.origin}/take-test/${testId}?teacherOverride=true&userId=${user.id}&password=${encodeURIComponent(password)}` :
     testUrl
 
   const copyToClipboard = async (text: string, isLink = false) => {
@@ -41,7 +41,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
         }
         return
       }
-      
+
       // Fallback: dùng phương pháp cũ
       const textArea = document.createElement('textarea')
       textArea.value = text
@@ -51,7 +51,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
       document.body.appendChild(textArea)
       textArea.focus()
       textArea.select()
-      
+
       if (document.execCommand('copy')) {
         if (isLink) {
           setCopiedLink(true)
@@ -63,7 +63,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
       } else {
         throw new Error('Copy command failed')
       }
-      
+
       document.body.removeChild(textArea)
     } catch (err) {
       console.error('Failed to copy: ', err)
@@ -77,7 +77,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
 🔗 Link: ${testUrl}
 🔑 Mật khẩu bài kiểm tra: ${password}
 
-⚠️ Lưu ý:
+ Lưu ý:
 - Thời gian có hạn
 - Làm bài ở chế độ toàn màn hình
 - Không được chuyển tab hoặc sử dụng phím tắt
@@ -139,11 +139,10 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
                 />
                 <button
                   onClick={() => copyToClipboard(testUrl, true)}
-                  className={`px-4 py-2 rounded-lg transition-all duration-200 text-sm font-medium ${
-                    copiedLink 
-                      ? 'bg-green-600 text-white' 
+                  className={`px-4 py-2 rounded-lg transition-all duration-200 text-sm font-medium ${copiedLink
+                      ? 'bg-green-600 text-white'
                       : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                    }`}
                 >
                   {copiedLink ? '✓ Đã copy!' : 'Copy'}
                 </button>
@@ -165,7 +164,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
               </h3>
               <div className="flex justify-center bg-white border-2 border-gray-200 rounded-lg p-6">
                 <div className="bg-white p-4 rounded-lg shadow-sm">
-                  <QRCodeSVG 
+                  <QRCodeSVG
                     value={testUrl}
                     size={200}
                     level="H"
@@ -192,11 +191,10 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
               />
               <button
                 onClick={() => copyToClipboard(shareInfo)}
-                className={`w-full py-2 rounded-lg transition-all duration-200 font-medium ${
-                  copied 
-                    ? 'bg-green-600 text-white' 
+                className={`w-full py-2 rounded-lg transition-all duration-200 font-medium ${copied
+                    ? 'bg-green-600 text-white'
                     : 'bg-green-600 text-white hover:bg-green-700'
-                }`}
+                  }`}
               >
                 {copied ? '✓ Đã copy thông tin!' : 'Copy thông tin đầy đủ'}
               </button>

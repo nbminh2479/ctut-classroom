@@ -19,11 +19,11 @@ function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAn
       // selectedAnswer là string, correctAnswer là string
       const selected = typeof selectedAnswer === 'string' ? selectedAnswer.trim() : String(selectedAnswer).trim()
       const correct = typeof correctAnswer === 'string' ? correctAnswer.trim() : String(correctAnswer).trim()
-      
+
       console.log(`🔍 1A Question - Selected: "${selected}", Correct: "${correct}"`)
       return selected === correct
     }
-    
+
     case '2A': {
       // Câu hỏi nhiều đáp án đúng
       // selectedAnswer là array, correctAnswer là array
@@ -31,33 +31,33 @@ function calculateAutoGrade(questionType: string, selectedAnswer: any, correctAn
         console.log(`❌ 2A Question - Invalid format. Selected: ${typeof selectedAnswer}, Correct: ${typeof correctAnswer}`)
         return false
       }
-      
+
       // Chuẩn hóa các giá trị trong mảng
       const selectedSet = new Set(selectedAnswer.map(item => String(item).trim()))
       const correctSet = new Set(correctAnswer.map(item => String(item).trim()))
-      
+
       console.log(`🔍 2A Question - Selected Set:`, [...selectedSet], `Correct Set:`, [...correctSet])
-      
+
       // Sử dụng thuật toán Set như yêu cầu
       const combinedSet = new Set([...selectedAnswer.map(item => String(item).trim()), ...correctAnswer.map(item => String(item).trim())])
       const isEqual = selectedSet.size === combinedSet.size && selectedSet.size === correctSet.size
-      
+
       console.log(`🔍 2A Question - Selected size: ${selectedSet.size}, Combined size: ${combinedSet.size}, Correct size: ${correctSet.size}, Equal: ${isEqual}`)
       return isEqual
     }
-    
+
     case 'FORM': {
       // Câu hỏi điền khuyết - tạm thời trả về false để chấm thủ công
       console.log(`🔍 FORM Question - Needs manual grading`)
       return false
     }
-    
+
     case 'WRITING': {
       // Câu hỏi tự luận - cần chấm thủ công
       console.log(`🔍 WRITING Question - Needs manual grading`)
       return false
     }
-    
+
     default: {
       console.log(`❌ Unknown question type: ${questionType}`)
       return false
@@ -107,7 +107,7 @@ export async function POST(
       )
     }
 
-    console.log(`🎯 Starting auto-grading for attempt ${attemptId}`)
+    console.log(` Starting auto-grading for attempt ${attemptId}`)
     console.log(`📝 Test has ${test.questions?.length || 0} questions`)
     console.log(`📋 Attempt has ${attempt.answers?.length || 0} answers`)
 
@@ -127,7 +127,7 @@ export async function POST(
     if (attempt.answers && Array.isArray(attempt.answers)) {
       for (const answer of attempt.answers) {
         const question = questionMap.get(answer.questionId)
-        
+
         if (!question) {
           console.log(`❌ Question not found for ID: ${answer.questionId}`)
           updatedAnswers.push({
@@ -144,7 +144,7 @@ export async function POST(
         // Chấm điểm tự động cho các loại câu hỏi
         if (questionType === '1A' || questionType === '2A') {
           const isCorrect = calculateAutoGrade(questionType, answer.selectedAnswer, question.correctAnswer)
-          
+
           if (isCorrect) {
             totalScore += 1
             correctAnswers += 1
@@ -158,7 +158,7 @@ export async function POST(
             question: question.question
           })
 
-          console.log(`✅ Question ${answer.questionId} - ${isCorrect ? 'CORRECT' : 'INCORRECT'}`)
+          console.log(` Question ${answer.questionId} - ${isCorrect ? 'CORRECT' : 'INCORRECT'}`)
         } else {
           // Câu hỏi cần chấm thủ công (FORM, WRITING)
           updatedAnswers.push({

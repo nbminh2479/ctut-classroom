@@ -31,7 +31,7 @@ async function createSubmitIndexes() {
       { sessionId: 1, studentId: 1, testId: 1 },
       { name: 'idx_restore_session_lookup', background: true }
     )
-    console.log('✅ test_restore indexes created')
+    console.log(' test_restore indexes created')
 
     // 2. testAttempt collection - for submission check and upsert
     console.log('\n2️⃣ Creating indexes on testAttempt collection...')
@@ -47,7 +47,7 @@ async function createSubmitIndexes() {
       { testId: 1, isSubmitted: 1 },
       { name: 'idx_attempt_test_submissions', background: true }
     )
-    console.log('✅ testAttempt indexes created')
+    console.log(' testAttempt indexes created')
 
     // 3. test collection - for test config lookup
     console.log('\n3️⃣ Creating indexes on test collection...')
@@ -55,7 +55,7 @@ async function createSubmitIndexes() {
       { _id: 1, showResults: 1 },
       { name: 'idx_test_config', background: true }
     )
-    console.log('✅ test indexes created')
+    console.log(' test indexes created')
 
     // 4. test-results collection - for results storage
     console.log('\n4️⃣ Creating indexes on test-results collection...')
@@ -67,11 +67,11 @@ async function createSubmitIndexes() {
       { submittedAt: 1 },
       { name: 'idx_results_submitted_at', background: true }
     )
-    console.log('✅ test-results indexes created')
+    console.log(' test-results indexes created')
 
     // 5. List all indexes
     console.log('\n📋 Verifying indexes...\n')
-    
+
     const collections = ['test_restore', 'testAttempt', 'test', 'test-results']
     for (const collectionName of collections) {
       const indexes = await db.collection(collectionName).indexes()
@@ -81,8 +81,8 @@ async function createSubmitIndexes() {
       })
     }
 
-    console.log('\n✅ All indexes created successfully!')
-    console.log('\n🎯 Expected performance improvements:')
+    console.log('\n All indexes created successfully!')
+    console.log('\n Expected performance improvements:')
     console.log('  - Session lookup: 80-90% faster')
     console.log('  - Submission check: 85-95% faster')
     console.log('  - Attempt upsert: 70-80% faster')

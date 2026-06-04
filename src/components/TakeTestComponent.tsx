@@ -119,7 +119,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
   }, [currentQuestionIndex, currentQuestion])
 
   // 🔄 Khôi phục câu trả lời đã chọn từ session
-  useEffect(() => {
+  const [prevSessionAnswers, setPrevSessionAnswers] = useState(sessionData.selectedAnswers)
+  if (sessionData.selectedAnswers !== prevSessionAnswers) {
+    setPrevSessionAnswers(sessionData.selectedAnswers)
     if (sessionData.selectedAnswers && Object.keys(sessionData.selectedAnswers).length > 0) {
       // Safe logging without large base64 content
       const safelog = (obj: any) => {
@@ -152,7 +154,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         if (typeof value === 'string') {
           try {
             parsedValue = JSON.parse(value)
-            console.log(`✅ Parsed answer ${key}:`, { from: typeof value, to: typeof parsedValue, isArray: Array.isArray(parsedValue) })
+            console.log(` Parsed answer ${key}:`, { from: typeof value, to: typeof parsedValue, isArray: Array.isArray(parsedValue) })
           } catch {
             // Not a JSON string, keep as is
             parsedValue = value
@@ -196,12 +198,12 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         setWritingTexts(restoredWritingTexts)
       }
     }
-  }, [sessionData.selectedAnswers, questions])
+  }
 
   // 🆕 Lắng nghe sự kiện force logout - lưu tất cả đáp án trước khi bị đăng xuất
   useEffect(() => {
     const handleForceLogout = async () => {
-      console.warn('⚠️ TakeTestComponent: Force logout - saving all answers now and disabling security monitor...')
+      console.warn(' TakeTestComponent: Force logout - saving all answers now and disabling security monitor...')
       setIsForceLoggedOut(true) // Disable security monitor immediately
 
       const savePromises = Object.entries(selectedAnswers)
@@ -223,7 +225,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         )
 
       await Promise.allSettled(savePromises)
-      console.log('✅ All answers saved before force logout')
+      console.log(' All answers saved before force logout')
     }
 
     window.addEventListener('forceLogout', handleForceLogout)
@@ -246,7 +248,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           const serverRemainingTime = result.session.remainingTime || 0
 
           setTimeRemaining((currentTime: number) => {
-            console.log('⏰ Server time sync:', {
+            console.log(' Server time sync:', {
               serverTime: serverRemainingTime,
               clientTime: currentTime,
               diff: Math.abs(serverRemainingTime - currentTime)
@@ -254,7 +256,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
             // Cập nhật thời gian từ server nếu chênh lệch > 5 giây
             if (Math.abs(serverRemainingTime - currentTime) > 5) {
-              console.log('⏰ Time difference detected, syncing with server')
+              console.log(' Time difference detected, syncing with server')
               return serverRemainingTime
             }
             return currentTime
@@ -262,7 +264,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
           // Nếu server báo hết giờ, tự động submit
           if (serverRemainingTime <= 0) {
-            console.log('⏰ Time is up from server - auto submitting')
+            console.log(' Time is up from server - auto submitting')
             if (!isSubmitting) {
               setIsSubmitting(true)
               try {
@@ -308,7 +310,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     return () => clearInterval(syncInterval)
   }, [sessionData.sessionId, sessionData.studentId, sessionData.testDuration, testId, isSubmitting])
 
-  // ⏰ Timer countdown
+  //  Timer countdown
   useEffect(() => {
     if (timeRemaining <= 0) {
       handleAutoSubmit()
@@ -355,7 +357,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           : typeof answer === 'string' && answer.length > 200
             ? `[LONG_STRING:${answer.length}chars]`
             : answer
-        console.log('✅ Answer saved:', { questionIndex, answer: safeAnswer })
+        console.log(' Answer saved:', { questionIndex, answer: safeAnswer })
       } else {
         throw new Error(result.message || 'Lỗi lưu đáp án')
       }
@@ -376,7 +378,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     const questionIndex = targetQuestionIndex !== undefined ? targetQuestionIndex : currentQuestionIndex
     let finalAnswer = answerValue
 
-    console.log('🎯 handleAnswerSelect called:', {
+    console.log(' handleAnswerSelect called:', {
       answerValue,
       questionType,
       normalizedType,
@@ -416,7 +418,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
         // Check - add to array (max 2 answers for 2A)
         if (answerArray.length >= 2) {
           // Already have 2 answers, don't add more
-          console.log('⚠️ Maximum 2 answers reached for 2A question')
+          console.log(' Maximum 2 answers reached for 2A question')
           return // Don't update if already at max
         }
         finalAnswer = [...answerArray, answerValue]
@@ -445,7 +447,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       finalAnswer = { ...currentWriting, ...answerValue }
     } else {
       // 1A or default - single selection
-      console.log('✅ Single choice (1A):', {
+      console.log(' Single choice (1A):', {
         questionIndex,
         answerValue,
         finalAnswer
@@ -532,7 +534,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
             }
 
             const result = await response.json()
-            console.log('✅ File uploaded:', result.data)
+            console.log(' File uploaded:', result.data)
 
             return {
               fileId: result.data.fileId,
@@ -576,7 +578,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           [questionIndex]: validFiles
         }))
 
-        console.log('🎯 All files uploaded successfully:', uploadedFileData.length)
+        console.log(' All files uploaded successfully:', uploadedFileData.length)
 
       } catch (error) {
         console.error('❌ Error uploading files:', error)
@@ -695,13 +697,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     key={answerIndex}
                     onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '1A', questionIndex)}
                     className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
-                        ? 'bg-blue-50 border-blue-400 shadow-sm'
-                        : 'border-gray-200'
+                      ? 'bg-blue-50 border-blue-400 shadow-sm'
+                      : 'border-gray-200'
                       }`}
                   >
                     <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
-                        ? 'border-blue-500 bg-blue-500'
-                        : 'border-gray-300'
+                      ? 'border-blue-500 bg-blue-500'
+                      : 'border-gray-300'
                       }`}>
                       {isSelected && (
                         <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
@@ -764,13 +766,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     key={answerIndex}
                     onClick={() => handleAnswerSelect(question.answers[answerIndex], question.type || '2A', questionIndex)}
                     className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
-                        ? 'bg-green-50 border-green-400 shadow-sm'
-                        : 'border-gray-200'
+                      ? 'bg-green-50 border-green-400 shadow-sm'
+                      : 'border-gray-200'
                       }`}
                   >
                     <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
-                        ? 'border-green-500 bg-green-500'
-                        : 'border-gray-300'
+                      ? 'border-green-500 bg-green-500'
+                      : 'border-gray-300'
                       }`}>
                       {isSelected && (
                         <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
@@ -914,11 +916,11 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   };
 
-  // ⏰ Auto submit when time expires
+  //  Auto submit when time expires
   const handleAutoSubmit = useCallback(async () => {
     if (isSubmitting) return
 
-    console.log('⏰ Time expired - Auto submitting...')
+    console.log(' Time expired - Auto submitting...')
     setIsSubmitting(true)
 
     try {
@@ -936,7 +938,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       const result = await response.json()
 
       if (result.success) {
-        // 🎯 Show submission result component
+        //  Show submission result component
         setSubmissionResult({
           attemptId: result.resultId || result.result?.attemptId || 'auto',
           hasEssayQuestions: result.result?.hasEssayQuestions || false,
@@ -959,9 +961,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [isSubmitting, sessionData, testId, totalQuestions])
 
-  // 🚨 Handle security violations
+  //  Handle security violations
   const handleViolation = useCallback((type: 'TAB_SWITCH' | 'SCREENSHOT' | 'BROWSER_CLOSE', count: number) => {
-    console.log(`🚨 Security violation detected: ${type}, count: ${count}`)
+    console.log(` Security violation detected: ${type}, count: ${count}`)
   }, [])
 
   // 📤 Manual submit
@@ -1021,7 +1023,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
       }
 
       if (result.success) {
-        // 🎯 Show submission result component instead of redirecting
+        //  Show submission result component instead of redirecting
         setSubmissionResult({
           attemptId: result.result.attemptId,
           hasEssayQuestions: result.result.hasEssayQuestions,
@@ -1030,7 +1032,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           totalQuestions: result.result.totalQuestions,
           timeSpent: result.result.timeSpent
         })
-        console.log('✅ Submission successful, showing result component')
+        console.log(' Submission successful, showing result component')
       } else {
         throw new Error(result.message || 'Lỗi khi nộp bài')
       }
@@ -1046,9 +1048,9 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     }
   }, [isSubmitting, selectedAnswers, sessionData, testId, router])
 
-  // 🚨 Force submit due to violations
+  //  Force submit due to violations
   const handleForceSubmit = useCallback(async () => {
-    console.log('🚨 Force submitting due to violations...')
+    console.log(' Force submitting due to violations...')
     await handleManualSubmit()
   }, [handleManualSubmit])
 
@@ -1149,13 +1151,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '1A')
                     }}
                     className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
-                        ? 'bg-blue-50 border-blue-400 shadow-sm'
-                        : 'border-gray-200'
+                      ? 'bg-blue-50 border-blue-400 shadow-sm'
+                      : 'border-gray-200'
                       }`}
                   >
                     <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
-                        ? 'border-blue-500 bg-blue-500'
-                        : 'border-gray-300'
+                      ? 'border-blue-500 bg-blue-500'
+                      : 'border-gray-300'
                       }`}>
                       {isSelected && (
                         <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
@@ -1218,13 +1220,13 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       handleAnswerSelect(currentQuestion.answers[answerIndex], currentQuestion.type || '2A')
                     }}
                     className={`flex items-start gap-3 p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 ${isSelected
-                        ? 'bg-green-50 border-green-400 shadow-sm'
-                        : 'border-gray-200'
+                      ? 'bg-green-50 border-green-400 shadow-sm'
+                      : 'border-gray-200'
                       }`}
                   >
                     <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all flex-shrink-0 ${isSelected
-                        ? 'border-green-500 bg-green-500'
-                        : 'border-gray-300'
+                      ? 'border-green-500 bg-green-500'
+                      : 'border-gray-300'
                       }`}>
                       {isSelected && (
                         <svg className="w-3.5 h-3.5 text-white" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" stroke="currentColor">
@@ -1398,7 +1400,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-4 text-red-500 text-6xl">⚠️</div>
+          <div className="w-16 h-16 mx-auto mb-4 text-red-500 text-6xl"></div>
           <h2 className="text-xl font-semibold mb-2">Không tìm thấy câu hỏi</h2>
           <p className="text-gray-600">Vui lòng liên hệ giám thị để được hỗ trợ.</p>
         </div>
@@ -1406,7 +1408,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     )
   }
 
-  // 🎯 Show submission result if available
+  //  Show submission result if available
   if (submissionResult) {
     return (
       <TestSubmissionResult
@@ -1452,8 +1454,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   // Giữ nguyên vị trí câu hiện tại
                 }}
                 className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${viewMode === 'single'
-                    ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
-                    : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
                   }`}
               >
                 📄 1 câu
@@ -1470,8 +1472,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                   }, 100)
                 }}
                 className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-300 ${viewMode === 'multiple'
-                    ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
-                    : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-lg scale-105'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
                   }`}
               >
                 📋 5 câu
@@ -1492,10 +1494,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
 
             {/* Timer */}
             <div className={`px-4 py-2 rounded-xl font-mono text-base sm:text-lg font-bold shadow-lg border-2 ${timeRemaining <= 300
-                ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-red-300 animate-pulse'
-                : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white border-green-300'
+              ? 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-red-300 animate-pulse'
+              : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white border-green-300'
               }`}>
-              ⏰ {formatTime(timeRemaining)}
+              {formatTime(timeRemaining)}
             </div>
           </div>
         </div>
@@ -1553,10 +1555,10 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         }
                       }}
                       className={`w-11 h-11 rounded-lg text-sm font-bold transition-all duration-300 transform hover:scale-105 shadow-sm flex items-center justify-center ${index === currentQuestionIndex
-                          ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg ring-2 ring-blue-300 scale-105'
-                          : selectedAnswers[index]
-                            ? 'bg-gradient-to-br from-green-400 to-emerald-500 text-white shadow-md'
-                            : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600 hover:from-gray-200 hover:to-gray-300'
+                        ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg ring-2 ring-blue-300 scale-105'
+                        : selectedAnswers[index]
+                          ? 'bg-gradient-to-br from-green-400 to-emerald-500 text-white shadow-md'
+                          : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600 hover:from-gray-200 hover:to-gray-300'
                         }`}
                     >
                       {index + 1}
@@ -1612,8 +1614,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => goToQuestion(currentQuestionIndex - 1)}
                         disabled={currentQuestionIndex === 0}
                         className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentQuestionIndex === 0
-                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
                           }`}
                       >
                         <span className="text-lg">←</span> <span className="hidden sm:inline">Câu trước</span><span className="sm:hidden">Trước</span>
@@ -1627,8 +1629,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => goToQuestion(currentQuestionIndex + 1)}
                         disabled={currentQuestionIndex === totalQuestions - 1}
                         className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentQuestionIndex === totalQuestions - 1
-                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
                           }`}
                       >
                         <span className="hidden sm:inline">Câu sau</span><span className="sm:hidden">Sau</span> <span className="text-lg">→</span>
@@ -1640,8 +1642,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => setShowSubmitConfirm(true)}
                         disabled={isSubmitting}
                         className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${isSubmitting
-                            ? 'bg-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
                           }`}
                       >
                         📤 Nộp bài
@@ -1684,8 +1686,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => goToPage(currentPageIndex - 1)}
                         disabled={currentPageIndex === 0}
                         className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentPageIndex === 0
-                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:-translate-x-1'
                           }`}
                       >
                         <span className="text-lg">←</span> <span className="hidden sm:inline">Trang trước</span><span className="sm:hidden">Trước</span>
@@ -1699,8 +1701,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => goToPage(currentPageIndex + 1)}
                         disabled={currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1}
                         className={`w-[110px] sm:w-[130px] px-3 sm:px-4 py-2.5 text-sm sm:text-base rounded-xl font-medium flex items-center justify-center gap-1 transition-all duration-300 shadow-md ${currentPageIndex === Math.ceil(totalQuestions / questionsPerPage) - 1
-                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 hover:shadow-lg transform hover:translate-x-1'
                           }`}
                       >
                         <span className="hidden sm:inline">Trang sau</span>
@@ -1713,8 +1715,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         onClick={() => setShowSubmitConfirm(true)}
                         disabled={isSubmitting}
                         className={`px-6 sm:px-8 py-2.5 text-sm sm:text-base rounded-xl shadow-lg transition-all duration-300 font-bold ${isSubmitting
-                            ? 'bg-gray-400 cursor-not-allowed'
-                            : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 text-white hover:from-green-600 hover:via-emerald-600 hover:to-green-700 hover:shadow-xl transform hover:scale-105'
                           }`}
                       >
                         📤 Nộp bài
@@ -1814,8 +1816,8 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                       onClick={handleManualSubmit}
                       disabled={isSubmitting}
                       className={`flex-1 px-6 py-3 rounded-xl font-medium transition-all duration-200 ${isSubmitting
-                          ? 'bg-gray-400/50 text-gray-600 cursor-not-allowed backdrop-blur-sm'
-                          : 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg hover:shadow-xl hover:from-green-600 hover:to-green-700 transform hover:scale-105'
+                        ? 'bg-gray-400/50 text-gray-600 cursor-not-allowed backdrop-blur-sm'
+                        : 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg hover:shadow-xl hover:from-green-600 hover:to-green-700 transform hover:scale-105'
                         }`}
                     >
                       {isSubmitting ? (
@@ -1824,7 +1826,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                           Đang nộp...
                         </span>
                       ) : (
-                        '✅ Nộp bài'
+                        ' Nộp bài'
                       )}
                     </button>
                   </div>

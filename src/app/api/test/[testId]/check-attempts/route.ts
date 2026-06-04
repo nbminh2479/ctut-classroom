@@ -10,7 +10,7 @@ export async function GET(
   try {
     const { testId } = await params
     const { searchParams } = new URL(request.url)
-    
+
     if (!ObjectId.isValid(testId)) {
       return NextResponse.json(
         { message: 'ID bài kiểm tra không hợp lệ' },
@@ -37,18 +37,18 @@ export async function GET(
     const clientFingerprint = searchParams.get('deviceId') || ''
     const sessionId = searchParams.get('sessionId') || '' // Thêm session ID
     const userAgent = request.headers.get('User-Agent') || ''
-    const ip = request.headers.get('X-Forwarded-For') || 
-               request.headers.get('X-Real-IP') || 
-               'unknown'
-    
+    const ip = request.headers.get('X-Forwarded-For') ||
+      request.headers.get('X-Real-IP') ||
+      'unknown'
+
     // STRATEGY 1: Ưu tiên Browser Fingerprint (độc lập IP)
     let deviceFingerprint = clientFingerprint
-    
+
     // STRATEGY 2: Nếu không có browser fingerprint → Fallback IP+UserAgent  
     if (!deviceFingerprint) {
       deviceFingerprint = `${ip}_${userAgent.substring(0, 100)}`
     }
-    
+
     // STRATEGY 3: Nếu có session ID → Kết hợp để tăng tính unique
     if (sessionId && clientFingerprint) {
       deviceFingerprint = `${clientFingerprint}_${sessionId.substring(0, 10)}`
@@ -86,9 +86,9 @@ export async function GET(
 
     // Phát hiện potential collision nếu có >1 attempt gần đây với fingerprint giống nhau
     const potentialCollision = recentAttempts.length > 1
-    
+
     if (potentialCollision) {
-      console.log('⚠️ POTENTIAL FINGERPRINT COLLISION DETECTED!')
+      console.log(' POTENTIAL FINGERPRINT COLLISION DETECTED!')
       console.log('- Same fingerprint attempts in 24h:', recentAttempts.length)
       console.log('- Attempt times:', recentAttempts.map(a => ({
         id: a._id,

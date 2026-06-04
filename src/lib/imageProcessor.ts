@@ -49,10 +49,10 @@ export async function extractAndStoreImages(
     try {
       // Convert base64 to buffer
       const imageBuffer = Buffer.from(base64Data, 'base64')
-      
+
       // Generate filename
       const filename = `${metadata.type}_image_${Date.now()}_${i + 1}.${imageFormat}`
-      
+
       // Determine MIME type
       const mimeType = `image/${imageFormat}`
 
@@ -79,7 +79,7 @@ export async function extractAndStoreImages(
 
       processedHtml = processedHtml.replace(fullImgTag, newImgTag)
 
-      console.log(`✅ Image ${i + 1} processed:`, {
+      console.log(` Image ${i + 1} processed:`, {
         fileId: uploadResult.fileId,
         filename,
         size: imageBuffer.length,
@@ -120,7 +120,7 @@ export async function processQuestionImages(
 }> {
   const questionImageIds: string[] = []
   const answerImageIds: string[] = []
-  
+
   const processedQuestion = { ...question }
 
   try {
@@ -138,10 +138,10 @@ export async function processQuestionImages(
     // Process answers
     if (question.answers && Array.isArray(question.answers)) {
       const processedAnswers = []
-      
+
       for (let i = 0; i < question.answers.length; i++) {
         const answer = question.answers[i]
-        
+
         if (typeof answer === 'string') {
           const answerResult = await extractAndStoreImages(answer, {
             testId,
@@ -154,11 +154,11 @@ export async function processQuestionImages(
           processedAnswers.push(answer)
         }
       }
-      
+
       processedQuestion.answers = processedAnswers
     }
 
-    console.log(`✅ Question ${questionIndex} processed:`, {
+    console.log(` Question ${questionIndex} processed:`, {
       questionImages: questionImageIds.length,
       answerImages: answerImageIds.length,
       totalImages: questionImageIds.length + answerImageIds.length
@@ -194,11 +194,11 @@ export async function processTestImages(
   }
 }> {
   console.log(`🔄 Pre-checking ${questions.length} questions for base64 images...`)
-  
+
   // Fast pre-check: See if there are any base64 images to process
   let hasBase64Images = false
   const base64Regex = /data:image\/[^;]+;base64,/
-  
+
   for (const question of questions) {
     if (question.question && base64Regex.test(question.question)) {
       hasBase64Images = true
@@ -244,16 +244,16 @@ export async function processTestImages(
 
   for (let i = 0; i < questions.length; i++) {
     const question = questions[i]
-    
+
     const result = await processQuestionImages(question, testId, i)
-    
+
     processedQuestions.push(result.processedQuestion)
     allImageIds.push(...result.questionImageIds, ...result.answerImageIds)
-    
+
     if (result.questionImageIds.length > 0 || result.answerImageIds.length > 0) {
       questionsWithImages++
     }
-    
+
     totalQuestionImages += result.questionImageIds.length
     totalAnswerImages += result.answerImageIds.length
   }

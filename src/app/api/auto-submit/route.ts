@@ -8,21 +8,91 @@ const client = new MongoClient(process.env.MONGODB_URI as string)
 
 export async function POST(request: NextRequest) {
   try {
-    const { sessionId, studentId, testId, reason = 'TIME_EXPIRED' } = await request.json()
+    const { sessionId, studentId, testId, reason = 'TIME_EXPIRED', checkAll } = await request.json()
 
-    console.log('⏰ Auto-submitting test due to timeout:', {
+    if (checkAll) {
+      // Xử lý submit hàng loạt từ GET endpoint chuyển sang POST
+      const { searchParams } = new URL(request.url)
+      await client.connect()
+      const db = client.db('CTUT-TEST')
+      const now = new Date()
+      const sessions = await db.collection('test_restore').find({ status: 'ACTIVE' }).toArray()
+
+      const sessionsToAutoSubmit = []
+      for (const session of sessions) {
+        let shouldAutoSubmit = false
+        let autoReason = ''
+        if (session.remainingTime <= 0) {
+          shouldAutoSubmit = true
+          autoReason = 'TIME_EXPIRED'
+        } else {
+          try {
+            const test = await db.collection('question-sets').findOne({ _id: new ObjectId(session.testId) })
+            if (test && test.deadline && now > new Date(test.deadline)) {
+              shouldAutoSubmit = true
+              autoReason = 'TEST_DEADLINE_EXPIRED'
+            } else if (test && test.accessEndTime && now > new Date(test.accessEndTime)) {
+              shouldAutoSubmit = true
+              autoReason = 'ACCESS_PERIOD_EXPIRED'
+            }
+          } catch (error) { }
+        }
+        if (shouldAutoSubmit) {
+          sessionsToAutoSubmit.push({ ...session, autoSubmitReason: autoReason })
+        }
+      }
+
+      const candidates = sessionsToAutoSubmit.map((session: any) => ({
+        studentId: session.studentId,
+        testId: session.testId,
+        sessionId: session.sessionId,
+        reason: session.autoSubmitReason
+      }))
+
+      if (candidates.length > 0) {
+        const results = await Promise.all(
+          candidates.map(async (candidate) => {
+            try {
+              const autoSubmitResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/auto-submit`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  studentId: candidate.studentId,
+                  testId: candidate.testId,
+                  reason: candidate.reason
+                })
+              })
+              const result = await autoSubmitResponse.json()
+              return { ...candidate, autoSubmitted: result.success }
+            } catch (error) {
+              return { ...candidate, autoSubmitted: false }
+            }
+          })
+        )
+        await client.close()
+        return NextResponse.json({
+          success: true,
+          totalCandidates: candidates.length,
+          autoSubmitted: results.filter(r => r.autoSubmitted).length
+        })
+      }
+      await client.close()
+      return NextResponse.json({ success: true, totalCandidates: 0 })
+    }
+
+    console.log(' Auto-submitting test due to timeout:', {
       sessionId, studentId, testId, reason
     })
 
     if (!studentId || !testId) {
-      return NextResponse.json({ 
-        error: 'Missing studentId or testId' 
+      return NextResponse.json({
+        error: 'Missing studentId or testId'
       }, { status: 400 })
     }
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    
+
     // 🔍 Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
       studentId,
@@ -31,7 +101,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!session) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         error: 'No active session found',
         message: 'Không tìm thấy phiên làm bài đang hoạt động'
       }, { status: 404 })
@@ -74,13 +144,13 @@ export async function POST(request: NextRequest) {
     })
 
     const submitResult = await submitResponse.json()
-    
+
     if (submitResult.success) {
-      console.log(`✅ Auto-submit successful:`)
+      console.log(` Auto-submit successful:`)
       console.log(`   - Score: ${submitResult.scoring?.score || 0}/10`)
       console.log(`   - Answered: ${submitResult.scoring?.answered || 0}/${submitResult.scoring?.total || 0}`)
       console.log(`   - Correct: ${submitResult.scoring?.correct || 0}`)
-      
+
       return NextResponse.json({
         success: true,
         autoSubmitted: true,
@@ -94,7 +164,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Auto-submit error:', error)
-    return NextResponse.json({ 
+    return NextResponse.json({
       error: 'Failed to auto-submit test',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })
@@ -111,22 +181,22 @@ export async function GET(request: NextRequest) {
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    
+
     // Tìm sessions có thể cần auto-submit
     const now = new Date()
-    
+
     //Dựa trên deadline thực của bài thi thay vì 4 giờ cố định
     const sessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
     }).toArray()
-    
+
     // Lọc sessions cần auto-submit dựa trên deadline thực
     const sessionsToAutoSubmit = []
-    
+
     for (const session of sessions) {
       let shouldAutoSubmit = false
       let reason = ''
-      
+
       // 1. Kiểm tra hết giờ làm bài (remainingTime = 0)
       if (session.remainingTime <= 0) {
         shouldAutoSubmit = true
@@ -138,7 +208,7 @@ export async function GET(request: NextRequest) {
           const test = await db.collection('question-sets').findOne({
             _id: new ObjectId(session.testId)
           })
-          
+
           if (test && test.deadline) {
             const testDeadline = new Date(test.deadline)
             if (now > testDeadline) {
@@ -157,7 +227,7 @@ export async function GET(request: NextRequest) {
           console.warn(`Could not check test deadline for ${session.testId}:`, error instanceof Error ? error.message : 'Unknown error')
         }
       }
-      
+
       if (shouldAutoSubmit) {
         sessionsToAutoSubmit.push({
           ...session,
@@ -178,50 +248,10 @@ export async function GET(request: NextRequest) {
       reason: session.autoSubmitReason
     }))
 
-    // Auto-submit tất cả nếu requested
-    if (checkAll && candidates.length > 0) {
-      console.log(`🤖 Auto-submitting ${candidates.length} expired sessions...`)
-      
-      const results = await Promise.all(
-        candidates.map(async (candidate) => {
-          try {
-            const autoSubmitResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/auto-submit`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                studentId: candidate.studentId,
-                testId: candidate.testId,
-                reason: candidate.reason
-              })
-            })
-            
-            const result = await autoSubmitResponse.json()
-            return {
-              ...candidate,
-              autoSubmitted: result.success,
-              scoring: result.scoring,
-              error: result.error
-            }
-          } catch (error) {
-            return {
-              ...candidate,
-              autoSubmitted: false,
-              error: error instanceof Error ? error.message : 'Unknown error'
-            }
-          }
-        })
-      )
-      
-      return NextResponse.json({
-        success: true,
-        totalCandidates: candidates.length,
-        autoSubmitted: results.filter(r => r.autoSubmitted).length,
-        failed: results.filter(r => !r.autoSubmitted).length,
-        results
-      })
-    }
+    // Chức năng Auto-submit checkAll đã được chuyển sang phương thức POST để tránh lỗi bảo mật CSRF
 
-    return NextResponse.json({ 
+
+    return NextResponse.json({
       success: true,
       candidatesFound: candidates.length,
       candidates
@@ -229,8 +259,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Get auto-submit candidates error:', error)
-    return NextResponse.json({ 
-      error: 'Failed to get candidates' 
+    return NextResponse.json({
+      error: 'Failed to get candidates'
     }, { status: 500 })
   } finally {
     await client.close()

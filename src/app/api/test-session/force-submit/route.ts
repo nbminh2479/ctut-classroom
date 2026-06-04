@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     // Check if teacher is the creator (optional - you can add more permission checks)
     if (test.userId && test.userId !== teacherId && test.createdBy !== teacherId) {
-      console.warn('⚠️ Teacher attempting to force submit - different creator:', {
+      console.warn(' Teacher attempting to force submit - different creator:', {
         teacherId,
         testCreator: test.userId || test.createdBy
       })
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
 
     shuffledQuestions.forEach((question: any, index: number) => {
       const questionType = question.type?.toUpperCase() || '1A'
-      
+
       if (questionType === 'WRITING') {
         hasEssayQuestions = true
       } else {
@@ -130,8 +130,8 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    const autoScore = totalAutoGradable > 0 
-      ? Math.round((correctCount / totalAutoGradable) * 100) 
+    const autoScore = totalAutoGradable > 0
+      ? Math.round((correctCount / totalAutoGradable) * 100)
       : 0
 
     // Create test attempt record
@@ -173,8 +173,8 @@ export async function POST(request: NextRequest) {
     // Update session status
     await db.collection('test_restore').updateOne(
       { _id: session._id },
-      { 
-        $set: { 
+      {
+        $set: {
           status: 'SUBMITTED',
           isSubmitted: true,
           submittedAt: new Date(),
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
       }
     )
 
-    console.log('✅ Teacher forced submission:', {
+    console.log(' Teacher forced submission:', {
       attemptId: insertResult.insertedId,
       studentId,
       testId,

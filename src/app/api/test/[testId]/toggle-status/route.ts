@@ -60,8 +60,8 @@ export async function PUT(
 
     const result = await db.collection('test').updateOne(
       { _id: new ObjectId(testId) },
-      { 
-        $set: { 
+      {
+        $set: {
           isActive: isActive,
           updatedAt: new Date()
         }
@@ -75,7 +75,7 @@ export async function PUT(
       }, { status: 404 })
     }
 
-    console.log('✅ Toggled test status:', {
+    console.log(' Toggled test status:', {
       testId,
       isActive,
       modifiedCount: result.modifiedCount

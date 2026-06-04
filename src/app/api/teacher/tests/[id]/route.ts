@@ -9,7 +9,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    
+
     // Kiểm tra authentication và role
     const authCookie = request.cookies.get('auth_user')
     if (!authCookie) {
@@ -32,19 +32,19 @@ export async function GET(
     // console.log('Fetching test details for ID:', id)
     // console.log('ID type:', typeof id)
     // console.log('ID length:', id.length)
-    
+
     if (!ObjectId.isValid(id)) {
       console.log('Invalid test ID:', id)
       return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
     }
 
     const db = await connectDB()
-    
+
     // Lấy thông tin bài kiểm tra
     const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
     // console.log('Found test:', test ? 'Yes' : 'No')
     // console.log('Test title:', test?.title)
-    
+
     if (!test) {
       console.log('Test not found with ID:', id)
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
@@ -58,9 +58,9 @@ export async function GET(
     // Lấy danh sách attempt của bài kiểm tra này (chỉ lấy attempt có ý nghĩa)
     console.log('Looking for attempts with testId:', id)
     console.log('Test creator (to exclude):', test.createdBy)
-    
+
     // Sử dụng collection testAttempt, chỉ lấy attempt đã hoàn thành hoặc có điểm
-    const attemptDocuments = await db.collection('testAttempt').find({ 
+    const attemptDocuments = await db.collection('testAttempt').find({
       $and: [
         {
           $or: [
@@ -81,7 +81,7 @@ export async function GET(
       ]
     }).sort({ startTime: 1 }).toArray()  // Sắp xếp từ cũ đến mới
     console.log('Found meaningful attempt documents for this test:', attemptDocuments.length)
-    
+
     // *** EXPAND: Chuyển đổi từ documents có field attempts thành array of attempts ***
     const allAttempts: any[] = []
     for (const doc of attemptDocuments) {
@@ -102,12 +102,12 @@ export async function GET(
         allAttempts.push(doc)
       }
     }
-    
+
     console.log('Expanded to total attempts:', allAttempts.length)
-    
+
     if (allAttempts.length > 0) {
-      console.log('Sample attempts for this test:', allAttempts.slice(0, 2).map(a => ({ 
-        testId: a.testId, 
+      console.log('Sample attempts for this test:', allAttempts.slice(0, 2).map(a => ({
+        testId: a.testId,
         studentName: a.studentName,
         studentId: a.studentId,
         startTime: a.startTime
@@ -116,7 +116,7 @@ export async function GET(
 
     // Lấy TẤT CẢ attempts (không nhóm theo student)
     console.log('Returning all attempts for each student')
-    
+
     // Chuyển đổi sang array và format dữ liệu - TẤT CẢ attempts
     const formattedAttempts = allAttempts.map((attempt: any) => ({
       id: attempt._id.toString(),
@@ -142,7 +142,7 @@ export async function GET(
     // Debug violations data
     formattedAttempts.forEach(attempt => {
       if (attempt.violations && attempt.violations.length > 0) {
-        console.log(`🚨 Student ${attempt.studentName} violations:`, {
+        console.log(` Student ${attempt.studentName} violations:`, {
           type: typeof attempt.violations,
           isArray: Array.isArray(attempt.violations),
           data: attempt.violations
@@ -157,7 +157,7 @@ export async function GET(
       completed: formattedAttempts.filter(a => a.status === 'completed').length,
       timeUp: formattedAttempts.filter(a => a.status === 'time-up').length,
       averageScore: formattedAttempts.filter(a => a.score !== null)
-        .reduce((sum, a) => sum + (a.score || 0), 0) / 
+        .reduce((sum, a) => sum + (a.score || 0), 0) /
         Math.max(formattedAttempts.filter(a => a.score !== null).length, 1),
       passRate: formattedAttempts.filter(a => a.score !== null && a.score >= (test.passingScore || 50) / 10).length /
         Math.max(formattedAttempts.filter(a => a.score !== null).length, 1) * 100
@@ -219,7 +219,7 @@ export async function PUT(
 
     const { id } = await params
     // console.log('Updating test with ID:', id)
-    
+
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
     }
@@ -229,7 +229,7 @@ export async function PUT(
 
     // Process date fields properly
     const processedUpdateData = { ...updateData }
-    
+
     // Convert startDate and endDate strings to Date objects if they exist
     if (processedUpdateData.startDate) {
       processedUpdateData.startDate = new Date(processedUpdateData.startDate)
@@ -269,10 +269,10 @@ export async function PUT(
     }
 
     const db = await connectDB()
-    
+
     // Kiểm tra test có phải của giáo viên này không
     const existingTest = await db.collection('test').findOne({ _id: new ObjectId(id) })
-    
+
     if (!existingTest) {
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
     }
@@ -290,11 +290,11 @@ export async function PUT(
       }
     }
 
-    
+
     // Cập nhật test
     const result = await db.collection('test').updateOne(
       { _id: new ObjectId(id) },
-      { 
+      {
         $set: {
           ...processedUpdateData,
           updatedAt: new Date()
@@ -308,11 +308,11 @@ export async function PUT(
 
     // Lấy test đã cập nhật
     const updatedTest = await db.collection('test').findOne({ _id: new ObjectId(id) })
-    
+
     if (!updatedTest) {
       return NextResponse.json({ message: 'Test not found after update' }, { status: 404 })
     }
-    
+
     console.log('Test updated successfully')
 
     // Gửi thông báo tự động nếu lớp học thay đổi hoặc được gán mới
@@ -375,16 +375,16 @@ export async function DELETE(
 
     const { id } = await params
     console.log('Deleting test with ID:', id)
-    
+
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
     }
 
     const db = await connectDB()
-    
+
     // Lấy thông tin bài kiểm tra để biết ai là người tạo
     const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
-    
+
     if (!test) {
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
     }
@@ -395,7 +395,7 @@ export async function DELETE(
     }
 
     // Kiểm tra xem có học sinh nào (không phải giáo viên tạo bài) đã làm bài này chưa
-    const attemptCount = await db.collection('testAttempt').countDocuments({ 
+    const attemptCount = await db.collection('testAttempt').countDocuments({
       $or: [
         { testId: id },
         { testId: new ObjectId(id) }
@@ -407,13 +407,13 @@ export async function DELETE(
     if (attemptCount === 0) {
       // Không có học sinh nào làm (chỉ có giáo viên hoặc không ai làm) -> xóa hoàn toàn
       const result = await db.collection('test').deleteOne({ _id: new ObjectId(id) })
-      
+
       if (result.deletedCount === 0) {
         return NextResponse.json({ message: 'Test not found' }, { status: 404 })
       }
-      
+
       console.log('Test deleted permanently (no student attempts)')
-      return NextResponse.json({ 
+      return NextResponse.json({
         message: 'Test deleted permanently',
         type: 'deleted'
       })
@@ -421,7 +421,7 @@ export async function DELETE(
       // Có học sinh đã làm -> chỉ ẩn đi
       const result = await db.collection('test').updateOne(
         { _id: new ObjectId(id) },
-        { 
+        {
           $set: {
             isHidden: true,
             hiddenAt: new Date(),
@@ -435,7 +435,7 @@ export async function DELETE(
       }
 
       console.log('Test hidden from view (has student attempts)')
-      return NextResponse.json({ 
+      return NextResponse.json({
         message: 'Test hidden from view',
         type: 'hidden',
         attemptCount

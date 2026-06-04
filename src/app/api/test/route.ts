@@ -15,21 +15,21 @@ export async function POST(request: NextRequest) {
     const currentUser = authResult.user!
 
     const body = await request.json()
-    const { 
-      title, 
-      description, 
-      password, 
-      duration, 
-      maxAttempts, 
-      allowReview, 
-      startDate, 
-      endDate, 
-      totalQuestions, 
-      questionDistribution, 
-      randomizeQuestions, 
-      showResults, 
-      passingScore, 
-      isPublic, 
+    const {
+      title,
+      description,
+      password,
+      duration,
+      maxAttempts,
+      allowReview,
+      startDate,
+      endDate,
+      totalQuestions,
+      questionDistribution,
+      randomizeQuestions,
+      showResults,
+      passingScore,
+      isPublic,
       createdBy,
       questions,
       sourceQuestionSetId, // *** NEW: Để liên kết với questionSet gốc ***
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
         endDate: !!endDate
       })
       return NextResponse.json(
-        { 
+        {
           message: 'Thiếu thông tin bắt buộc',
           details: {
             title: !title ? 'Thiếu tên bài kiểm tra' : null,
@@ -93,14 +93,14 @@ export async function POST(request: NextRequest) {
       const now = new Date()
       const startDateTime = new Date(startDate)
       const endDateTime = new Date(endDate)
-      
+
       if (startDateTime >= endDateTime) {
         return NextResponse.json(
           { message: 'Thời gian bắt đầu phải trước thời gian kết thúc' },
           { status: 400 }
         )
       }
-      
+
       if (startDateTime < now) {
         return NextResponse.json(
           { message: 'Thời gian bắt đầu không thể là trong quá khứ' },
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
         )
       }
     }
-    
+
     // Validate nếu chỉ có một trong hai thời gian
     if ((startDate && !endDate) || (!startDate && endDate)) {
       return NextResponse.json(
@@ -124,11 +124,11 @@ export async function POST(request: NextRequest) {
       actualTotalQuestions = understand + apply + analyze
       console.log('🔍 Tính toán totalQuestions từ phân loại:')
       console.log('- Thông hiểu:', understand)
-      console.log('- Vận dụng:', apply) 
+      console.log('- Vận dụng:', apply)
       console.log('- Vận dụng cao:', analyze)
       console.log('- Tổng cộng:', actualTotalQuestions)
     }
-    
+
     if (!actualTotalQuestions) {
       return NextResponse.json(
         { message: 'Thiếu số lượng câu hỏi hoặc cấu hình phân loại không hợp lệ' },
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
     if (targetClassroomId && typeof targetClassroomId === 'string' && targetClassroomId.trim() !== '') {
       try {
         processedClassroomId = new ObjectId(targetClassroomId)
-        console.log('✅ ClassroomId/AssignedClassId processed:', {
+        console.log(' ClassroomId/AssignedClassId processed:', {
           input: targetClassroomId,
           output: processedClassroomId.toString(),
           type: 'ObjectId'
@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
         processedClassroomId = null
       }
     } else {
-      console.log('⚠️ No classroomId provided or invalid:', targetClassroomId)
+      console.log(' No classroomId provided or invalid:', targetClassroomId)
     }
 
     const testData = {
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
 
     const result = await testsCollection.insertOne(testData)
 
-    console.log('✅ Test created successfully:', {
+    console.log(' Test created successfully:', {
       testId: result.insertedId.toString(),
       title: testData.title,
       classroomId: testData.classroomId ? testData.classroomId.toString() : null,
@@ -252,11 +252,11 @@ export async function GET(request: NextRequest) {
     const testsCollection = db.collection('test')
 
     let filter: any = {}
-    
+
     if (createdBy) {
       filter.createdBy = createdBy
     }
-    
+
     if (isPublic === 'true') {
       filter.isPublic = true
     }

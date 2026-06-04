@@ -38,7 +38,7 @@ export function useDeviceSessionMonitor() {
     // Get device ID từ localStorage
     const deviceId = localStorage.getItem('device_id_v1')
     if (!deviceId) {
-      console.warn('⚠️ Device ID not found')
+      console.warn(' Device ID not found')
       return
     }
 
@@ -66,21 +66,21 @@ export function useDeviceSessionMonitor() {
 
         // Nếu bị force logout, trigger logout ngay
         if (data.status === 'FORCE_LOGOUT') {
-          console.warn('🚨 FORCE_LOGOUT detected! User logged in from another device.')
-          
-          // 🔧 FIX: Set __skipBeforeUnload NGAY LẬP TỨC trước mọi thứ khác
-          // Để ExamSecurityMonitor's beforeunload handler không block redirect
-          ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
-          
+          console.warn(' FORCE_LOGOUT detected! User logged in from another device.')
+
+            // 🔧 FIX: Set __skipBeforeUnload NGAY LẬP TỨC trước mọi thứ khác
+            // Để ExamSecurityMonitor's beforeunload handler không block redirect
+            ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
+
           // Save test data trước logout nếu có testId
           if (data.testId) {
             try {
               console.log('💾 Saving test data before logout...')
               // Gửi signal tới TakeTestComponent để save all answers
-              window.dispatchEvent(new CustomEvent('forceLogout', { 
-                detail: { testId: data.testId } 
+              window.dispatchEvent(new CustomEvent('forceLogout', {
+                detail: { testId: data.testId }
               }))
-              
+
               // Đợi một chút để component có thời gian save
               await new Promise(resolve => setTimeout(resolve, 2000))
             } catch (saveError) {

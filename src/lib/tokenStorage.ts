@@ -3,7 +3,7 @@ const userTokens: Map<string, any> = new Map();
 
 export const setUserTokens = (userId: string, tokens: any) => {
   userTokens.set(userId, tokens);
-  console.log(`✅ User tokens stored for user: ${userId}`);
+  console.log(` User tokens stored for user: ${userId}`);
 };
 
 export const getUserTokens = (userId: string): any => {

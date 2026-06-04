@@ -10,10 +10,10 @@ export const saveTokensToFile = (userId: string, tokens: any) => {
     if (!fs.existsSync(TOKENS_DIR)) {
       fs.mkdirSync(TOKENS_DIR, { recursive: true })
     }
-    
+
     const tokenFile = path.join(TOKENS_DIR, `${userId}.json`)
     fs.writeFileSync(tokenFile, JSON.stringify(tokens, null, 2))
-    console.log(`✅ Tokens saved to file for user: ${userId}`)
+    console.log(` Tokens saved to file for user: ${userId}`)
   } catch (error) {
     console.error('Error saving tokens to file:', error)
   }
@@ -24,7 +24,7 @@ export const loadTokensFromFile = (userId: string) => {
     const tokenFile = path.join(TOKENS_DIR, `${userId}.json`)
     if (fs.existsSync(tokenFile)) {
       const tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8'))
-      console.log(`✅ Tokens loaded from file for user: ${userId}`)
+      console.log(` Tokens loaded from file for user: ${userId}`)
       return tokens
     }
     return null
@@ -39,7 +39,7 @@ export const clearTokensFile = (userId: string) => {
     const tokenFile = path.join(TOKENS_DIR, `${userId}.json`)
     if (fs.existsSync(tokenFile)) {
       fs.unlinkSync(tokenFile)
-      console.log(`✅ Tokens file cleared for user: ${userId}`)
+      console.log(` Tokens file cleared for user: ${userId}`)
     }
   } catch (error) {
     console.error('Error clearing tokens file:', error)

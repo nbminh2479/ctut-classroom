@@ -1,29 +1,29 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import {MdQuiz, MdSettings, MdLock, MdCalendarToday } from 'react-icons/md'
+import { MdQuiz, MdSettings, MdLock, MdCalendarToday } from 'react-icons/md'
 import type { SimpleTestConfig, Question } from '../../types'
 
 // Utility functions để xử lý datetime-local chính xác  
 const formatDateTimeLocal = (date: Date | string): string => {
   const dateObj = date instanceof Date ? date : new Date(date)
-  
+
   // Lấy thời gian địa phương (không chuyển sang UTC)
   const year = dateObj.getFullYear()
   const month = String(dateObj.getMonth() + 1).padStart(2, '0')
   const day = String(dateObj.getDate()).padStart(2, '0')
   const hours = String(dateObj.getHours()).padStart(2, '0')
   const minutes = String(dateObj.getMinutes()).padStart(2, '0')
-  
+
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
 const parseDateTimeLocal = (dateTimeLocalString: string): Date => {
   // Parse datetime-local value thành Date object mà không bị ảnh hưởng bởi timezone
-  const [datePart, timePart] = dateTimeLocalString.split('T') 
+  const [datePart, timePart] = dateTimeLocalString.split('T')
   const [year, month, day] = datePart.split('-').map(Number)
   const [hours, minutes] = timePart.split(':').map(Number)
-  
+
   // Tạo Date object với thời gian địa phương chính xác
   return new Date(year, month - 1, day, hours, minutes)
 }
@@ -78,44 +78,44 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
 
   const validateConfig = () => {
     const newErrors: string[] = []
-    
+
     if (!config.title?.trim()) {
       newErrors.push('Vui lòng nhập tên bài kiểm tra')
     }
-    
+
     if (!config.password?.trim()) {
       newErrors.push('Vui lòng nhập mật khẩu bài kiểm tra')
     }
-    
+
     if (!config.duration || config.duration <= 0) {
       newErrors.push('Thời gian làm bài phải lớn hơn 0')
     }
-    
+
     if (!config.totalQuestions || config.totalQuestions <= 0) {
       newErrors.push('Số lượng câu hỏi phải lớn hơn 0')
     }
-    
+
     if (config.totalQuestions && config.totalQuestions > questions.length) {
       newErrors.push(`Không đủ câu hỏi! Chỉ có ${questions.length} câu có sẵn`)
     }
 
     // Validation cho thời gian - TÙY CHỌN (không bắt buộc)
     const now = new Date()
-    
+
     // Chỉ validate nếu có thiết lập thời gian
     if (config.startDate && config.endDate) {
       const startDate = new Date(config.startDate)
       const endDate = new Date(config.endDate)
-      
+
       if (startDate >= endDate) {
         newErrors.push('Thời gian bắt đầu phải trước thời gian kết thúc')
       }
-      
+
       if (startDate < now) {
         newErrors.push('Thời gian bắt đầu không thể là trong quá khứ')
       }
     }
-    
+
     // Validate nếu chỉ nhập một trong hai
     if ((config.startDate && !config.endDate) || (!config.startDate && config.endDate)) {
       newErrors.push('Nếu thiết lập thời gian, cần nhập cả thời gian bắt đầu và kết thúc')
@@ -126,12 +126,12 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
 
   const handleSave = () => {
     if (errors.length > 0) return
-    
+
     if (!currentUser?.id) {
       alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
       return
     }
-    
+
     const fullConfig: SimpleTestConfig = {
       ...config,
       id: Date.now().toString(),
@@ -141,7 +141,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
       createdAt: new Date(),
       updatedAt: new Date()
     } as SimpleTestConfig
-    
+
     // Debug logs để kiểm tra showResults và classroomId
     console.log('🔍 DEBUG - SimpleTestConfig saving:')
     console.log('- classroomContext:', classroomContext)
@@ -152,7 +152,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
     console.log('- fullConfig.showResults:', fullConfig.showResults)
     console.log('- fullConfig.allowReview:', fullConfig.allowReview)
     console.log('- fullConfig object:', fullConfig)
-    
+
     // Chọn ngẫu nhiên câu hỏi theo số lượng đã cấu hình
     const shuffleArray = (array: Question[]): Question[] => {
       const shuffled = [...array]
@@ -162,11 +162,11 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
       }
       return shuffled
     }
-    
-    const selectedQuestions = config.randomizeQuestions 
+
+    const selectedQuestions = config.randomizeQuestions
       ? shuffleArray(questions).slice(0, config.totalQuestions || questions.length)
       : questions.slice(0, config.totalQuestions || questions.length)
-    
+
     console.log('Saving test config:', fullConfig) // Debug log
     console.log('Selected questions:', selectedQuestions.length) // Debug log
     onConfigSave(fullConfig, selectedQuestions)
@@ -218,8 +218,8 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
               }}
               onKeyDown={(e) => {
                 // Chặn tất cả ký tự không phải số
-                if (!/[\d]/.test(e.key) && 
-                    !['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                if (!/[\d]/.test(e.key) &&
+                  !['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                   e.preventDefault()
                 }
               }}
@@ -337,9 +337,9 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                     type="datetime-local"
                     required
                     value={config.startDate ? formatDateTimeLocal(config.startDate) : ''}
-                    onChange={(e) => setConfig(prev => ({ 
-                      ...prev, 
-                      startDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined 
+                    onChange={(e) => setConfig(prev => ({
+                      ...prev,
+                      startDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined
                     }))}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
                     min={formatDateTimeLocal(new Date())}
@@ -369,9 +369,9 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                     type="datetime-local"
                     required
                     value={config.endDate ? formatDateTimeLocal(config.endDate) : ''}
-                    onChange={(e) => setConfig(prev => ({ 
-                      ...prev, 
-                      endDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined 
+                    onChange={(e) => setConfig(prev => ({
+                      ...prev,
+                      endDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined
                     }))}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
                     min={config.startDate ? formatDateTimeLocal(config.startDate) : formatDateTimeLocal(new Date())}
@@ -429,9 +429,9 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                       <input
                         type="checkbox"
                         checked={config.maxAttempts === -1}
-                        onChange={(e) => setConfig(prev => ({ 
-                          ...prev, 
-                          maxAttempts: e.target.checked ? -1 : 1 
+                        onChange={(e) => setConfig(prev => ({
+                          ...prev,
+                          maxAttempts: e.target.checked ? -1 : 1
                         }))}
                         className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
                       />
@@ -450,9 +450,9 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                     max="10"
                     step="0.1"
                     value={config.passingScore ? (config.passingScore / 10).toFixed(1) : ''}
-                    onChange={(e) => setConfig(prev => ({ 
-                      ...prev, 
-                      passingScore: parseFloat(e.target.value) ? Math.round(parseFloat(e.target.value) * 10) : undefined 
+                    onChange={(e) => setConfig(prev => ({
+                      ...prev,
+                      passingScore: parseFloat(e.target.value) ? Math.round(parseFloat(e.target.value) * 10) : undefined
                     }))}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Ví dụ: 5.0"
@@ -463,16 +463,16 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
 
               <div className="flex flex-wrap gap-4">
                 <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={config.allowReview}
-                      onChange={(e) => setConfig(prev => ({ ...prev, allowReview: e.target.checked }))}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-gray-700">Cho phép xem lại</span>
-                  </label>
+                  <input
+                    type="checkbox"
+                    checked={config.allowReview}
+                    onChange={(e) => setConfig(prev => ({ ...prev, allowReview: e.target.checked }))}
+                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-sm text-gray-700">Cho phép xem lại</span>
+                </label>
 
-              
+
 
                 <label className={`flex items-center gap-2 ${hasWritingQuestions ? 'opacity-50' : ''}`}>
                   <input
@@ -486,7 +486,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                     Hiển thị kết quả ngay (Tự chấm điểm)
                     {hasWritingQuestions && (
                       <span className="block text-xs text-amber-600 mt-1">
-                        ⚠️ Đã tắt do có câu hỏi tự luận
+                        Đã tắt do có câu hỏi tự luận
                       </span>
                     )}
                   </span>
@@ -520,7 +520,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
               <span className="font-medium">Sẽ lấy ngẫu nhiên:</span> {config.totalQuestions || 0} câu
             </p>
           </div>
-          
+
           <button
             onClick={handleSave}
             disabled={errors.length > 0}

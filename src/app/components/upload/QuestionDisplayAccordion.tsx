@@ -13,11 +13,11 @@ interface Props {
   title?: string
 }
 
-const QuestionDisplayAccordion: React.FC<Props> = ({ 
-  questions, 
-  onEdit, 
-  showEditFeatures = false, 
-  title = "Danh sách câu hỏi" 
+const QuestionDisplayAccordion: React.FC<Props> = ({
+  questions,
+  onEdit,
+  showEditFeatures = false,
+  title = "Danh sách câu hỏi"
 }) => {
   const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set())
   const [editingQuestion, setEditingQuestion] = useState<number | null>(null)
@@ -127,19 +127,19 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
       const reader = new FileReader()
       reader.onload = (event) => {
         const base64 = event.target?.result as string
-        
+
         if (field === 'question') {
           // Check if there are existing images in question
           const currentQuestion = editForm.question || ''
           const hasExistingImages = currentQuestion.includes('<img')
-          
+
           // If has existing images, add new image after existing content
           // TODO: Upload to GridFS instead of using base64
           const newImageTag = `<img src="${base64}" alt="Question Image" style="max-width:200px;max-height:150px;"/>`
-          const updatedQuestion = hasExistingImages 
+          const updatedQuestion = hasExistingImages
             ? `${currentQuestion} ${newImageTag}`
             : `${cleanTextContent(currentQuestion)} ${newImageTag}`
-            
+
           setEditForm({
             ...editForm,
             question: updatedQuestion
@@ -148,13 +148,13 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           const newAnswers = [...(editForm.answer || [])]
           const currentAnswer = newAnswers[answerIndex] || ''
           const hasExistingImages = currentAnswer.includes('<img')
-          
+
           // If has existing images, add new image after existing content
           const newImageTag = `<img src="${base64}" alt="Answer ${String.fromCharCode(65 + answerIndex)}" style="max-width:100px;max-height:100px;"/>`
           const updatedAnswer = hasExistingImages
             ? `${currentAnswer} ${newImageTag}`
             : `${cleanTextContent(currentAnswer)} ${newImageTag}`
-            
+
           newAnswers[answerIndex] = updatedAnswer
           setEditForm({
             ...editForm,
@@ -163,7 +163,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
         }
       }
       reader.readAsDataURL(file)
-      
+
       // Clear the file input
       e.target.value = ''
     }
@@ -179,7 +179,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
         <div className="text-gray-800 leading-relaxed">
           {questionText}
         </div>
-        
+
         {/* Question Images */}
         {questionImages.map((img, idx) => (
           <div key={idx} className="flex justify-center">
@@ -192,13 +192,13 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
 
   const renderAnswers = (question: Question) => {
     const questionType = question.questionType || question.type
-    
+
     if (questionType === 'Form') {
       return (
         <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
           <span className="text-sm font-medium text-blue-800">Đáp án đúng:</span>
           <div className="text-blue-700 mt-1">
-            {Array.isArray(question.correctAnswer) 
+            {Array.isArray(question.correctAnswer)
               ? question.correctAnswer.join(', ')
               : question.correctAnswer || question.formAnswer}
           </div>
@@ -220,16 +220,14 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           return (
             <div
               key={ansIndex}
-              className={`p-3 rounded-lg border ${
-                isCorrect
+              className={`p-3 rounded-lg border ${isCorrect
                   ? 'bg-green-50 border-green-300 text-green-800'
                   : 'bg-gray-50 border-gray-200 text-gray-700'
-              }`}
+                }`}
             >
               <div className="flex items-start space-x-3">
-                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                  isCorrect ? 'bg-green-500 text-white' : 'bg-gray-300 text-gray-600'
-                }`}>
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${isCorrect ? 'bg-green-500 text-white' : 'bg-gray-300 text-gray-600'
+                  }`}>
                   {String.fromCharCode(65 + ansIndex)}
                 </span>
                 <div className="flex-1 space-y-2">
@@ -265,7 +263,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
             rows={3}
           />
-          
+
           {/* Display existing images in question */}
           {editForm?.question && (() => {
             const questionImages = extractImagesFromHTML(editForm.question)
@@ -298,7 +296,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
               </div>
             )
           })()}
-          
+
           <div className="mt-2">
             <input
               type="file"
@@ -319,12 +317,12 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                   <span className="text-sm font-medium">{String.fromCharCode(65 + index)}:</span>
                   <input
                     type="checkbox"
-                    checked={Array.isArray(editForm?.correctAnswer) 
+                    checked={Array.isArray(editForm?.correctAnswer)
                       ? editForm.correctAnswer.includes(String(index))
                       : editForm?.correctAnswer === String(index)}
                     onChange={(e) => {
                       if (!editForm) return
-                      
+
                       let newCorrectAnswer: string | string[]
                       if (questionType === '2A') {
                         const current = Array.isArray(editForm.correctAnswer) ? editForm.correctAnswer : []
@@ -336,7 +334,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                       } else {
                         newCorrectAnswer = e.target.checked ? String(index) : ''
                       }
-                      
+
                       setEditForm({ ...editForm, correctAnswer: newCorrectAnswer })
                     }}
                     className="rounded"
@@ -354,7 +352,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                   className="w-full p-2 border border-gray-300 rounded text-sm"
                   rows={2}
                 />
-                
+
                 {/* Display existing images in answer */}
                 {answer && (() => {
                   const answerImages = extractImagesFromHTML(answer)
@@ -388,7 +386,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                     </div>
                   )
                 })()}
-                
+
                 <input
                   type="file"
                   accept="image/*"
@@ -405,7 +403,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Đáp án đúng:</label>
             <textarea
-              value={Array.isArray(editForm?.correctAnswer) 
+              value={Array.isArray(editForm?.correctAnswer)
                 ? editForm.correctAnswer.join('\n')
                 : editForm?.correctAnswer || ''}
               onChange={(e) => {
@@ -426,7 +424,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
             onClick={saveEdit}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
           >
-            ✅ Lưu
+            Lưu
           </button>
           <button
             onClick={cancelEditing}
@@ -456,8 +454,8 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
         <div className="flex items-center gap-4 text-sm text-gray-600">
           <span>Tổng: {questions.length} câu hỏi</span>
           <span>
-            🖼️ Có hình ảnh: {questions.filter(q => 
-              (q.question && q.question.includes('<img')) || 
+            🖼️ Có hình ảnh: {questions.filter(q =>
+              (q.question && q.question.includes('<img')) ||
               (q.answer && q.answer.some(a => a && a.includes('<img')))
             ).length}
           </span>
@@ -488,32 +486,30 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                       {globalIndex + 1}
                     </span>
                     <div className="flex items-center space-x-2">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        questionType === 'Form' || questionType === 'form'
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${questionType === 'Form' || questionType === 'form'
                           ? 'bg-green-100 text-green-800'
                           : questionType === '2A' || questionType === '2a'
-                          ? 'bg-purple-100 text-purple-800'
-                          : 'bg-blue-100 text-blue-800'
-                      }`}>
+                            ? 'bg-purple-100 text-purple-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}>
                         {questionType || '1A'}
                       </span>
                       <span className="text-sm text-gray-600">
                         {question.difficulty && (
-                          <span className={`px-2 py-1 rounded-full text-xs ${
-                            question.difficulty === 'easy'
+                          <span className={`px-2 py-1 rounded-full text-xs ${question.difficulty === 'easy'
                               ? 'bg-green-100 text-green-700'
                               : question.difficulty === 'hard'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-yellow-100 text-yellow-700'
-                          }`}>
-                            {question.difficulty === 'easy' ? 'Dễ' : 
-                             question.difficulty === 'hard' ? 'Khó' : 'TB'}
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-yellow-100 text-yellow-700'
+                            }`}>
+                            {question.difficulty === 'easy' ? 'Dễ' :
+                              question.difficulty === 'hard' ? 'Khó' : 'TB'}
                           </span>
                         )}
                       </span>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center space-x-2">
                     {showEditFeatures && !isEditing && (
                       <>
@@ -539,7 +535,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                         </button>
                       </>
                     )}
-                    
+
                     {!isEditing && (
                       <span className={`transform transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
                         ▼
@@ -547,7 +543,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                     )}
                   </div>
                 </div>
-                
+
                 {/* Question Preview */}
                 <div className="mt-2 text-gray-700 text-sm line-clamp-2">
                   {cleanTextContent(question.question || '')}
@@ -585,8 +581,8 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                           )}
                           {question.difficulty && (
                             <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs">
-                              ⭐ {question.difficulty === 'easy' ? 'Dễ' : 
-                                   question.difficulty === 'hard' ? 'Khó' : 'Trung bình'}
+                              ⭐ {question.difficulty === 'easy' ? 'Dễ' :
+                                question.difficulty === 'hard' ? 'Khó' : 'Trung bình'}
                             </span>
                           )}
                         </div>
@@ -610,21 +606,20 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           >
             « Trước
           </button>
-          
+
           {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
-              className={`px-3 py-2 text-sm rounded-lg ${
-                currentPage === page
+              className={`px-3 py-2 text-sm rounded-lg ${currentPage === page
                   ? 'bg-blue-600 text-white'
                   : 'bg-white border border-gray-300 hover:bg-gray-50'
-              }`}
+                }`}
             >
               {page}
             </button>
           ))}
-          
+
           <button
             onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
             disabled={currentPage === totalPages}

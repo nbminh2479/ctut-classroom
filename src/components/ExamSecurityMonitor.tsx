@@ -14,8 +14,8 @@ export function cleanupExamSecurityState() {
     // 2. Remove CSS classes
     document.body.classList.remove('exam-no-select')
 
-    // 3. Clear window properties
-    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
+      // 3. Clear window properties
+      ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = false
 
     // 4. Khôi phục event gốc nếu có (thường browser reload tự làm, nhưng đề phòng soft navigation)
     // Tự động giải phóng Focus
@@ -25,7 +25,7 @@ export function cleanupExamSecurityState() {
 
     // 5. Exit fullscreen if active
     if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
+      document.exitFullscreen().catch(() => { })
     }
   } catch (err) {
     console.error('Error cleaning up exam security state:', err)
@@ -55,8 +55,29 @@ export default function ExamSecurityMonitor({
   const [showTabSwitchWarning, setShowTabSwitchWarning] = useState(false)
   const [showAltF4Warning, setShowAltF4Warning] = useState(false)
   const [showAltTabWarning, setShowAltTabWarning] = useState(false)
-  const [violationCount, setViolationCount] = useState(initialViolationCount)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [violationCount, setViolationCount] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const savedCount = sessionStorage.getItem(`violations_${sessionId}`)
+      if (savedCount) {
+        return parseInt(savedCount, 10)
+      }
+    }
+    return initialViolationCount
+  })
+
+  const [prevInitialViolationCount, setPrevInitialViolationCount] = useState(initialViolationCount)
+  if (initialViolationCount !== prevInitialViolationCount) {
+    setPrevInitialViolationCount(initialViolationCount)
+    if (initialViolationCount > violationCount) {
+      setViolationCount(initialViolationCount)
+    }
+  }
+  const [isFullscreen, setIsFullscreen] = useState(() => {
+    if (typeof document !== 'undefined') {
+      return !!document.fullscreenElement
+    }
+    return false
+  })
   const visibilityTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastVisibilityChangeRef = useRef<number>(0)
   const lastViolationTimeRef = useRef<number>(0) // Debounce vi phạm
@@ -65,36 +86,21 @@ export default function ExamSecurityMonitor({
   const mountedAtRef = useRef<number>(Date.now()) // Track khi component mount, dùng cho grace period
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null) // Delay cho blur handler
 
-  // Load violation count from sessionStorage or initialViolationCount on mount
   useEffect(() => {
-    const savedCount = sessionStorage.getItem(`violations_${sessionId}`)
-    if (savedCount) {
-      const count = parseInt(savedCount, 10)
-      setViolationCount(count)
-      console.log('🔄 Restored violation count from sessionStorage:', count)
-    } else if (initialViolationCount > 0) {
-      // Load from database if sessionStorage is empty
-      setViolationCount(initialViolationCount)
-      sessionStorage.setItem(`violations_${sessionId}`, initialViolationCount.toString())
-      console.log('🔄 Restored violation count from database:', initialViolationCount)
-    }
-
-    // Check current fullscreen state instead of forcing it
-    const isCurrentlyFullscreen = !!document.fullscreenElement
-    setIsFullscreen(isCurrentlyFullscreen)
+    const isCurrentlyFullscreen = typeof document !== 'undefined' ? !!document.fullscreenElement : false
 
     if (isCurrentlyFullscreen) {
-      console.log('ℹ️ Already in fullscreen mode on mount')
+      console.log(' Already in fullscreen mode on mount')
       sessionStorage.setItem(`fullscreen_${sessionId}`, 'true')
     } else {
       // Request fullscreen if session expects it and we're active
       const savedFullscreen = sessionStorage.getItem(`fullscreen_${sessionId}`)
       if (savedFullscreen === 'true' && isActive) {
-        console.log('🔄 Restoring fullscreen mode from session...')
         // Delay slightly to allow page to fully load
-        setTimeout(() => {
+        const timerId = setTimeout(() => {
           requestFullscreen()
         }, 300)
+        return () => clearTimeout(timerId)
       }
     }
   }, [sessionId, isActive])
@@ -103,14 +109,14 @@ export default function ExamSecurityMonitor({
   useEffect(() => {
     if (violationCount > 0) {
       sessionStorage.setItem(`violations_${sessionId}`, violationCount.toString())
-      console.log('💾 Saved violation count:', violationCount)
+
     }
   }, [violationCount, sessionId])
 
   // Auto-submit when reaching 3 violations
   useEffect(() => {
     if (violationCount >= 3 && isActive) {
-      console.log('🚨 Maximum violations reached - force submitting')
+
       onForceSubmit()
     }
   }, [violationCount, isActive, onForceSubmit])
@@ -119,7 +125,6 @@ export default function ExamSecurityMonitor({
   const requestFullscreen = useCallback(() => {
     // Skip if already in fullscreen
     if (document.fullscreenElement) {
-      console.log('ℹ️ Already in fullscreen mode')
       setIsFullscreen(true)
       sessionStorage.setItem(`fullscreen_${sessionId}`, 'true')
       return
@@ -127,7 +132,7 @@ export default function ExamSecurityMonitor({
 
     // Check if fullscreen is supported
     if (!document.documentElement.requestFullscreen) {
-      console.warn('⚠️ Fullscreen API not supported')
+      console.warn(' Fullscreen API not supported')
       return
     }
 
@@ -136,17 +141,17 @@ export default function ExamSecurityMonitor({
       .then(() => {
         setIsFullscreen(true)
         sessionStorage.setItem(`fullscreen_${sessionId}`, 'true')
-        console.log('✅ Entered fullscreen mode')
+        console.log(' Entered fullscreen mode')
       })
       .catch((err) => {
         // Handle permission errors gracefully
         if (err.name === 'NotAllowedError') {
-          console.warn('⚠️ Fullscreen permission denied - User gesture required')
+          console.warn(' Fullscreen permission denied - User gesture required')
           // Don't show error to user, this is expected in some cases
         } else if (err.name === 'TypeError') {
-          console.warn('⚠️ Fullscreen request failed - Element not available')
+          console.warn(' Fullscreen request failed - Element not available')
         } else {
-          console.error('❌ Failed to enter fullscreen:', err.name, err.message)
+          console.error(' Failed to enter fullscreen:', err.name, err.message)
         }
       })
   }, [sessionId])
@@ -158,7 +163,7 @@ export default function ExamSecurityMonitor({
         .then(() => {
           setIsFullscreen(false)
           sessionStorage.removeItem(`fullscreen_${sessionId}`)
-          console.log('✅ Exited fullscreen mode')
+          console.log(' Exited fullscreen mode')
         })
         .catch((err) => {
           console.log('Fullscreen exit error (safe to ignore):', err.message)
@@ -173,13 +178,6 @@ export default function ExamSecurityMonitor({
   const handleTabSwitchViolation = useCallback(async () => {
     const now = Date.now()
     const timeSinceLastViolation = now - lastViolationTimeRef.current
-
-    // Nếu vi phạm trong vòng 300ms thì bỏ qua (cùng 1 hành động)
-    if (timeSinceLastViolation < 300) {
-      console.log('⏭️ Debounced violation (same action)')
-      return
-    }
-
     lastViolationTimeRef.current = now
 
     const newCount = violationCount + 1
@@ -200,9 +198,9 @@ export default function ExamSecurityMonitor({
           timestamp: new Date().toISOString()
         })
       })
-      console.log('📤 Tab switch violation reported:', newCount)
+      console.log('Tab switch violation reported:', newCount)
     } catch (error) {
-      console.error('❌ Failed to report violation:', error)
+      console.error(' Failed to report violation:', error)
     }
 
     onViolation('TAB_SWITCH', newCount)
@@ -224,10 +222,10 @@ export default function ExamSecurityMonitor({
     const timeoutId = setTimeout(() => {
       // Only request if not already in fullscreen
       if (!document.fullscreenElement) {
-        console.log('🎯 Attempting to enter fullscreen mode...')
+        console.log(' Attempting to enter fullscreen mode...')
         requestFullscreen()
       } else {
-        console.log('ℹ️ Already in fullscreen, skipping request')
+        console.log(' Already in fullscreen, skipping request')
         setIsFullscreen(true)
       }
     }, 100)
@@ -239,7 +237,7 @@ export default function ExamSecurityMonitor({
 
       if (!isCurrentlyFullscreen && isActive) {
         // User exited fullscreen - force back in
-        console.log('⚠️ Fullscreen exited - forcing back')
+        console.log(' Fullscreen exited - forcing back')
         setTimeout(() => requestFullscreen(), 100)
       }
     }
@@ -278,21 +276,21 @@ export default function ExamSecurityMonitor({
       if (document.hidden) {
         // Skip trong grace period (vừa mount, đang restore session)
         if (isInGracePeriod()) {
-          console.log('ℹ️ Visibility change during grace period - skipping violation')
+          console.log(' Visibility change during grace period - skipping violation')
           return
         }
         // Skip violation nếu vừa click trong trang (mobile browser chrome hiện/ẩn)
         if (recentInternalClickRef.current) {
-          console.log('ℹ️ Visibility change after internal click - skipping violation')
+          console.log(' Visibility change after internal click - skipping violation')
           return
         }
         // Skip violation if file dialog is open
         if (isFileDialogOpenRef.current) {
-          console.log('ℹ️ Tab hidden but file dialog is open - skipping violation')
+          console.log(' Tab hidden but file dialog is open - skipping violation')
           return
         }
 
-        console.log('🚨 Tab switched away or minimized - violation')
+        console.log(' Tab switched away or minimized - violation')
 
         // Clear any existing timeout
         if (visibilityTimeoutRef.current) {
@@ -302,7 +300,7 @@ export default function ExamSecurityMonitor({
         // Record violation
         handleTabSwitchViolation()
       } else {
-        console.log('✅ Tab returned to focus')
+        console.log(' Tab returned to focus')
 
         // Clear file dialog flag when returning to tab
         isFileDialogOpenRef.current = false
@@ -321,17 +319,17 @@ export default function ExamSecurityMonitor({
     const handleBlur = () => {
       // Skip trong grace period
       if (isInGracePeriod()) {
-        console.log('ℹ️ Window blur during grace period - skipping violation')
+        console.log(' Window blur during grace period - skipping violation')
         return
       }
       // Skip violation nếu vừa click trong trang
       if (recentInternalClickRef.current) {
-        console.log('ℹ️ Window blur after internal click - skipping violation')
+        console.log(' Window blur after internal click - skipping violation')
         return
       }
       // Skip violation if file dialog is open
       if (isFileDialogOpenRef.current) {
-        console.log('ℹ️ Window lost focus but file dialog is open - skipping violation')
+        console.log(' Window lost focus but file dialog is open - skipping violation')
         return
       }
 
@@ -348,20 +346,20 @@ export default function ExamSecurityMonitor({
         const isStillInPage = activeEl && (activeEl !== document.body || document.hasFocus())
 
         if (isStillInPage) {
-          console.log('ℹ️ Window blur but focus still in page - skipping violation', activeEl?.tagName)
+          console.log(' Window blur but focus still in page - skipping violation', activeEl?.tagName)
           return
         }
 
         // Kiểm tra thêm: nếu tab đã hidden hoặc window mất focus thực sự
         if (document.hidden || !document.hasFocus()) {
-          console.log('🚨 Window lost focus (Alt+Tab/Win key) - violation')
+          console.log(' Window lost focus (Alt+Tab/Win key) - violation')
           handleTabSwitchViolation()
         }
       }, 300) // 300ms delay để browser ổn định focus state
     }
 
     const handleFocus = () => {
-      console.log('✅ Window regained focus')
+      console.log(' Window regained focus')
 
       // Clear file dialog flag
       isFileDialogOpenRef.current = false
@@ -384,13 +382,13 @@ export default function ExamSecurityMonitor({
     const handleFileInputClick = (e: Event) => {
       const target = e.target as HTMLElement
       if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
-        console.log('📁 File input clicked - marking file dialog as open')
+        console.log(' File input clicked - marking file dialog as open')
         isFileDialogOpenRef.current = true
 
         // Reset flag after 30 seconds (in case dialog is closed without selection)
         setTimeout(() => {
           if (isFileDialogOpenRef.current) {
-            console.log('📁 File dialog timeout - resetting flag')
+            console.log(' File dialog timeout - resetting flag')
             isFileDialogOpenRef.current = false
           }
         }, 30000)
@@ -400,7 +398,7 @@ export default function ExamSecurityMonitor({
     const handleFileInputChange = (e: Event) => {
       const target = e.target as HTMLElement
       if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
-        console.log('📁 File selected or dialog closed - clearing flag')
+        console.log(' File selected or dialog closed - clearing flag')
         isFileDialogOpenRef.current = false
       }
     }
@@ -501,35 +499,35 @@ export default function ExamSecurityMonitor({
       // Block F12
       if (e.key === 'F12' || e.keyCode === 123) {
         e.preventDefault()
-        console.log('🚫 F12 blocked')
+        console.log(' F12 blocked')
         return false
       }
 
       // Block Ctrl+Shift+I (DevTools)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'I' || e.key === 'i')) {
         e.preventDefault()
-        console.log('🚫 DevTools shortcut blocked')
+        console.log(' DevTools shortcut blocked')
         return false
       }
 
       // Block Ctrl+Shift+J (Console)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'J' || e.key === 'j')) {
         e.preventDefault()
-        console.log('🚫 Console shortcut blocked')
+        console.log(' Console shortcut blocked')
         return false
       }
 
       // Block Ctrl+Shift+C (Inspect)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
         e.preventDefault()
-        console.log('🚫 Inspect shortcut blocked')
+        console.log(' Inspect shortcut blocked')
         return false
       }
 
       // Block Ctrl+U (View Source)
       if ((e.ctrlKey || e.metaKey) && (e.key === 'U' || e.key === 'u')) {
         e.preventDefault()
-        console.log('🚫 View Source blocked')
+        console.log(' View Source blocked')
         return false
       }
     }
@@ -539,7 +537,7 @@ export default function ExamSecurityMonitor({
     // Block right-click context menu
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault()
-      console.log('🚫 Right-click blocked')
+      console.log(' Right-click blocked')
       return false
     }
 
@@ -557,13 +555,13 @@ export default function ExamSecurityMonitor({
 
     const handleCopy = (e: ClipboardEvent) => {
       e.preventDefault()
-      console.log('🚫 Copy blocked')
+      console.log(' Copy blocked')
       return false
     }
 
     const handleCut = (e: ClipboardEvent) => {
       e.preventDefault()
-      console.log('🚫 Cut blocked')
+      console.log(' Cut blocked')
       return false
     }
 
@@ -574,7 +572,7 @@ export default function ExamSecurityMonitor({
         const target = e.target as HTMLElement
         if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA' && !target.isContentEditable) {
           e.preventDefault()
-          console.log('🚫 Ctrl+C blocked')
+          console.log(' Ctrl+C blocked')
           return false
         }
       }
@@ -584,7 +582,7 @@ export default function ExamSecurityMonitor({
         const target = e.target as HTMLElement
         if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA' && !target.isContentEditable) {
           e.preventDefault()
-          console.log('🚫 Ctrl+X blocked')
+          console.log(' Ctrl+X blocked')
           return false
         }
       }
@@ -619,7 +617,7 @@ export default function ExamSecurityMonitor({
       if (e.altKey && e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
-        console.log('🚫 Alt+Tab blocked - showing warning')
+        console.log(' Alt+Tab blocked - showing warning')
         setShowAltTabWarning(true)
         return false
       }
@@ -628,7 +626,7 @@ export default function ExamSecurityMonitor({
       if (e.altKey && e.key === 'F4') {
         e.preventDefault()
         e.stopPropagation()
-        console.log('🚫 Alt+F4 blocked - showing warning')
+        console.log(' Alt+F4 blocked - showing warning')
         setShowAltF4Warning(true)
         return false
       }
@@ -637,7 +635,7 @@ export default function ExamSecurityMonitor({
       if (e.key === 'Meta' || e.metaKey) {
         e.preventDefault()
         e.stopPropagation()
-        console.log('🚫 Windows key blocked')
+        console.log(' Windows key blocked')
         return false
       }
     }
@@ -662,7 +660,7 @@ export default function ExamSecurityMonitor({
       // Save to sessionStorage for next load
       sessionStorage.setItem(`violations_${sessionId}`, newCount.toString())
 
-      console.log('⚠️ Browser close detected - violation recorded:', newCount)
+      console.log(' Browser close detected - violation recorded:', newCount)
 
       // Show browser's native confirmation dialog
       e.returnValue = 'Vui lòng nộp bài trước khi thoát trang. Điều này sẽ bị tính là vi phạm.'
@@ -719,7 +717,7 @@ export default function ExamSecurityMonitor({
         isOpen={showScreenshotWarning}
         onClose={() => setShowScreenshotWarning(false)}
         type="warning"
-        title="⚠️ Cảnh báo"
+        title=" Cảnh báo"
         message="Không được phép chụp màn hình trong quá trình làm bài kiểm tra!"
         confirmText="Đã hiểu"
       />
@@ -729,7 +727,7 @@ export default function ExamSecurityMonitor({
         isOpen={showTabSwitchWarning}
         onClose={() => setShowTabSwitchWarning(false)}
         type="error"
-        title="🚨 Vi phạm phát hiện"
+        title=" Vi phạm phát hiện"
         message={`Bạn đã chuyển tab/cửa sổ! Đây là vi phạm lần ${violationCount}/3. ${violationCount >= 3 ? 'Bài làm sẽ tự động nộp.' : 'Nếu vi phạm 3 lần, bài làm sẽ tự động bị nộp.'}`}
         confirmText="Đã hiểu"
       />
@@ -739,7 +737,7 @@ export default function ExamSecurityMonitor({
         isOpen={showAltF4Warning}
         onClose={() => setShowAltF4Warning(false)}
         type="warning"
-        title="🚫 Không thể thoát"
+        title=" Không thể thoát"
         message="Vui lòng sử dụng nút 'Nộp bài' để hoàn thành bài kiểm tra. Tổ hợp phím Alt+F4 đã bị khóa."
         confirmText="Đã hiểu"
       />
@@ -749,7 +747,7 @@ export default function ExamSecurityMonitor({
         isOpen={showAltTabWarning}
         onClose={() => setShowAltTabWarning(false)}
         type="error"
-        title="⚠️ Không được phép chuyển tab"
+        title=" Không được phép chuyển tab"
         message="Không được phép chuyển sang ứng dụng/tab khác trong quá trình làm bài kiểm tra. Vui lòng tập trung vào bài làm!"
         confirmText="Đã hiểu"
       />

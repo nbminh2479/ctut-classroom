@@ -11,8 +11,8 @@ export async function POST(request: NextRequest) {
     const { studentId, testId, reason, timestamp } = await request.json()
 
     if (!studentId || !testId) {
-      return NextResponse.json({ 
-        error: 'Missing studentId or testId' 
+      return NextResponse.json({
+        error: 'Missing studentId or testId'
       }, { status: 400 })
     }
 
@@ -22,13 +22,13 @@ export async function POST(request: NextRequest) {
 
     // Log cleanup activity trước khi xóa (optional)
     const sessionToDelete = await collection.findOne({ studentId, testId })
-    
+
     if (sessionToDelete) {
       console.log(`🗑️ Cleaning up session for student ${studentId}, test ${testId}`)
       console.log(`   - Reason: ${reason}`)
       console.log(`   - Session duration: ${new Date(timestamp).getTime() - new Date(sessionToDelete.startTime).getTime()}ms`)
       console.log(`   - Progress: ${sessionToDelete.currentQuestionIndex}/${sessionToDelete.shuffledQuestions?.length || 0} questions`)
-      
+
       // Log vào cleanup history (optional - để tracking)
       await db.collection('session-cleanup-log').insertOne({
         studentId,
@@ -49,9 +49,9 @@ export async function POST(request: NextRequest) {
       testId
     })
 
-    console.log(`✅ Cleaned up ${deleteResult.deletedCount} session(s) for ${studentId}/${testId}`)
+    console.log(` Cleaned up ${deleteResult.deletedCount} session(s) for ${studentId}/${testId}`)
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       success: true,
       deletedCount: deleteResult.deletedCount,
       reason,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Cleanup session error:', error)
-    return NextResponse.json({ 
+    return NextResponse.json({
       error: 'Failed to cleanup session',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })
@@ -82,24 +82,24 @@ export async function GET(request: NextRequest) {
     const collection = db.collection('test_restore')
 
     let query: any = { status }
-    
+
     if (studentId) query.studentId = studentId
     if (testId) query.testId = testId
 
     // Tìm sessions có thể cần cleanup
     const sessions = await collection.find(query).toArray()
-    
+
     // Phân loại sessions cần cleanup
     const now = new Date()
     const sessionsToCleanup = sessions.filter(session => {
       const sessionTime = new Date(session.startTime)
       const timeDiff = now.getTime() - sessionTime.getTime()
-      
+
       // Cleanup nếu session > 2 giờ và vẫn ACTIVE
       return timeDiff > (2 * 60 * 60 * 1000) && session.status === 'ACTIVE'
     })
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       success: true,
       totalSessions: sessions.length,
       sessionsToCleanup: sessionsToCleanup.length,
@@ -116,8 +116,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Get cleanup candidates error:', error)
-    return NextResponse.json({ 
-      error: 'Failed to get cleanup candidates' 
+    return NextResponse.json({
+      error: 'Failed to get cleanup candidates'
     }, { status: 500 })
   } finally {
     await client.close()

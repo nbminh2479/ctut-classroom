@@ -8,11 +8,11 @@ import testConfigCache from '@/lib/testConfigCache'
 // POST - Nộp bài kiểm tra và cleanup
 export async function POST(request: NextRequest) {
   const startTime = Date.now()
-  
+
   try {
-    const { 
-      sessionId, 
-      studentId, 
+    const {
+      sessionId,
+      studentId,
       testId,
       finalAnswers, // Object chứa tất cả đáp án cuối cùng
       submissionType = 'manual' // 'manual' hoặc 'auto'
@@ -44,16 +44,16 @@ export async function POST(request: NextRequest) {
     const db = await getDb('CTUT-TEST')
     const dbConnectTime = Date.now()
     console.log(`⏱️ DB connection time: ${dbConnectTime - startTime}ms`)
-    
+
     // 🚀 OPTIMIZATION: Parallel database queries + Cache
     const parallelStartTime = Date.now()
-    
+
     // Check cache for test config first
     let testConfig = testConfigCache.get(testId)
-    const testConfigPromise = testConfig 
+    const testConfigPromise = testConfig
       ? Promise.resolve(testConfig)
       : db.collection('test').findOne({ _id: new ObjectId(testId) })
-    
+
     const [session, existingSubmission, testConfigFromDb, existingAttempt] = await Promise.all([
       // 1. Tìm session hiện tại
       db.collection('test_restore').findOne({
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
         testId: new ObjectId(testId)
       })
     ])
-    
+
     // Update cache if fetched from DB
     if (!testConfig && testConfigFromDb) {
       testConfigCache.set(testId, testConfigFromDb)
@@ -85,9 +85,9 @@ export async function POST(request: NextRequest) {
     } else if (!testConfig) {
       testConfig = testConfigFromDb
     }
-    
+
     console.log(`⏱️ Parallel queries time: ${Date.now() - parallelStartTime}ms`)
-    
+
     console.log('🔍 Query results:', {
       hasSession: !!session,
       sessionId: session?.sessionId,
@@ -128,27 +128,27 @@ export async function POST(request: NextRequest) {
     // *** OPTIMIZATION: Ultra-fast regex check for images ***
     const imageProcessStartTime = Date.now()
     let processedFinalAnswers: any = {}
-    
+
     // Ultra-fast check: Convert to JSON string once and check with regex
     const answersJSON = JSON.stringify(finalAnswers || {})
     const hasImages = /data:image\/|<img[^>]+src=/i.test(answersJSON)
-    
+
     console.log(`⏱️ Image detection time: ${Date.now() - imageProcessStartTime}ms, hasImages: ${hasImages}`)
-    
+
     if (hasImages) {
       console.log(`🖼️ Images detected - processing answers...`)
-      
+
       for (const [questionIndex, answer] of Object.entries(finalAnswers || {})) {
         try {
           let processedAnswer = answer
-          
+
           // Handle WRITING/FORM answers (objects with text/files)
           if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
             const answerObj = answer as any
             // Process text field if it has images
             if (answerObj.text && typeof answerObj.text === 'string') {
               let processedText = answerObj.text
-              
+
               if (processedText.includes('data:image/')) {
                 processedText = await processAnswerImages(processedText, {
                   studentId,
@@ -157,12 +157,12 @@ export async function POST(request: NextRequest) {
                   sessionId
                 })
               }
-              
+
               if (processedText.includes('<img')) {
                 const { formatted } = convertAnswerToIdFormat(processedText)
                 processedText = formatted
               }
-              
+
               processedAnswer = { ...answerObj, text: processedText }
             } else {
               processedAnswer = answer
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
                 sessionId
               })
             }
-            
+
             if (typeof processedAnswer === 'string' && processedAnswer.includes('<img')) {
               const { formatted } = convertAnswerToIdFormat(processedAnswer)
               processedAnswer = formatted
@@ -206,14 +206,14 @@ export async function POST(request: NextRequest) {
               return ans
             }))
           }
-          
+
           processedFinalAnswers[parseInt(questionIndex)] = processedAnswer
         } catch (error) {
           console.error(`❌ Failed to process images for question ${questionIndex}:`, error)
           processedFinalAnswers[parseInt(questionIndex)] = answer // Fallback to original
         }
       }
-      console.log('✅ Image processing complete')
+      console.log(' Image processing complete')
     } else {
       // Convert string keys to number keys
       processedFinalAnswers = {}
@@ -224,14 +224,14 @@ export async function POST(request: NextRequest) {
 
     // Extract answer files for grading view
     const answerFiles: { [key: number]: Array<{ filename: string; fileId?: string; data?: string; type: string }> } = {}
-    
+
     for (const [questionIndex, answer] of Object.entries(processedFinalAnswers || {})) {
       const files: Array<{ filename: string; fileId?: string; data?: string; type: string }> = []
-      
+
       // Check if answer is object with files
       if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
         const answerObj = answer as any
-        
+
         // Extract GridFS files array if exists (NEW FORMAT)
         if (answerObj.files && Array.isArray(answerObj.files)) {
           answerObj.files.forEach((file: any) => {
@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
             }
           })
         }
-        
+
         // Extract images from text
         if (answerObj.text && typeof answerObj.text === 'string') {
           const imgRegex = /<img[^>]+src="([^"]+)"[^>]*>/g
@@ -276,7 +276,7 @@ export async function POST(request: NextRequest) {
           }
         }
       }
-      
+
       if (files.length > 0) {
         answerFiles[parseInt(questionIndex)] = files
       }
@@ -296,25 +296,25 @@ export async function POST(request: NextRequest) {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const questionType = (question.type || '1A').toUpperCase()
-      
+
       console.log(`\n📝 Question ${index} (Type: ${questionType}):`)
       console.log('  - Student answer:', studentAnswer)
       console.log('  - Correct answer:', correctAnswer)
-      
+
       let isCorrect = false
       let partialScore = 0
-      
+
       // Handle 2A questions with partial scoring
       if (questionType === '2A') {
         const result = compare2AAnswers(studentAnswer, correctAnswer)
         isCorrect = result.isCorrect
         partialScore = result.score
-        
+
         console.log('  - 2A Result:', { isCorrect, partialScore })
-        
+
         // Add to total score (0, 0.5, or 1)
         correctCount += partialScore
-      } 
+      }
       // Handle WRITING questions (object with text and files)
       else if (questionType === 'WRITING') {
         // WRITING questions need manual grading by teacher
@@ -341,14 +341,14 @@ export async function POST(request: NextRequest) {
           // If object, try to get text or concatenate values
           studentAnswerText = Object.values(studentAnswer).join(' ').trim()
         }
-        
+
         // Compare with correct answer
         if (typeof studentAnswerText === 'string' && typeof correctAnswer === 'string') {
           isCorrect = compareAnswers(studentAnswerText, correctAnswer)
         } else {
           isCorrect = false
         }
-        
+
         partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
@@ -366,9 +366,9 @@ export async function POST(request: NextRequest) {
         } else {
           isCorrect = false
         }
-        
+
         console.log('  - 1A Result:', { isCorrect, studentType: typeof studentAnswer, correctType: typeof correctAnswer })
-        
+
         partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
@@ -384,7 +384,7 @@ export async function POST(request: NextRequest) {
       })
     })
 
-    console.log('\n✅ Grading completed:')
+    console.log('\n Grading completed:')
     console.log('  - Correct count:', correctCount)
     console.log('  - Total questions:', totalQuestions)
 
@@ -392,7 +392,7 @@ export async function POST(request: NextRequest) {
     const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100 * 100) / 100 : 0
 
     // 🔍 Check if test has essay questions
-    const hasEssayQuestions = session.shuffledQuestions.some((q: any) => 
+    const hasEssayQuestions = session.shuffledQuestions.some((q: any) =>
       (q.type || '1A').toUpperCase() === 'WRITING'
     )
 
@@ -403,16 +403,16 @@ export async function POST(request: NextRequest) {
     const sessionStartTime = new Date(session.startTime)
     const actualTimeSpentMs = currentTime.getTime() - sessionStartTime.getTime() // milliseconds
     const actualTimeSpentSeconds = Math.floor(actualTimeSpentMs / 1000) // seconds
-    
+
     // Tính thời gian từ remainingTime (để so sánh)
     const testDurationSeconds = session.testDuration * 60 // Tổng thời gian qui định (giây)
     const remainingTimeSeconds = session.remainingTime || 0 // Thời gian còn lại (giây)
     const timeSpentFromRemaining = testDurationSeconds - remainingTimeSeconds
-    
+
     // Sử dụng thời gian thực tế (actual) để đảm bảo chính xác
     // Giới hạn tối đa bằng testDuration để tránh trường hợp vượt quá
     const timeSpent = Math.min(actualTimeSpentSeconds, testDurationSeconds)
-    
+
     console.log('⏱️ Time calculation:', {
       testDurationSeconds,
       remainingTimeSeconds,
@@ -426,9 +426,9 @@ export async function POST(request: NextRequest) {
 
     // 6. Cập nhật hoặc tạo record trong testAttempt
     // Note: existingAttempt already fetched in parallel queries above
-    
+
     const newAttemptCount = existingAttempt ? (existingAttempt.attemptCount || 1) + 1 : 1
-    
+
     // *** TỐI ƯU: Chỉ lưu thông tin tối thiểu của shuffledQuestions để giảm kích thước ***
     const optimizedShuffledQuestions = (session.shuffledQuestions || []).map((q: any) => ({
       _id: q._id,
@@ -440,7 +440,7 @@ export async function POST(request: NextRequest) {
       points: q.points || 0, // THÊM ĐIỂM SỐ
       image: q.image
     }))
-    
+
     // Tạo thông tin attempt mới nhất
     const latestAttemptData = {
       score: score,
@@ -486,7 +486,7 @@ export async function POST(request: NextRequest) {
         isSubmitted: true,
         attemptCount: newAttemptCount,
         updatedAt: currentTime,
-        
+
         // *** Lưu lịch sử các lần làm ***
         [`attempts.${newAttemptCount - 1}`]: {
           ...latestAttemptData,
@@ -501,12 +501,12 @@ export async function POST(request: NextRequest) {
       testId: new ObjectId(testId),
       testTitle: session.testTitle,
       studentName: session.studentName,
-      
+
       // *** Kết quả attempt hiện tại ***
       ...latestAttemptData,
       isSubmitted: true,
       attemptCount: 1,
-      
+
       // *** Lịch sử các lần làm ***
       attempts: {
         0: {
@@ -515,7 +515,7 @@ export async function POST(request: NextRequest) {
           createdAt: currentTime
         }
       },
-      
+
       // *** Metadata ***
       deviceFingerprint: session.deviceFingerprint,
       violations: session.violations || [],
@@ -525,11 +525,11 @@ export async function POST(request: NextRequest) {
 
     // 7. Upsert vào collection testAttempt
     const upsertStartTime = Date.now()
-    const attemptResult = existingAttempt 
+    const attemptResult = existingAttempt
       ? await db.collection('testAttempt').updateOne(
-          { studentId: new ObjectId(studentId), testId: new ObjectId(testId) },
-          testAttemptData
-        )
+        { studentId: new ObjectId(studentId), testId: new ObjectId(testId) },
+        testAttemptData
+      )
       : await db.collection('testAttempt').insertOne(testAttemptData)
     console.log(`⏱️ Attempt upsert time: ${Date.now() - upsertStartTime}ms`)
 
@@ -539,13 +539,13 @@ export async function POST(request: NextRequest) {
       studentId: new ObjectId(studentId),
       testId: testId
     }).then(result => {
-      console.log(`✅ Background cleanup completed: ${result.deletedCount} sessions deleted`)
+      console.log(` Background cleanup completed: ${result.deletedCount} sessions deleted`)
     }).catch(error => {
       console.error('❌ Background cleanup failed:', error)
     })
 
     const totalTime = Date.now() - startTime
-    
+
     // Performance summary với format đẹp
     console.log('\n' + '='.repeat(60))
     console.log('🚀 SUBMIT PERFORMANCE REPORT')
@@ -556,13 +556,13 @@ export async function POST(request: NextRequest) {
     console.log(`🖼️  Image Detection:        ${hasImages ? (Date.now() - imageProcessStartTime) : 0}ms`)
     console.log(`💾 Attempt Upsert:         ${Date.now() - upsertStartTime}ms`)
     console.log('='.repeat(60))
-    
+
     // Performance rating
-    let rating = '⚠️ SLOW'
+    let rating = ' SLOW'
     if (totalTime < 200) rating = '🔥 EXCELLENT'
-    else if (totalTime < 500) rating = '✅ GOOD'
+    else if (totalTime < 500) rating = ' GOOD'
     else if (totalTime < 1000) rating = '⚡ ACCEPTABLE'
-    
+
     console.log(`📊 Performance Rating:     ${rating} (${totalTime}ms)`)
     console.log('='.repeat(60) + '\n')
 
@@ -599,7 +599,7 @@ export async function POST(request: NextRequest) {
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined
     })
-    
+
     return NextResponse.json({
       error: 'Failed to submit test',
       message: error instanceof Error ? error.message : 'Lỗi khi nộp bài kiểm tra',
@@ -623,7 +623,7 @@ export async function GET(request: NextRequest) {
     }
 
     const db = await getDb('CTUT-TEST')
-    
+
     // Kiểm tra xem đã nộp bài chưa
     const submission = await db.collection('testAttempt').findOne({
       studentId: new ObjectId(studentId),

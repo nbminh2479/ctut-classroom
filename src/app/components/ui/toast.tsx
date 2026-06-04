@@ -39,23 +39,22 @@ export default function Toast({ message, type = 'info', duration = 3000, onClose
   const getIcon = () => {
     switch (type) {
       case 'success':
-        return '✅'
+        return ''
       case 'warning':
-        return '⚠️'
+        return ''
       case 'error':
         return '❌'
       default:
-        return 'ℹ️'
+        return ''
     }
   }
 
   if (!isVisible) return null
 
   return (
-    <div 
-      className={`fixed top-24 right-4 z-[9998] px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm transition-all duration-300 ${
-        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
-      } ${getToastStyles()}`}
+    <div
+      className={`fixed top-24 right-4 z-[9998] px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm transition-all duration-300 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+        } ${getToastStyles()}`}
       style={{
         backdropFilter: 'blur(10px)',
         WebkitBackdropFilter: 'blur(10px)',

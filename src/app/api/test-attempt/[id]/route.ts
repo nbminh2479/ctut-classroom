@@ -10,12 +10,12 @@ export async function POST(
   try {
     const { id: testId } = await params
     const body = await request.json()
-    const { 
-      studentId, 
-      studentName, 
-      answers, 
-      startTime, 
-      endTime, 
+    const {
+      studentId,
+      studentName,
+      answers,
+      startTime,
+      endTime,
       status,
       isRegistered = false,
       registeredUserId = null,
@@ -27,10 +27,10 @@ export async function POST(
     // Lấy device fingerprint từ client request
     const clientFingerprint = body.deviceFingerprint || ''
     const requestUserAgent = request.headers.get('User-Agent') || userAgent || ''
-    const requestIP = request.headers.get('X-Forwarded-For') || 
-                     request.headers.get('X-Real-IP') || 
-                     'unknown'
-    
+    const requestIP = request.headers.get('X-Forwarded-For') ||
+      request.headers.get('X-Real-IP') ||
+      'unknown'
+
     // Ưu tiên client fingerprint (browser-based) thay vì IP-based
     const deviceFingerprint = clientFingerprint || `${requestIP}_${requestUserAgent.substring(0, 100)}`
 
@@ -88,11 +88,11 @@ export async function POST(
       ]
     })
 
-    
+
 
     // Kiểm tra số lần làm bài đã hoàn thành (nếu maxAttempts = -1 thì không giới hạn)
     if (test.maxAttempts !== -1 && completedAttempts >= test.maxAttempts) {
-     
+
       return NextResponse.json(
         { message: 'Đã vượt quá số lần làm bài cho phép' },
         { status: 403 }
@@ -107,25 +107,25 @@ export async function POST(
     // *** FIX: CHỈ CHẤM ĐIỂM KHI CÓ ANSWERS, KHÔNG CHẤM KHI START TEST ***
     if (status === 'completed' && answers && answers.length > 0) {
       // Tính điểm dựa trên câu trả lời với hỗ trợ 3 loại câu hỏi
-     answers.forEach((answer: any, index: number) => {
+      answers.forEach((answer: any, index: number) => {
         const question = test.questions.find((q: any) => q._id.toString() === answer.questionId)
         if (question) {
           // *** UPDATED: HỖ TRỢ 3 LOẠI CÂU HỎI (1A, 2A, FORM) ***
           const questionType = question.questionType || question.type || '1A' // Fallback to 1A
-          
+
           console.log(`- Chấm câu ${index + 1}:`, questionType, question.questionText?.substring(0, 50) + '...')
-          
+
           if (questionType === '1A') {
             // Type 1A: Trắc nghiệm 1 đáp án đúng
             const correctAnswer = question.correctAnswer
             if (correctAnswer && answer.selectedAnswer) {
               const normalizedCorrect = String(correctAnswer).trim().toLowerCase()
               const normalizedSelected = String(answer.selectedAnswer).trim().toLowerCase()
-              
+
               console.log(`  + 1A: "${normalizedSelected}" vs "${normalizedCorrect}"`)
               if (normalizedSelected === normalizedCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG')
+                console.log('   ĐÚNG')
               } else {
                 console.log('  ❌ SAI')
               }
@@ -135,24 +135,24 @@ export async function POST(
             const correctAnswer1 = question.correctAnswer
             const correctAnswer2 = question.correctAnswer2
             const selectedAnswers = Array.isArray(answer.selectedAnswer) ? answer.selectedAnswer : [answer.selectedAnswer]
-            
+
             console.log(`  + 2A: Selected [${selectedAnswers.join(', ')}] vs Correct ["${correctAnswer1}", "${correctAnswer2}"]`)
-            
+
             if (correctAnswer1 && correctAnswer2 && selectedAnswers.length === 2) {
               const normalizedCorrect1 = String(correctAnswer1).trim().toLowerCase()
               const normalizedCorrect2 = String(correctAnswer2).trim().toLowerCase()
               const normalizedSelected1 = String(selectedAnswers[0]).trim().toLowerCase()
               const normalizedSelected2 = String(selectedAnswers[1]).trim().toLowerCase()
-              
+
               // Kiểm tra cả 2 đáp án đúng (có thể theo thứ tự khác nhau)
               const isCorrect = (
                 (normalizedSelected1 === normalizedCorrect1 && normalizedSelected2 === normalizedCorrect2) ||
                 (normalizedSelected1 === normalizedCorrect2 && normalizedSelected2 === normalizedCorrect1)
               )
-              
+
               if (isCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG (cả 2 đáp án)')
+                console.log('   ĐÚNG (cả 2 đáp án)')
               } else {
                 console.log('  ❌ SAI (thiếu hoặc sai đáp án)')
               }
@@ -165,22 +165,22 @@ export async function POST(
             if (correctAnswer && answer.selectedAnswer) {
               const normalizedCorrect = String(correctAnswer).trim().toLowerCase()
               const normalizedSelected = String(answer.selectedAnswer).trim().toLowerCase()
-              
+
               console.log(`  + Form: "${normalizedSelected}" vs "${normalizedCorrect}"`)
               // Có thể thêm logic fuzzy matching hoặc keyword matching cho form
               if (normalizedSelected === normalizedCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG')
+                console.log('   ĐÚNG')
               } else {
                 console.log('  ❌ SAI')
               }
             }
           } else {
-            console.log(`  ⚠️ Unknown question type: ${questionType}`)
+            console.log(`   Unknown question type: ${questionType}`)
           }
         }
       })
-      
+
       // Tính điểm theo thang 10 
       score = Math.round((correctAnswers / test.totalQuestions) * 10 * 10) / 10  // Làm tròn 1 chữ số thập phân
       isSubmitted = true
@@ -211,7 +211,7 @@ export async function POST(
 
     const result = await testAttemptsCollection.insertOne(attemptData)
 
-    console.log('✅ Attempt saved successfully:')
+    console.log(' Attempt saved successfully:')
     console.log('- Attempt ID:', result.insertedId)
     return NextResponse.json({
       message: 'Lưu bài làm thành công',
@@ -292,14 +292,14 @@ export async function PUT(
     // Lấy device fingerprint từ client request
     const clientFingerprint = body.clientDeviceFingerprint || deviceFingerprint || ''
     const requestUserAgent = request.headers.get('User-Agent') || ''
-    const requestIP = request.headers.get('X-Forwarded-For') || 
-                     request.headers.get('X-Real-IP') || 
-                     '::1'
-    
+    const requestIP = request.headers.get('X-Forwarded-For') ||
+      request.headers.get('X-Real-IP') ||
+      '::1'
+
     // Ưu tiên client fingerprint (browser-based) thay vì IP-based
     const finalDeviceFingerprint = clientFingerprint || `${requestIP}_${requestUserAgent.substring(0, 100)}`
 
-   
+
     if (!ObjectId.isValid(testId) || !ObjectId.isValid(attemptId)) {
       return NextResponse.json(
         { message: 'ID không hợp lệ' },
@@ -327,26 +327,26 @@ export async function PUT(
       // *** FIX: SỬ DỤNG SHUFFLED QUESTIONS NẾU CÓ, FALLBACK VỀ TEST.QUESTIONS ***
       const questionsToUse = shuffledQuestions && shuffledQuestions.length > 0 ? shuffledQuestions : test.questions
       console.log('- Sử dụng questions từ:', shuffledQuestions && shuffledQuestions.length > 0 ? 'shuffled (client)' : 'test gốc')
-      
+
       answers.forEach((answer: any, index: number) => {
         const question = questionsToUse.find((q: any) => q._id.toString() === answer.questionId)
         if (question) {
           // *** UPDATED: HỖ TRỢ 3 LOẠI CÂU HỎI (1A, 2A, FORM) ***
           const questionType = question.questionType || question.type || '1A' // Fallback to 1A
-          
+
           console.log(`- Chấm câu ${index + 1}:`, questionType, question.questionText?.substring(0, 50) + '...')
-          
+
           if (questionType === '1A') {
             // Type 1A: Trắc nghiệm 1 đáp án đúng
             const correctAnswer = question.correctAnswer
             if (correctAnswer && answer.selectedAnswer) {
               const normalizedCorrect = String(correctAnswer).trim().toLowerCase()
               const normalizedSelected = String(answer.selectedAnswer).trim().toLowerCase()
-              
+
               console.log(`  + 1A: "${normalizedSelected}" vs "${normalizedCorrect}"`)
               if (normalizedSelected === normalizedCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG')
+                console.log('   ĐÚNG')
               } else {
                 console.log('  ❌ SAI')
               }
@@ -356,24 +356,24 @@ export async function PUT(
             const correctAnswer1 = question.correctAnswer
             const correctAnswer2 = question.correctAnswer2
             const selectedAnswers = Array.isArray(answer.selectedAnswer) ? answer.selectedAnswer : [answer.selectedAnswer]
-            
+
             console.log(`  + 2A: Selected [${selectedAnswers.join(', ')}] vs Correct ["${correctAnswer1}", "${correctAnswer2}"]`)
-            
+
             if (correctAnswer1 && correctAnswer2 && selectedAnswers.length === 2) {
               const normalizedCorrect1 = String(correctAnswer1).trim().toLowerCase()
               const normalizedCorrect2 = String(correctAnswer2).trim().toLowerCase()
               const normalizedSelected1 = String(selectedAnswers[0]).trim().toLowerCase()
               const normalizedSelected2 = String(selectedAnswers[1]).trim().toLowerCase()
-              
+
               // Kiểm tra cả 2 đáp án đúng (có thể theo thứ tự khác nhau)
               const isCorrect = (
                 (normalizedSelected1 === normalizedCorrect1 && normalizedSelected2 === normalizedCorrect2) ||
                 (normalizedSelected1 === normalizedCorrect2 && normalizedSelected2 === normalizedCorrect1)
               )
-              
+
               if (isCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG (cả 2 đáp án)')
+                console.log('   ĐÚNG (cả 2 đáp án)')
               } else {
                 console.log('  ❌ SAI (thiếu hoặc sai đáp án)')
               }
@@ -386,26 +386,26 @@ export async function PUT(
             if (correctAnswer && answer.selectedAnswer) {
               const normalizedCorrect = String(correctAnswer).trim().toLowerCase()
               const normalizedSelected = String(answer.selectedAnswer).trim().toLowerCase()
-              
+
               console.log(`  + Form: "${normalizedSelected}" vs "${normalizedCorrect}"`)
               // Có thể thêm logic fuzzy matching hoặc keyword matching cho form
               if (normalizedSelected === normalizedCorrect) {
                 correctAnswers += 1
-                console.log('  ✅ ĐÚNG')
+                console.log('   ĐÚNG')
               } else {
                 console.log('  ❌ SAI')
               }
             }
           } else {
-            console.log(`  ⚠️ Unknown question type: ${questionType}`)
+            console.log(`   Unknown question type: ${questionType}`)
           }
         } else {
           console.log(`❌ Không tìm thấy câu hỏi với ID: ${answer.questionId}`)
         }
       })
-      
+
       score = Math.round((correctAnswers / test.totalQuestions) * 10 * 10) / 10  // Thang điểm 10
-    
+
     }
 
     const updateData = {

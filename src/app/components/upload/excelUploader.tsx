@@ -21,10 +21,10 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
   // Parse correct answers với [#] separator
   const parseCorrectAnswers = (correctAnswerRaw: string, questionType: string): string | string[] => {
     if (!correctAnswerRaw) return questionType === 'Writing' ? '' : (questionType === '2A' ? [] : '')
-    
+
     // Split by [#] để lấy multiple answers
     const answers = correctAnswerRaw.split('[#]').map(ans => ans.trim()).filter(ans => ans !== '')
-    
+
     if (questionType === '2A') {
       // 2A type - return array of correct answers
       return answers.length > 1 ? answers : [answers[0] || '']
@@ -43,7 +43,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
   // Determine question type từ data
   const determineQuestionType = (row: Record<string, unknown>): string => {
     const typeFromColumn = String(row['Type'] || '').trim().toUpperCase()
-    
+
     // Explicit type từ cột Type
     if (typeFromColumn === '1A' || typeFromColumn === 'SINGLE') return '1A'
     if (typeFromColumn === '2A' || typeFromColumn === 'MULTIPLE') return '2A'
@@ -53,7 +53,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
     // Auto-detect nếu không có Type column
     const hasAnswerColumns = row['Answer1'] || row['Answer2'] || row['Answer3'] || row['Answer4']
     const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
-    
+
     // Nếu không có answer columns => Form hoặc Writing
     if (!hasAnswerColumns) {
       // Nếu không có correctAnswer => Writing (tự luận)
@@ -61,7 +61,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
       // Nếu có correctAnswer => Form (điền khuyết)
       return 'Form'
     }
-    
+
     // Có answer columns, check multiple answers
     if (correctAnswerRaw.includes('[#]')) {
       const answers = correctAnswerRaw.split('[#]').filter(ans => ans.trim() !== '')
@@ -100,7 +100,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
         const questionType = determineQuestionType(row)
         const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
         const image = String(row['Image'] || '').trim() || undefined
-        
+
         let answers: string[] = []
         let correctAnswer: string | string[]
         let formAnswer: string | undefined
@@ -152,18 +152,18 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
       setUploadedQuestions(result)
       setQuestions(result)
       setError(null)
-      
+
       // Notify parent component if callback provided
       if (onQuestionsUpdate) {
         onQuestionsUpdate(result)
       }
-      
-      console.log(`✅ Đã tải thành công ${result.length} câu hỏi:`)
+
+      console.log(` Đã tải thành công ${result.length} câu hỏi:`)
       console.log(`   - 1A: ${result.filter(q => q.questionType === '1A').length} câu`)
       console.log(`   - 2A: ${result.filter(q => q.questionType === '2A').length} câu`)
       console.log(`   - Form: ${result.filter(q => q.questionType === 'Form').length} câu`)
       console.log(`   - Writing: ${result.filter(q => q.questionType === 'Writing').length} câu`)
-      
+
     } catch (err: unknown) {
       if (err instanceof Error) {
         console.error('Excel parsing error:', err)
@@ -232,7 +232,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
 
       {/* Display uploaded questions using unified accordion */}
       {uploadedQuestions.length > 0 && !loading && !error && (
-        <QuestionDisplayAccordion 
+        <QuestionDisplayAccordion
           questions={uploadedQuestions}
           onEdit={(updatedQuestions: Question[]) => {
             setUploadedQuestions(updatedQuestions)

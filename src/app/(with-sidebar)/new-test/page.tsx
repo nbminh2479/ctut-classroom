@@ -18,35 +18,21 @@ function NewTestContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
-  if (authLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-500">Đang tải...</div>
-      </div>
-    )
-  }
-
-  if (user && user.role !== 'teacher') {
-    if (typeof window !== 'undefined') {
-      window.location.replace('/not-found');
-    }
-    return null;
-  }
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
   const [currentStep, setCurrentStep] = useState<'upload' | 'points' | 'config'>('upload')
   const [useSimpleConfig, setUseSimpleConfig] = useState(true)
   const [showTestLinkModal, setShowTestLinkModal] = useState(false)
-  const [createdTest, setCreatedTest] = useState<{testId: string, password: string, title: string} | null>(null)
+  const [createdTest, setCreatedTest] = useState<{ testId: string, password: string, title: string } | null>(null)
   const [configType, setConfigType] = useState<'simple' | 'advanced'>('simple')
   const [hasWritingQuestions, setHasWritingQuestions] = useState(false)
   const [showConfigSelection, setShowConfigSelection] = useState(true)
-  
+
   // State for classification modal when loading from question set
   const [showClassificationFromQuestionSet, setShowClassificationFromQuestionSet] = useState(false)
   const [questionSetData, setQuestionSetData] = useState<Question[] | null>(null)
-  
+
   // Classroom context
   const [classroomContext, setClassroomContext] = useState<{
     classroomId: string | null
@@ -73,19 +59,19 @@ function NewTestContent() {
   useEffect(() => {
     const classroomId = searchParams.get('classroomId')
     const classroomName = searchParams.get('classroomName')
-    
+
     console.log('🔍 URL Params:', {
       classroomId,
       classroomName,
       hasClassroomId: !!classroomId
     })
-    
+
     if (classroomId) {
       const newContext = {
         classroomId,
         classroomName: classroomName ? decodeURIComponent(classroomName) : null
       }
-      console.log('✅ Setting classroomContext from URL:', newContext)
+      console.log('Setting classroomContext from URL:', newContext)
       setClassroomContext(newContext)
       // Save to sessionStorage as backup
       sessionStorage.setItem('classroomContext', JSON.stringify(newContext))
@@ -95,13 +81,13 @@ function NewTestContent() {
       if (savedContext) {
         try {
           const parsedContext = JSON.parse(savedContext)
-          console.log('✅ Restoring classroomContext from sessionStorage:', parsedContext)
+          console.log(' Restoring classroomContext from sessionStorage:', parsedContext)
           setClassroomContext(parsedContext)
         } catch (error) {
           console.error('Failed to parse saved classroomContext:', error)
         }
       } else {
-        console.log('⚠️ No classroomId in URL params or sessionStorage')
+        console.log(' No classroomId in URL params or sessionStorage')
       }
     }
   }, [searchParams])
@@ -116,7 +102,7 @@ function NewTestContent() {
           // Store questions and show classification modal
           setQuestionSetData(questionSet.questions)
           setShowClassificationFromQuestionSet(true)
-          
+
           // Clear sessionStorage after loading
           sessionStorage.removeItem('selectedQuestionSet')
         }
@@ -131,19 +117,19 @@ function NewTestContent() {
     const questionsWithPoints = sessionStorage.getItem('questionsWithPoints')
     const step = searchParams.get('step')
     const savedConfigType = searchParams.get('configType')
-    
+
     if (questionsWithPoints && step === 'config') {
       try {
         const questions = JSON.parse(questionsWithPoints)
         setUploadedQuestions(questions)
         setCurrentStep('config')
-        
+
         if (savedConfigType) {
           setConfigType(savedConfigType as 'simple' | 'advanced')
           setUseSimpleConfig(savedConfigType === 'simple')
           setShowConfigSelection(savedConfigType === 'advanced')
         }
-        
+
         // Clear sessionStorage
         sessionStorage.removeItem('questionsWithPoints')
       } catch (error) {
@@ -154,26 +140,26 @@ function NewTestContent() {
 
   const handleQuestionsUploaded = (questions: Question[], configType: 'simple' | 'advanced', hasWritingQuestions: boolean) => {
     setUploadedQuestions(questions)
-    
+
     // Set config info
     setConfigType(configType)
     setHasWritingQuestions(hasWritingQuestions)
-    
+
     // Check if need to show point distribution for WRITING/FORM questions
-    const needsPointDistribution = questions.some(q => 
+    const needsPointDistribution = questions.some(q =>
       q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM'
     )
-    
+
     if (needsPointDistribution) {
       // Navigate to point distribution page
       sessionStorage.setItem('questionsForPointDistribution', JSON.stringify(questions))
       sessionStorage.setItem('configType', configType)
-      
+
       // Preserve classroomContext in sessionStorage
       if (classroomContext?.classroomId) {
         sessionStorage.setItem('classroomContext', JSON.stringify(classroomContext))
       }
-      
+
       // Preserve classroomId in URL params
       const params = new URLSearchParams()
       if (classroomContext?.classroomId) {
@@ -182,18 +168,18 @@ function NewTestContent() {
           params.set('classroomName', classroomContext.classroomName)
         }
       }
-      
-      const url = params.toString() 
+
+      const url = params.toString()
         ? `/new-test/point-distribution?${params.toString()}`
         : '/new-test/point-distribution'
-      
+
       console.log('🔍 Navigating to point-distribution with classroomId:', classroomContext?.classroomId)
       router.push(url)
     } else {
       // No WRITING/FORM questions, go straight to config
       setCurrentStep('config')
     }
-    
+
     // If skipped classification (simple), hide selection UI and go straight to simple config
     if (configType === 'simple') {
       setUseSimpleConfig(true)
@@ -203,7 +189,7 @@ function NewTestContent() {
       setUseSimpleConfig(false)
       setShowConfigSelection(true)
     }
-    
+
     console.log('Questions uploaded:', {
       count: questions.length,
       configType,
@@ -248,9 +234,9 @@ function NewTestContent() {
       alert('Vui lòng đăng nhập để tạo bài kiểm tra')
       return
     }
-    
+
     const userId = user.id || (user as any)._id?.toString()
-    
+
     if (!userId) {
       alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
       return
@@ -288,16 +274,16 @@ function NewTestContent() {
           title: config.title
         })
         setShowTestLinkModal(true)
-        
+
         // Reset form
         setUploadedQuestions([])
         setCurrentStep('upload')
-        
+
         // Clear sessionStorage
         sessionStorage.removeItem('classroomContext')
         sessionStorage.removeItem('questionsForPointDistribution')
         sessionStorage.removeItem('configType')
-        
+
         // If created from classroom context, redirect back after showing success
         if (classroomContext && classroomContext.classroomId) {
           setTimeout(() => {
@@ -319,9 +305,9 @@ function NewTestContent() {
       alert('Vui lòng đăng nhập để tạo bài kiểm tra')
       return
     }
-    
+
     const userId = user.id || (user as any)._id?.toString()
-    
+
     if (!userId) {
       alert('Lỗi: Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.')
       return
@@ -359,16 +345,16 @@ function NewTestContent() {
           title: config.title
         })
         setShowTestLinkModal(true)
-        
+
         // Reset form
         setUploadedQuestions([])
         setCurrentStep('upload')
-        
+
         // Clear sessionStorage
         sessionStorage.removeItem('classroomContext')
         sessionStorage.removeItem('questionsForPointDistribution')
         sessionStorage.removeItem('configType')
-        
+
         // If created from classroom context, redirect back after showing success
         if (classroomContext && classroomContext.classroomId) {
           setTimeout(() => {
@@ -383,6 +369,21 @@ function NewTestContent() {
       console.error('Error saving test:', error)
       alert('Có lỗi xảy ra khi tạo bài kiểm tra')
     }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'teacher') {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/not-found');
+    }
+    return null;
   }
 
   return (
@@ -415,7 +416,7 @@ function NewTestContent() {
                 Tạo bài kiểm tra
               </h1>
               <p className='text-lg text-gray-600'>
-                {user 
+                {user
                   ? 'Tạo bài kiểm tra nhanh chóng với cấu hình đơn giản hoặc nâng cao'
                   : 'Vui lòng đăng nhập để tạo bài kiểm tra'
                 }
@@ -440,7 +441,7 @@ function NewTestContent() {
                   className="group bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-4 rounded-2xl font-semibold transition-all duration-300 shadow-xl hover:shadow-2xl transform hover:scale-105 flex items-center space-x-3"
                 >
                   <MdCloudUpload size={24} className="group-hover:scale-110 transition-transform" />
-                  <span>📁 Tải lên file câu hỏi</span>
+                  <span> Tải lên file câu hỏi</span>
                 </button>
 
                 <div className="text-center text-gray-500 max-w-md">
@@ -454,12 +455,12 @@ function NewTestContent() {
                   <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 w-full max-w-2xl">
                     <div className="text-center">
                       <h3 className="text-xl font-bold text-gray-800 mb-2">
-                        ✅ Đã tải lên thành công
+                        Đã tải lên thành công
                       </h3>
                       <p className="text-gray-600 mb-4">
                         {uploadedQuestions.length} câu hỏi đã được phân loại và sẵn sàng tạo bài kiểm tra
                       </p>
-                      
+
                       {/* Questions Stats */}
                       <div className="grid grid-cols-3 gap-4 mt-4">
                         <div className="bg-green-100 rounded-xl p-3">
@@ -522,7 +523,7 @@ function NewTestContent() {
                   >
                     ← Quay lại
                   </button>
-                  
+
                   <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 w-full max-w-4xl mx-auto">
                     <div className="text-center mb-6">
                       <h3 className="text-xl font-bold text-gray-800 mb-2">
@@ -538,21 +539,19 @@ function NewTestContent() {
                       <div className="flex justify-center space-x-4 mb-6">
                         <button
                           onClick={() => setUseSimpleConfig(true)}
-                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                            useSimpleConfig
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                          }`}
+                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${useSimpleConfig
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                            }`}
                         >
                           Cấu hình đơn giản
                         </button>
                         <button
                           onClick={() => setUseSimpleConfig(false)}
-                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                            !useSimpleConfig
-                              ? 'bg-purple-600 text-white'
-                              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                          }`}
+                          className={`px-6 py-3 rounded-lg font-medium transition-colors ${!useSimpleConfig
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                            }`}
                         >
                           Cấu hình nâng cao
                         </button>
@@ -574,11 +573,11 @@ function NewTestContent() {
                     {hasWritingQuestions && (
                       <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
                         <div className="flex items-start space-x-3">
-                          <span className="text-amber-500 text-xl">⚠️</span>
+                          <span className="text-amber-500 text-xl"></span>
                           <div>
                             <p className="text-amber-800 font-medium">Phát hiện câu hỏi tự luận</p>
                             <p className="text-amber-700 text-sm mt-1">
-                              Bài kiểm tra này có câu hỏi tự luận, chức năng tự chấm điểm sẽ được tự động tắt. 
+                              Bài kiểm tra này có câu hỏi tự luận, chức năng tự chấm điểm sẽ được tự động tắt.
                               Bạn sẽ cần chấm điểm thủ công cho các câu tự luận.
                             </p>
                           </div>

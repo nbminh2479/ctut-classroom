@@ -38,17 +38,17 @@ export default function AdminClassroomsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
   const [classroomsPerPage] = useState(9)
-  
+
   // Modal states
   const [showDetailModal, setShowDetailModal] = useState(false)
   const [selectedClassroom, setSelectedClassroom] = useState<Classroom | null>(null)
   const [students, setStudents] = useState<Student[]>([])
   const [loadingStudents, setLoadingStudents] = useState(false)
-  
+
   // Modal states
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -68,23 +68,23 @@ export default function AdminClassroomsPage() {
     try {
       setLoading(true)
       setError(null)
-      
+
       const response = await fetch('/api/classroom')
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch classrooms')
       }
-      
+
       const data = await response.json()
       // API returns { classrooms: [...] }
       const classroomsList = data.classrooms || data
-      
+
       // Get additional stats for each classroom
       const classroomsWithStats = await Promise.all(
         (Array.isArray(classroomsList) ? classroomsList : []).map(async (classroom: any) => {
           // Count students
           const studentCount = classroom.students?.length || 0
-          
+
           // Count lessons
           let lessonCount = 0
           try {
@@ -96,7 +96,7 @@ export default function AdminClassroomsPage() {
           } catch (err) {
             console.error('Error fetching lessons:', err)
           }
-          
+
           // Count tests
           let testCount = 0
           try {
@@ -108,7 +108,7 @@ export default function AdminClassroomsPage() {
           } catch (err) {
             console.error('Error fetching tests:', err)
           }
-          
+
           return {
             ...classroom,
             studentCount,
@@ -117,7 +117,7 @@ export default function AdminClassroomsPage() {
           }
         })
       )
-      
+
       setClassrooms(classroomsWithStats)
     } catch (error) {
       console.error('Error fetching classrooms:', error)
@@ -133,11 +133,11 @@ export default function AdminClassroomsPage() {
     try {
       setLoadingStudents(true)
       const response = await fetch(`/api/classroom/${classroomId}/students`)
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch students')
       }
-      
+
       const data = await response.json()
       setStudents(data.students || [])
     } catch (error) {
@@ -186,14 +186,14 @@ export default function AdminClassroomsPage() {
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
     const url = URL.createObjectURL(blob)
-    
+
     link.setAttribute('href', url)
     link.setAttribute('download', `danh-sach-hoc-sinh-${selectedClassroom?.name || 'lop-hoc'}.csv`)
     link.style.visibility = 'hidden'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    
+
     setModal({
       isOpen: true,
       type: 'success',
@@ -267,13 +267,13 @@ export default function AdminClassroomsPage() {
 
   const filteredClassrooms = classrooms.filter(classroom => {
     const matchesSearch = classroom.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         classroom.teacherName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         classroom.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      classroom.teacherName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      classroom.description?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesYear = yearFilter === 'all' || classroom.academicYear === yearFilter
-    const matchesStatus = statusFilter === 'all' || 
-                         (statusFilter === 'active' && classroom.isActive) ||
-                         (statusFilter === 'inactive' && !classroom.isActive)
-    
+    const matchesStatus = statusFilter === 'all' ||
+      (statusFilter === 'active' && classroom.isActive) ||
+      (statusFilter === 'inactive' && !classroom.isActive)
+
     return matchesSearch && matchesYear && matchesStatus
   })
 
@@ -286,7 +286,7 @@ export default function AdminClassroomsPage() {
   if (loading) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
@@ -304,15 +304,15 @@ export default function AdminClassroomsPage() {
   if (error) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
-              <div className="text-red-600 mb-4">⚠️</div>
+              <div className="text-red-600 mb-4"></div>
               <p className="text-red-600">{error}</p>
-              <button 
+              <button
                 onClick={fetchClassrooms}
                 className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
@@ -327,7 +327,7 @@ export default function AdminClassroomsPage() {
 
   return (
     <div className="h-screen flex">
-      <main className={isMobile 
+      <main className={isMobile
         ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
         : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
       }>
@@ -352,7 +352,7 @@ export default function AdminClassroomsPage() {
                 />
               </div>
             </div>
-            
+
             <div>
               <select
                 value={yearFilter}
@@ -430,11 +430,10 @@ export default function AdminClassroomsPage() {
                       </div>
                     </div>
                   </div>
-                  <div className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    classroom.isActive 
-                      ? 'bg-green-100 text-green-800' 
+                  <div className={`px-3 py-1 rounded-full text-xs font-medium ${classroom.isActive
+                      ? 'bg-green-100 text-green-800'
                       : 'bg-gray-100 text-gray-800'
-                  }`}>
+                    }`}>
                     {classroom.isActive ? 'Hoạt động' : 'Không hoạt động'}
                   </div>
                 </div>
@@ -553,9 +552,9 @@ export default function AdminClassroomsPage() {
                     ‹
                   </button>
                   {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(page => 
-                      page === 1 || 
-                      page === totalPages || 
+                    .filter(page =>
+                      page === 1 ||
+                      page === totalPages ||
                       (page >= currentPage - 2 && page <= currentPage + 2)
                     )
                     .map((page, idx, arr) => (
@@ -567,11 +566,10 @@ export default function AdminClassroomsPage() {
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
-                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                            currentPage === page
+                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
                               ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
                               : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                          }`}
+                            }`}
                         >
                           {page}
                         </button>
@@ -625,11 +623,10 @@ export default function AdminClassroomsPage() {
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-gray-600">Trạng thái:</span>
-                    <span className={`ml-2 px-2 py-1 rounded-full text-xs font-medium ${
-                      selectedClassroom.isActive 
-                        ? 'bg-green-100 text-green-800' 
+                    <span className={`ml-2 px-2 py-1 rounded-full text-xs font-medium ${selectedClassroom.isActive
+                        ? 'bg-green-100 text-green-800'
                         : 'bg-gray-100 text-gray-800'
-                    }`}>
+                      }`}>
                       {selectedClassroom.isActive ? 'Hoạt động' : 'Không hoạt động'}
                     </span>
                   </div>
@@ -666,7 +663,7 @@ export default function AdminClassroomsPage() {
                     </button>
                   )}
                 </div>
-                
+
                 {loadingStudents ? (
                   <div className="text-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
@@ -684,11 +681,10 @@ export default function AdminClassroomsPage() {
                             <p className="text-sm text-gray-600">{student.email}</p>
                           </div>
                         </div>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          student.status === 'active' 
-                            ? 'bg-green-100 text-green-700' 
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${student.status === 'active'
+                            ? 'bg-green-100 text-green-700'
                             : 'bg-gray-100 text-gray-700'
-                        }`}>
+                          }`}>
                           {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
                         </span>
                       </div>

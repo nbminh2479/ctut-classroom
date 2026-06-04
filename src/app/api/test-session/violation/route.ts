@@ -46,8 +46,8 @@ export async function POST(request: NextRequest) {
 
     const updateResult = await db.collection('test_restore').updateOne(
       { _id: session._id },
-      { 
-        $set: { 
+      {
+        $set: {
           violations: updatedViolations,
           violationCount: violationCount,
           lastViolationTime: new Date(timestamp)
@@ -66,14 +66,14 @@ export async function POST(request: NextRequest) {
     if (violationCount >= 3) {
       await db.collection('test_restore').updateOne(
         { _id: session._id },
-        { 
-          $set: { 
+        {
+          $set: {
             shouldAutoSubmit: true,
             autoSubmitReason: 'MAX_VIOLATIONS_REACHED'
           }
         }
       )
-      console.log('🚨 Auto-submit flag set for session:', sessionId)
+      console.log(' Auto-submit flag set for session:', sessionId)
     }
 
     return NextResponse.json({

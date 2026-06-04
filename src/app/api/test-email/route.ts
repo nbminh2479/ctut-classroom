@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
           </div>
           
           <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-            <h2 style="color: #333; margin: 0 0 20px 0;">Email Test Thành Công! ✅</h2>
+            <h2 style="color: #333; margin: 0 0 20px 0;">Email Test Thành Công! </h2>
             
             <p style="color: #666; line-height: 1.6; margin: 0 0 20px 0;">
               Chúc mừng! Hệ thống gửi email của CTUT classroom đã hoạt động bình thường. 
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
             
             <div style="background: #d4edda; border: 1px solid #c3e6cb; border-radius: 6px; padding: 15px; margin: 20px 0;">
               <p style="margin: 0; color: #155724; font-size: 14px;">
-                ✅ <strong>Hệ thống email đã sẵn sàng!</strong>
+                 <strong>Hệ thống email đã sẵn sàng!</strong>
                 <br>Email verification cho profile update và change password đã được kích hoạt.
               </p>
             </div>
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Test email error:', error)
     return NextResponse.json(
-      { 
+      {
         message: 'Không thể gửi email test: ' + (error instanceof Error ? error.message : String(error))
       },
       { status: 500 }

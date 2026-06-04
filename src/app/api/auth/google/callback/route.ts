@@ -30,11 +30,11 @@ export async function GET(request: NextRequest) {
     console.log('Exchanging code for tokens...');
     // Exchange code for tokens
     const tokens = await getTokensFromCode(code);
-    console.log('Tokens received:', { 
+    console.log('Tokens received:', {
       access_token: tokens.access_token ? 'present' : 'missing',
-      refresh_token: tokens.refresh_token ? 'present' : 'missing' 
+      refresh_token: tokens.refresh_token ? 'present' : 'missing'
     });
-    
+
     // Get user info from Google to use as unique userId
     const oauth2Client = new (await import('googleapis')).google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -42,15 +42,15 @@ export async function GET(request: NextRequest) {
       'http://localhost:3000/api/auth/google/callback'
     );
     oauth2Client.setCredentials(tokens);
-    
+
     const oauth2 = (await import('googleapis')).google.oauth2({ version: 'v2', auth: oauth2Client });
     const userInfo = await oauth2.userinfo.get();
-    
+
     const userId = userInfo.data.id!; // Google user ID as unique identifier
     const userEmail = userInfo.data.email;
-    
+
     console.log('User info:', { userId, email: userEmail });
-    
+
     // Store tokens for this specific user
     setUserTokens(userId, tokens);
     saveTokensToFile(userId, tokens); // Also save to file for persistence
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
         </head>
         <body style="margin: 0; padding: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center;">
           <div style="text-align: center; padding: 40px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: white; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); max-width: 400px; margin: 20px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">✅</div>
+            <div style="font-size: 48px; margin-bottom: 16px;"></div>
             <h2 style="color: #22c55e; margin: 0 0 16px 0; font-size: 24px; font-weight: 600;">Kết nối thành công!</h2>
             <p style="color: #64748b; margin: 0 0 24px 0; font-size: 16px; line-height: 1.5;">
               Google Drive đã được kết nối với tài khoản của bạn.<br>
@@ -125,11 +125,11 @@ export async function GET(request: NextRequest) {
 
     // Set cookies
     response.headers.set('Set-Cookie', `google_user_id=${userId}; Path=/; HttpOnly; Max-Age=${30 * 24 * 60 * 60}; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
-    
+
     if (tokens.access_token) {
       response.headers.append('Set-Cookie', `google_access_token=${tokens.access_token}; Path=/; HttpOnly; Max-Age=3600; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
     }
-    
+
     if (tokens.refresh_token) {
       response.headers.append('Set-Cookie', `google_refresh_token=${tokens.refresh_token}; Path=/; HttpOnly; Max-Age=${30 * 24 * 60 * 60}; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
     }

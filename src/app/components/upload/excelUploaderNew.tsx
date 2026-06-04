@@ -21,10 +21,10 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
   // Parse correct answers với [#] separator
   const parseCorrectAnswers = (correctAnswerRaw: string, questionType: string): string | string[] => {
     if (!correctAnswerRaw) return ''
-    
+
     // Split by [#] để lấy multiple answers
     const answers = correctAnswerRaw.split('[#]').map(ans => ans.trim()).filter(ans => ans !== '')
-    
+
     if (questionType === '2A') {
       // 2A type - return array of correct answers
       return answers.length > 1 ? answers : [answers[0] || '']
@@ -43,7 +43,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
     if (typeFromColumn) return typeFromColumn
 
     const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
-    
+
     // Check if có multiple answers (có [#] separator)
     if (correctAnswerRaw.includes('[#]')) {
       const answers = correctAnswerRaw.split('[#]').filter(ans => ans.trim() !== '')
@@ -85,7 +85,7 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
 
         const questionType = determineQuestionType(row)
         const correctAnswerRaw = String(row['CorrectAnswer'] || '').trim()
-        
+
         let answers: string[] = []
         let correctAnswer: string | string[]
 
@@ -130,17 +130,17 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
       setUploadedQuestions(result)
       setQuestions(result)
       setError(null)
-      
+
       // Notify parent component if callback provided
       if (onQuestionsUpdate) {
         onQuestionsUpdate(result)
       }
-      
-      console.log(`✅ Đã tải thành công ${result.length} câu hỏi:`)
+
+      console.log(` Đã tải thành công ${result.length} câu hỏi:`)
       console.log(`   - 1A: ${result.filter(q => q.questionType === '1A').length} câu`)
       console.log(`   - 2A: ${result.filter(q => q.questionType === '2A').length} câu`)
       console.log(`   - Form: ${result.filter(q => q.questionType === 'Form').length} câu`)
-      
+
     } catch (err: unknown) {
       if (err instanceof Error) {
         console.error('Excel parsing error:', err)
@@ -212,60 +212,60 @@ export default function ExcelUploader({ setQuestions, currentQuestions = [], onQ
             <span className="text-2xl mr-2">📋</span>
             Hướng dẫn định dạng Excel
           </h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* 1A Format */}
-          <div className="bg-orange-50 rounded-lg p-4 border border-orange-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">1A</span>
-              <h4 className="font-semibold text-orange-800">Một đáp án đúng</h4>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* 1A Format */}
+            <div className="bg-orange-50 rounded-lg p-4 border border-orange-200">
+              <div className="flex items-center mb-3">
+                <span className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">1A</span>
+                <h4 className="font-semibold text-orange-800">Một đáp án đúng</h4>
+              </div>
+              <ul className="text-sm text-orange-700 space-y-1">
+                <li>• Answer1-4: Các lựa chọn</li>
+                <li>• CorrectAnswer: Đáp án đúng</li>
+                <li className="font-medium">VD: "Hà Nội"</li>
+              </ul>
             </div>
-            <ul className="text-sm text-orange-700 space-y-1">
-              <li>• Answer1-4: Các lựa chọn</li>
-              <li>• CorrectAnswer: Đáp án đúng</li>
-              <li className="font-medium">VD: "Hà Nội"</li>
-            </ul>
+
+            {/* 2A Format */}
+            <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
+              <div className="flex items-center mb-3">
+                <span className="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">2A</span>
+                <h4 className="font-semibold text-purple-800">Nhiều đáp án đúng</h4>
+              </div>
+              <ul className="text-sm text-purple-700 space-y-1">
+                <li>• Answer1-4: Các lựa chọn</li>
+                <li>• CorrectAnswer: Phân tách bằng [#]</li>
+                <li className="font-medium">VD: "2+8[#]6+4"</li>
+              </ul>
+            </div>
+
+            {/* Form Format */}
+            <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+              <div className="flex items-center mb-3">
+                <span className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-3">Form</span>
+                <h4 className="font-semibold text-green-800">Điền khuyết</h4>
+              </div>
+              <ul className="text-sm text-green-700 space-y-1">
+                <li>• Không cần Answer1-4</li>
+                <li>• CorrectAnswer: Phân tách bằng [#]</li>
+                <li className="font-medium">VD: "34[#]Ba mười bốn"</li>
+              </ul>
+            </div>
           </div>
 
-          {/* 2A Format */}
-          <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">2A</span>
-              <h4 className="font-semibold text-purple-800">Nhiều đáp án đúng</h4>
-            </div>
-            <ul className="text-sm text-purple-700 space-y-1">
-              <li>• Answer1-4: Các lựa chọn</li>
-              <li>• CorrectAnswer: Phân tách bằng [#]</li>
-              <li className="font-medium">VD: "2+8[#]6+4"</li>
-            </ul>
+          <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-blue-800">
+              <strong>💡 Mẹo:</strong> Tự động phát hiện loại câu hỏi dựa trên dữ liệu.
+              Sử dụng cột "Type" để chỉ định rõ ràng (1A/2A/Form).
+            </p>
           </div>
-
-          {/* Form Format */}
-          <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-            <div className="flex items-center mb-3">
-              <span className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-3">Form</span>
-              <h4 className="font-semibold text-green-800">Điền khuyết</h4>
-            </div>
-            <ul className="text-sm text-green-700 space-y-1">
-              <li>• Không cần Answer1-4</li>
-              <li>• CorrectAnswer: Phân tách bằng [#]</li>
-              <li className="font-medium">VD: "34[#]Ba mười bốn"</li>
-            </ul>
-          </div>
-        </div>
-        
-        <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
-            <strong>💡 Mẹo:</strong> Tự động phát hiện loại câu hỏi dựa trên dữ liệu. 
-            Sử dụng cột "Type" để chỉ định rõ ràng (1A/2A/Form).
-          </p>
-        </div>
         </div>
       )}
 
       {/* Display uploaded questions using unified accordion */}
       {uploadedQuestions.length > 0 && !loading && !error && (
-        <QuestionDisplayAccordion 
+        <QuestionDisplayAccordion
           questions={uploadedQuestions}
           onEdit={(updatedQuestions: Question[]) => {
             setUploadedQuestions(updatedQuestions)

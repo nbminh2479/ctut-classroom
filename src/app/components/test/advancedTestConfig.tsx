@@ -609,7 +609,7 @@ export default function AdvancedTestConfig({
                   Hiển thị kết quả ngay (Tự chấm điểm)
                   {hasWritingQuestions && (
                     <span className="block text-xs text-amber-600 mt-1">
-                      ⚠️ Đã tắt do có câu hỏi tự luận
+                      Đã tắt do có câu hỏi tự luận
                     </span>
                   )}
                 </span>

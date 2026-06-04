@@ -31,7 +31,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
   // Handle main question image upload
   const handleQuestionImageUpload = (file: File) => {
     if (!editingQuestion) return
-    
+
     const reader = new FileReader()
     reader.onload = (e) => {
       const base64 = e.target?.result as string
@@ -43,7 +43,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
   // Handle image upload for answer
   const handleImageUpload = async (file: File, answerIndex: number) => {
     if (!editingQuestion) return
-    
+
     try {
       // Upload to GridFS instead of using base64
       const formData = new FormData()
@@ -62,18 +62,18 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
         const result = await response.json()
         const gridfsUrl = `/api/images/${result.data.fileId}`
         const currentText = getAnswerText(editingQuestion.answer[answerIndex] || '')
-        
+
         // Create new answer with GridFS image URL
         const newAnswer = `<img src="${gridfsUrl}" style="max-width:100px;max-height:100px;" alt="Answer Image" /> ${currentText}`
-        
+
         updateAnswer(answerIndex, newAnswer)
-        console.log('✅ Image uploaded to GridFS:', gridfsUrl)
+        console.log(' Image uploaded to GridFS:', gridfsUrl)
       } else {
         throw new Error('Failed to upload image')
       }
     } catch (error) {
       console.error('❌ Failed to upload image to GridFS, falling back to base64:', error)
-      
+
       // Fallback to base64 if GridFS upload fails
       const reader = new FileReader()
       reader.onload = (e) => {
@@ -145,15 +145,15 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
     if (!editingQuestion) return
 
     if (editingQuestion.type === '1A') {
-      setEditingQuestion({ 
-        ...editingQuestion, 
-        correctAnswer: editingQuestion.correctAnswer === answerText ? '' : answerText 
+      setEditingQuestion({
+        ...editingQuestion,
+        correctAnswer: editingQuestion.correctAnswer === answerText ? '' : answerText
       })
     } else if (editingQuestion.type === '2A') {
-      const correctAnswers = Array.isArray(editingQuestion.correctAnswer) 
-        ? editingQuestion.correctAnswer 
+      const correctAnswers = Array.isArray(editingQuestion.correctAnswer)
+        ? editingQuestion.correctAnswer
         : []
-      
+
       if (correctAnswers.includes(answerText)) {
         setEditingQuestion({
           ...editingQuestion,
@@ -208,9 +208,9 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                 {editingQuestion.image && typeof editingQuestion.image === 'string' && (
                   <div className="flex items-center space-x-2 p-2 border rounded-lg bg-gray-50">
                     {editingQuestion.image.startsWith('data:') ? (
-                      <img 
-                        src={editingQuestion.image} 
-                        alt="Question Image" 
+                      <img
+                        src={editingQuestion.image}
+                        alt="Question Image"
                         className="w-20 h-20 object-cover rounded"
                       />
                     ) : (
@@ -232,7 +232,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                     </button>
                   </div>
                 )}
-                
+
                 {/* Upload button */}
                 <label className="cursor-pointer bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 w-fit">
                   <ImageIcon size={16} />
@@ -261,7 +261,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                     const currentAnswer = editingQuestion.answer[i] || ''
                     const answerHasImage = hasImage(currentAnswer)
                     const answerText = getAnswerText(currentAnswer)
-                    
+
                     return (
                       <div key={letter} className="border rounded-lg p-3 bg-gray-50">
                         <div className="flex items-center space-x-2 mb-2">
@@ -288,10 +288,10 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                               type={editingQuestion.type === '1A' ? 'radio' : 'checkbox'}
                               name={editingQuestion.type === '1A' ? 'correct' : undefined}
                               checked={
-                                editingQuestion.type === '1A' 
+                                editingQuestion.type === '1A'
                                   ? editingQuestion.correctAnswer === currentAnswer
-                                  : Array.isArray(editingQuestion.correctAnswer) && 
-                                    editingQuestion.correctAnswer.includes(currentAnswer)
+                                  : Array.isArray(editingQuestion.correctAnswer) &&
+                                  editingQuestion.correctAnswer.includes(currentAnswer)
                               }
                               onChange={() => toggleCorrectAnswer(currentAnswer)}
                               className="form-checkbox text-green-600"
@@ -299,7 +299,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                             <span className="text-sm">Đúng</span>
                           </label>
                         </div>
-                        
+
                         {/* Image section */}
                         <div className="flex items-center space-x-2">
                           {answerHasImage && (
@@ -317,7 +317,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
                               </button>
                             </div>
                           )}
-                          
+
                           <label className="cursor-pointer bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm flex items-center space-x-1">
                             <ImageIcon size={14} />
                             <span>{answerHasImage ? 'Thay ảnh' : 'Thêm ảnh'}</span>
@@ -385,16 +385,15 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
           <div className="flex-1">
             <div className="flex items-center space-x-2 mb-2">
               <span className="text-lg font-semibold">Câu {index + 1}</span>
-              <span className={`px-2 py-1 text-xs rounded-full ${
-                question.type === '1A' ? 'bg-blue-100 text-blue-800' :
-                question.type === '2A' ? 'bg-green-100 text-green-800' :
-                'bg-purple-100 text-purple-800'
-              }`}>
+              <span className={`px-2 py-1 text-xs rounded-full ${question.type === '1A' ? 'bg-blue-100 text-blue-800' :
+                  question.type === '2A' ? 'bg-green-100 text-green-800' :
+                    'bg-purple-100 text-purple-800'
+                }`}>
                 {question.type}
               </span>
             </div>
             <p className="text-gray-800 mb-3">{question.question}</p>
-            
+
             {question.image && (
               <div className="mb-3 flex items-center text-sm text-gray-600">
                 <ImageIcon size={16} className="mr-1" />
@@ -402,7 +401,7 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
               </div>
             )}
           </div>
-          
+
           <div className="flex space-x-2">
             <button
               onClick={() => handleEdit(question, index)}
@@ -429,16 +428,15 @@ export default function WordQuestionDisplay({ questions, setQuestions, onEdit }:
           <div className="space-y-2">
             {question.answer.map((answer, i) => {
               const letter = String.fromCharCode(65 + i) // A, B, C, D
-              const isCorrect = question.type === '1A' 
+              const isCorrect = question.type === '1A'
                 ? question.correctAnswer === answer
                 : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer)
-              
+
               return (
-                <div 
-                  key={i} 
-                  className={`flex items-center space-x-2 p-2 rounded ${
-                    isCorrect ? 'bg-green-100 border border-green-300' : 'bg-gray-50'
-                  }`}
+                <div
+                  key={i}
+                  className={`flex items-center space-x-2 p-2 rounded ${isCorrect ? 'bg-green-100 border border-green-300' : 'bg-gray-50'
+                    }`}
                 >
                   <span className="font-medium text-gray-700 w-6">{letter}.</span>
                   <div className={`flex-1 ${isCorrect ? 'text-green-800 font-medium' : 'text-gray-700'}`}>

@@ -45,22 +45,22 @@ export async function GET(
     const now = new Date()
     const teacherOverride = searchParams.get('teacherOverride') === 'true'
     const requestingUserId = searchParams.get('userId')
-    
+
     // Chỉ cho phép giáo viên tạo bài test bypass thời gian
     const canBypassTime = teacherOverride && requestingUserId === test.createdBy
-    
+
     if (!canBypassTime) {
       if (test.startDate && now < new Date(test.startDate)) {
         const startTime = new Date(test.startDate).toLocaleString('vi-VN', {
           year: 'numeric',
-          month: '2-digit', 
+          month: '2-digit',
           day: '2-digit',
           hour: '2-digit',
           minute: '2-digit',
           hour12: false
         })
         return NextResponse.json(
-          { 
+          {
             message: `Bài kiểm tra chưa bắt đầu. Thời gian bắt đầu: ${startTime}`,
             startDate: test.startDate
           },
@@ -72,13 +72,13 @@ export async function GET(
         const endTime = new Date(test.endDate).toLocaleString('vi-VN', {
           year: 'numeric',
           month: '2-digit',
-          day: '2-digit', 
+          day: '2-digit',
           hour: '2-digit',
           minute: '2-digit',
           hour12: false
         })
         return NextResponse.json(
-          { 
+          {
             message: `Bài kiểm tra đã kết thúc. Thời gian kết thúc: ${endTime}`,
             endDate: test.endDate
           },
@@ -109,15 +109,15 @@ export async function GET(
       // *** LOGIC MỚI: LUÔN SỬ DỤNG CÂU HỎI TỪ COLLECTION TEST ***
       if (includeAllQuestions) {
         console.log(`🔄 RETAKE MODE: Bài test có ${test.questions.length} câu hỏi`)
-        
+
         const requiredQuestions = test.totalQuestions || test.questions.length
         console.log(`📊 Cần ${requiredQuestions} câu hỏi cho bài test`)
         console.log(`📦 Pool có sẵn: ${test.questions.length} câu hỏi`)
-        
+
         // *** LUÔN SỬ DỤNG CÂU HỎI ĐÃ LƯU TRONG COLLECTION TEST ***
         if (test.questions.length > 0) {
-          console.log(`✅ RETAKE: Sử dụng ${test.questions.length} câu hỏi từ collection test`)
-          
+          console.log(` RETAKE: Sử dụng ${test.questions.length} câu hỏi từ collection test`)
+
           // Debug image field
           const questionsWithImages = test.questions.filter((q: any) => q.image)
           console.log(`🖼️ Số câu hỏi có hình ảnh: ${questionsWithImages.length}/${test.questions.length}`)
@@ -126,16 +126,16 @@ export async function GET(
               console.log(`🖼️ Question ${index + 1} có image: ${q.image ? 'có' : 'không'}`)
             })
           }
-          
+
           responseData.questions = test.questions // SỬ DỤNG TẤT CẢ CÂU HỎI TỪ TEST
           responseData.isFullQuestionPool = true
           responseData.originalPoolSize = test.questions.length
           responseData.requiredQuestionCount = requiredQuestions
           responseData.sourceTitle = "Câu hỏi từ collection test"
-          
-          console.log(`🎯 THÀNH CÔNG: Trả về ${test.questions.length} câu hỏi từ collection test`)
+
+          console.log(` THÀNH CÔNG: Trả về ${test.questions.length} câu hỏi từ collection test`)
           console.log(`📊 Frontend sẽ random ${requiredQuestions} câu từ pool ${test.questions.length} câu`)
-          
+
           return NextResponse.json(responseData, { status: 200 })
         } else {
           // Trường hợp hiếm hoi: test không có câu hỏi
@@ -158,26 +158,26 @@ export async function GET(
       if (test.questionDistribution) {
         // Logic phân bổ câu hỏi theo level - LẤY NGẪU NHIÊN từ mỗi cấp độ
         const { understand, apply, analyze } = test.questionDistribution
-        
+
         console.log('🔍 DEBUG - Phân loại câu hỏi:')
         console.log('- Yêu cầu Thông hiểu:', understand)
         console.log('- Yêu cầu Vận dụng:', apply)
         console.log('- Yêu cầu Vận dụng cao:', analyze)
-        
+
         // Lọc câu hỏi theo từng cấp độ
         const allUnderstandQuestions = questions.filter(q => q.level === 'understand')
         const allApplyQuestions = questions.filter(q => q.level === 'apply')
         const allAnalyzeQuestions = questions.filter(q => q.level === 'analyze')
-        
+
         console.log('- Có sẵn Thông hiểu:', allUnderstandQuestions.length)
         console.log('- Có sẵn Vận dụng:', allApplyQuestions.length)
         console.log('- Có sẵn Vận dụng cao:', allAnalyzeQuestions.length)
-        
+
         // Function để lấy ngẫu nhiên từ mảng
         function getRandomItems(array: any[], count: number) {
           if (count <= 0) return []
           if (count >= array.length) return [...array] // Lấy hết nếu yêu cầu nhiều hơn có sẵn
-          
+
           const shuffled = [...array]
           const result: any[] = []
           for (let i = 0; i < count; i++) {
@@ -186,51 +186,51 @@ export async function GET(
           }
           return result
         }
-        
+
         // Lấy ngẫu nhiên từ mỗi cấp độ
         const understandQuestions = getRandomItems(allUnderstandQuestions, understand)
         const applyQuestions = getRandomItems(allApplyQuestions, apply)
         const analyzeQuestions = getRandomItems(allAnalyzeQuestions, analyze)
-        
+
         console.log('- Đã lấy Thông hiểu:', understandQuestions.length)
         console.log('- Đã lấy Vận dụng:', applyQuestions.length)
         console.log('- Đã lấy Vận dụng cao:', analyzeQuestions.length)
-        
+
         // Hợp nhất các câu hỏi đã chọn
         questions = [...understandQuestions, ...applyQuestions, ...analyzeQuestions]
-        
+
         console.log('- Tổng câu hỏi sau phân loại:', questions.length)
         console.log('- Chi tiết ID câu hỏi:', questions.map(q => q._id.toString()))
-        
+
         // Kiểm tra xem có đủ câu hỏi không
         const totalRequired = understand + apply + analyze
         if (questions.length < totalRequired) {
-          console.log('⚠️ CẢNH BÁO: Không đủ câu hỏi theo phân loại!')
+          console.log(' CẢNH BÁO: Không đủ câu hỏi theo phân loại!')
           console.log('- Yêu cầu:', totalRequired, 'câu')
           console.log('- Có thể lấy:', questions.length, 'câu')
-          
+
           // Nếu thiếu câu hỏi, thử lấy từ tất cả câu hỏi có sẵn
           if (questions.length < totalRequired) {
             console.log('- Đang lấy thêm câu hỏi từ tất cả cấp độ...')
             const allAvailableQuestions = [...test.questions]
             const usedIds = questions.map(q => q._id.toString())
             const remainingQuestions = allAvailableQuestions.filter(q => !usedIds.includes(q._id.toString()))
-            
+
             const additionalNeeded = totalRequired - questions.length
             const additionalQuestions = getRandomItems(remainingQuestions, additionalNeeded)
-            
+
             questions = [...questions, ...additionalQuestions]
             console.log('- Đã bổ sung thêm:', additionalQuestions.length, 'câu')
             console.log('- Tổng câu hỏi sau bổ sung:', questions.length)
           }
         }
-        
+
         // Chỉ xáo trộn THỨ TỰ câu hỏi (không làm mất câu hỏi)
         if (test.randomizeQuestions && questions.length > 1) {
           questions = questions.sort(() => Math.random() - 0.5)
           console.log('- Đã xáo trộn thứ tự câu hỏi')
         }
-        
+
         // Cập nhật totalQuestions để phản ánh số câu thực tế
         responseData.totalQuestions = questions.length
         console.log('- Cập nhật totalQuestions thành:', questions.length)
@@ -253,15 +253,15 @@ export async function GET(
     if (!canBypassTime) { // Chỉ tính attempt count cho học sinh, không phải teacher
       try {
         const attemptsCollection = db.collection('testAttempt')
-        const clientFingerprint = request.headers.get('X-Device-Fingerprint') || 
-                                  searchParams.get('deviceId') || ''
+        const clientFingerprint = request.headers.get('X-Device-Fingerprint') ||
+          searchParams.get('deviceId') || ''
         const userAgent = request.headers.get('User-Agent') || ''
-        const ip = request.headers.get('X-Forwarded-For') || 
-                   request.headers.get('X-Real-IP') || 'unknown'
-        
+        const ip = request.headers.get('X-Forwarded-For') ||
+          request.headers.get('X-Real-IP') || 'unknown'
+
         // Tạo device fingerprint tương tự như check-attempts API
         const deviceFingerprint = clientFingerprint || `${ip}_${userAgent.substring(0, 100)}`
-        
+
         const attemptCount = await attemptsCollection.countDocuments({
           testId: new ObjectId(id),
           deviceFingerprint: deviceFingerprint,
@@ -272,15 +272,15 @@ export async function GET(
             { isCompleted: true }
           ]
         })
-        
+
         responseData.attemptCount = attemptCount
         responseData.currentAttemptNumber = attemptCount + 1
-        
+
         console.log(`📊 Added attempt info to test response:`)
         console.log(`- Device fingerprint: ${deviceFingerprint.substring(0, 30)}...`)
         console.log(`- Attempt count: ${attemptCount}`)
         console.log(`- Current attempt number: ${attemptCount + 1}`)
-        
+
       } catch (error) {
         console.warn('Could not calculate attempt count:', error)
         responseData.attemptCount = 0
@@ -369,7 +369,7 @@ export async function DELETE(
 
     // Lấy thông tin bài kiểm tra để biết ai là người tạo
     const test = await testsCollection.findOne({ _id: new ObjectId(testId) })
-    
+
     if (!test) {
       return NextResponse.json(
         { message: 'Không tìm thấy bài kiểm tra' },
@@ -378,14 +378,14 @@ export async function DELETE(
     }
 
     // Kiểm tra xem có học sinh nào (đừợc định nghĩa là không phải giáo viên tạo bài) đã làm bài này chưa
-    const attemptCount = await attemptsCollection.countDocuments({ 
+    const attemptCount = await attemptsCollection.countDocuments({
       $or: [
         { testId: testId },
         { testId: new ObjectId(testId) }
       ],
       studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giáo viên ra đề
     })
-    
+
     console.log('Found attempts count (excluding test creator):', attemptCount)
 
     if (attemptCount === 0) {
@@ -408,7 +408,7 @@ export async function DELETE(
       // Có học sinh đã làm -> chỉ ẩn đi
       const result = await testsCollection.updateOne(
         { _id: new ObjectId(testId) },
-        { 
+        {
           $set: {
             isHidden: true,
             hiddenAt: new Date(),

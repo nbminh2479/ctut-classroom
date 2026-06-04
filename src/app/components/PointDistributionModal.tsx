@@ -28,13 +28,13 @@ export default function PointDistributionModal({
   const [questionPoints, setQuestionPoints] = useState<QuestionPoint[]>([])
   const [totalPoints, setTotalPoints] = useState(10)
   const [currentTotal, setCurrentTotal] = useState(0)
-  
+
   // Statistics
-  const multipleChoiceCount = questions.filter(q => 
+  const multipleChoiceCount = questions.filter(q =>
     q.type?.toUpperCase() === '1A' || q.type?.toUpperCase() === '2A'
   ).length
-  
-  const writingFormCount = questions.filter(q => 
+
+  const writingFormCount = questions.filter(q =>
     q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM'
   ).length
 
@@ -49,7 +49,7 @@ export default function PointDistributionModal({
         points: 0
       }))
       setQuestionPoints(initialPoints)
-      
+
       // Auto-distribute points initially
       autoDistributePoints(initialPoints)
     }
@@ -63,10 +63,10 @@ export default function PointDistributionModal({
 
   // Auto-distribute points
   const autoDistributePoints = (points: QuestionPoint[]) => {
-    const mcQuestions = points.filter(p => 
+    const mcQuestions = points.filter(p =>
       p.type.toUpperCase() === '1A' || p.type.toUpperCase() === '2A'
     )
-    const writingQuestions = points.filter(p => 
+    const writingQuestions = points.filter(p =>
       p.type.toUpperCase() === 'WRITING' || p.type.toUpperCase() === 'FORM'
     )
 
@@ -85,7 +85,7 @@ export default function PointDistributionModal({
     // Strategy: MC gets 60% of total (max 0.25 per question), Writing gets remaining
     const mcPointsTotal = Math.min(totalPoints * 0.6, mcQuestions.length * 0.25)
     const writingPointsTotal = totalPoints - mcPointsTotal
-    
+
     const pointPerMC = mcQuestions.length > 0 ? mcPointsTotal / mcQuestions.length : 0
     const pointPerWriting = writingQuestions.length > 0 ? writingPointsTotal / writingQuestions.length : 0
 
@@ -96,7 +96,7 @@ export default function PointDistributionModal({
         return { ...p, points: parseFloat(pointPerWriting.toFixed(2)) }
       }
     })
-    
+
     setQuestionPoints(updated)
   }
 
@@ -174,19 +174,16 @@ export default function PointDistributionModal({
                 <div className="text-xs text-purple-600 font-semibold">Câu tự luận/điền khuyết</div>
                 <div className="text-2xl font-bold text-purple-700">{writingFormCount}</div>
               </div>
-              <div className={`border-2 rounded-xl px-4 py-2 shadow-sm ${
-                isValid 
-                  ? 'bg-green-50 border-green-300' 
-                  : 'bg-red-50 border-red-300'
-              }`}>
-                <div className={`text-xs font-semibold ${
-                  isValid ? 'text-green-600' : 'text-red-600'
+              <div className={`border-2 rounded-xl px-4 py-2 shadow-sm ${isValid
+                ? 'bg-green-50 border-green-300'
+                : 'bg-red-50 border-red-300'
                 }`}>
+                <div className={`text-xs font-semibold ${isValid ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   Tổng điểm hiện tại
                 </div>
-                <div className={`text-2xl font-bold ${
-                  isValid ? 'text-green-700' : 'text-red-700'
-                }`}>
+                <div className={`text-2xl font-bold ${isValid ? 'text-green-700' : 'text-red-700'
+                  }`}>
                   {currentTotal.toFixed(2)} / {totalPoints}
                 </div>
               </div>
@@ -234,21 +231,21 @@ export default function PointDistributionModal({
             <tbody className="divide-y divide-gray-200">
               {questionPoints.map((qp, index) => {
                 const typeLabel = qp.type.toUpperCase() === '1A' ? '1 đáp án đúng' :
-                                  qp.type.toUpperCase() === '2A' ? '2 đáp án đúng' :
-                                  qp.type.toUpperCase() === 'FORM' ? 'Điền khuyết' :
-                                  qp.type.toUpperCase() === 'WRITING' ? 'Tự luận' : qp.type
-                
+                  qp.type.toUpperCase() === '2A' ? '2 đáp án đúng' :
+                    qp.type.toUpperCase() === 'FORM' ? 'Điền khuyết' :
+                      qp.type.toUpperCase() === 'WRITING' ? 'Tự luận' : qp.type
+
                 const difficultyLabel = qp.difficulty === 'easy' ? 'Dễ' :
-                                       qp.difficulty === 'medium' ? 'Trung bình' :
-                                       qp.difficulty === 'hard' ? 'Khó' : qp.difficulty
+                  qp.difficulty === 'medium' ? 'Trung bình' :
+                    qp.difficulty === 'hard' ? 'Khó' : qp.difficulty
 
                 const difficultyColor = qp.difficulty === 'easy' ? 'bg-green-100 text-green-700 border-green-300' :
-                                       qp.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-700 border-yellow-300' :
-                                       'bg-red-100 text-red-700 border-red-300'
+                  qp.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-700 border-yellow-300' :
+                    'bg-red-100 text-red-700 border-red-300'
 
                 const typeColor = qp.type.toUpperCase() === 'WRITING' || qp.type.toUpperCase() === 'FORM'
-                                  ? 'bg-purple-100 text-purple-700 border-purple-300'
-                                  : 'bg-blue-100 text-blue-700 border-blue-300'
+                  ? 'bg-purple-100 text-purple-700 border-purple-300'
+                  : 'bg-blue-100 text-blue-700 border-blue-300'
 
                 return (
                   <tr key={index} className="hover:bg-gray-50 transition-colors">
@@ -300,10 +297,10 @@ export default function PointDistributionModal({
           <div className="flex items-center gap-4">
             {!isValid && (
               <div className="flex items-center gap-2 text-red-600 text-sm font-semibold bg-red-50 border-2 border-red-300 rounded-lg px-4 py-2">
-                <span className="text-xl">⚠️</span>
+                <span className="text-xl"></span>
                 <span>
-                  Tổng điểm chưa hợp lệ! 
-                  {currentTotal > totalPoints 
+                  Tổng điểm chưa hợp lệ!
+                  {currentTotal > totalPoints
                     ? ` Vượt quá ${(currentTotal - totalPoints).toFixed(2)} điểm`
                     : ` Còn thiếu ${(totalPoints - currentTotal).toFixed(2)} điểm`
                   }
@@ -313,11 +310,11 @@ export default function PointDistributionModal({
             {isValid && (
               <div className="flex items-center gap-2 text-green-600 text-sm font-semibold bg-green-50 border-2 border-green-300 rounded-lg px-4 py-2">
                 <MdCheckCircle size={20} />
-                <span>✅ Tổng điểm hợp lệ! Có thể tiếp tục.</span>
+                <span> Tổng điểm hợp lệ! Có thể tiếp tục.</span>
               </div>
             )}
           </div>
-          
+
           <div className="flex gap-3">
             <button
               onClick={onClose}
@@ -328,13 +325,12 @@ export default function PointDistributionModal({
             <button
               onClick={handleSave}
               disabled={!isValid}
-              className={`px-6 py-2.5 rounded-lg font-semibold transition shadow-lg ${
-                isValid
-                  ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-xl'
-                  : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              }`}
+              className={`px-6 py-2.5 rounded-lg font-semibold transition shadow-lg ${isValid
+                ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-xl'
+                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                }`}
             >
-              ✅ Lưu và tiếp tục
+              Lưu và tiếp tục
             </button>
           </div>
         </div>

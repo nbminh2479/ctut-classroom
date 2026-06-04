@@ -8,13 +8,13 @@ const client = new MongoClient(process.env.MONGODB_URI as string)
 
 // 🕐 Tính toán remainingTime chính xác từ server
 const calculateServerSideRemainingTime = (
-  startTime: Date, 
+  startTime: Date,
   originalDuration: number, // seconds
   currentTime: Date = new Date()
 ): number => {
   const elapsedTime = Math.floor((currentTime.getTime() - startTime.getTime()) / 1000)
   const remainingTime = Math.max(0, originalDuration - elapsedTime)
-  
+
   return remainingTime
 }
 
@@ -23,8 +23,8 @@ export async function POST(request: NextRequest) {
     const { studentId, testId } = await request.json()
 
     if (!studentId || !testId) {
-      return NextResponse.json({ 
-        error: 'Missing studentId or testId' 
+      return NextResponse.json({
+        error: 'Missing studentId or testId'
       }, { status: 400 })
     }
 
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    
+
     // Lấy session hiện tại
     const session = await db.collection('test_restore').findOne({
       studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
@@ -48,60 +48,60 @@ export async function POST(request: NextRequest) {
     })
 
     if (!session) {
-      return NextResponse.json({ 
-        error: 'No active session found' 
+      return NextResponse.json({
+        error: 'No active session found'
       }, { status: 404 })
     }
 
     // Lấy thông tin test để biết duration gốc
-    const testConfig = await db.collection('question-sets').findOne({ 
-      id: testId 
+    const testConfig = await db.collection('question-sets').findOne({
+      id: testId
     })
 
     if (!testConfig) {
-      return NextResponse.json({ 
-        error: 'Test configuration not found' 
+      return NextResponse.json({
+        error: 'Test configuration not found'
       }, { status: 404 })
     }
 
     const originalDuration = (testConfig.duration || 30) * 60 // minutes to seconds
     const now = new Date()
     const startTime = new Date(session.startTime)
-    
-    // 🎯 Tính toán remainingTime chính xác từ server
+
+    //  Tính toán remainingTime chính xác từ server
     const actualRemainingTime = calculateServerSideRemainingTime(
-      startTime, 
-      originalDuration, 
+      startTime,
+      originalDuration,
       now
     )
 
     // Cập nhật session với remainingTime mới
     const updateResult = await db.collection('test_restore').updateOne(
-      { 
+      {
         studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
-        testId, 
-        status: 'ACTIVE' 
+        testId,
+        status: 'ACTIVE'
       },
-      { 
-        $set: { 
+      {
+        $set: {
           remainingTime: actualRemainingTime,
           lastSync: now
-        } 
+        }
       }
     )
 
-    console.log(`⏰ Server-side time calculation for ${studentId}/${testId}:`)
+    console.log(` Server-side time calculation for ${studentId}/${testId}:`)
     console.log(`   - Start Time: ${startTime.toLocaleString()}`)
     console.log(`   - Current Time: ${now.toLocaleString()}`)
-    console.log(`   - Original Duration: ${originalDuration}s (${Math.floor(originalDuration/60)}m)`)
+    console.log(`   - Original Duration: ${originalDuration}s (${Math.floor(originalDuration / 60)}m)`)
     console.log(`   - Elapsed Time: ${Math.floor((now.getTime() - startTime.getTime()) / 1000)}s`)
-    console.log(`   - Remaining Time: ${actualRemainingTime}s (${Math.floor(actualRemainingTime/60)}m)`)
+    console.log(`   - Remaining Time: ${actualRemainingTime}s (${Math.floor(actualRemainingTime / 60)}m)`)
     console.log(`   - Status: ${actualRemainingTime <= 0 ? 'EXPIRED' : 'ACTIVE'}`)
 
     // Check nếu hết giờ thì trigger auto-submit
     if (actualRemainingTime <= 0) {
       console.log(`🤖 Time expired - triggering auto-submit...`)
-      
+
       // Trigger auto-submit
       try {
         const autoSubmitResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/auto-submit`, {
@@ -113,9 +113,9 @@ export async function POST(request: NextRequest) {
             reason: 'TIME_EXPIRED'
           })
         })
-        
+
         const autoSubmitResult = await autoSubmitResponse.json()
-        
+
         return NextResponse.json({
           success: true,
           remainingTime: 0,
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Calculate remaining time error:', error)
-    return NextResponse.json({ 
+    return NextResponse.json({
       error: 'Failed to calculate remaining time',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
 
     await client.connect()
     const db = client.db('CTUT-TEST')
-    
+
     // Tìm tất cả active sessions
     const activeSessions = await db.collection('test_restore').find({
       status: 'ACTIVE'
@@ -178,16 +178,16 @@ export async function GET(request: NextRequest) {
     for (const session of activeSessions) {
       try {
         // Lấy test config
-        const testConfig = await db.collection('question-sets').findOne({ 
-          id: session.testId 
+        const testConfig = await db.collection('question-sets').findOne({
+          id: session.testId
         })
 
         if (testConfig) {
           const originalDuration = (testConfig.duration || 30) * 60
           const startTime = new Date(session.startTime)
           const actualRemainingTime = calculateServerSideRemainingTime(
-            startTime, 
-            originalDuration, 
+            startTime,
+            originalDuration,
             now
           )
 
@@ -204,11 +204,11 @@ export async function GET(request: NextRequest) {
           if (updateAll) {
             await db.collection('test_restore').updateOne(
               { _id: session._id },
-              { 
-                $set: { 
+              {
+                $set: {
                   remainingTime: actualRemainingTime,
                   lastSync: now
-                } 
+                }
               }
             )
           }
@@ -237,8 +237,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Get session time status error:', error)
-    return NextResponse.json({ 
-      error: 'Failed to get session time status' 
+    return NextResponse.json({
+      error: 'Failed to get session time status'
     }, { status: 500 })
   } finally {
     await client.close()

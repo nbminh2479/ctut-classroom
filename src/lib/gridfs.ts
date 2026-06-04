@@ -24,7 +24,7 @@ export async function getGridFSBucket(): Promise<GridFSBucket> {
 
   const db = cachedClient.db('CTUT-TEST')
   cachedBucket = new GridFSBucket(db, { bucketName: 'student_files' })
-  
+
   return cachedBucket
 }
 
@@ -47,7 +47,7 @@ export async function getMaterialsGridFSBucket(): Promise<GridFSBucket> {
 
   const db = cachedClient.db('CTUT-TEST')
   cachedMaterialsBucket = new GridFSBucket(db, { bucketName: 'lesson_materials' })
-  
+
   return cachedMaterialsBucket
 }
 
@@ -96,13 +96,13 @@ export async function uploadFileToGridFS(
       let extractedText: string | undefined
 
       // Extract text from Word documents
-      if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || 
-          filename.toLowerCase().endsWith('.docx')) {
+      if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+        filename.toLowerCase().endsWith('.docx')) {
         try {
           console.log('📄 Extracting text from Word document:', filename)
           const result = await mammoth.extractRawText({ buffer: file })
           extractedText = result.value
-          console.log('✅ Text extracted successfully:', extractedText.length, 'characters')
+          console.log(' Text extracted successfully:', extractedText.length, 'characters')
         } catch (error) {
           console.error('❌ Error extracting text from Word document:', error)
           // Continue without text extraction
@@ -115,7 +115,7 @@ export async function uploadFileToGridFS(
       })
 
       uploadStream.on('finish', () => {
-        console.log('✅ File uploaded to GridFS:', {
+        console.log(' File uploaded to GridFS:', {
           fileId: uploadStream.id.toString(),
           filename,
           size: file.length,
@@ -183,7 +183,7 @@ export async function deleteFileFromGridFS(fileId: string): Promise<void> {
   try {
     const bucket = await getGridFSBucket()
     const { ObjectId } = require('mongodb')
-    
+
     await bucket.delete(new ObjectId(fileId))
     console.log('🗑️ File deleted from GridFS:', fileId)
   } catch (error) {
@@ -249,7 +249,7 @@ export async function uploadMaterialToGridFS(
       })
 
       uploadStream.on('finish', () => {
-        console.log('✅ Material uploaded to GridFS:', {
+        console.log(' Material uploaded to GridFS:', {
           fileId: uploadStream.id.toString(),
           filename,
           size: file.length

@@ -7,14 +7,14 @@ import { getOrCreateDeviceId, clearDeviceId } from '@/lib/deviceIdGenerator'
 interface AuthContextType {
   user: AuthUser | null
 
-  login: (emailOrUsername: string, password: string) => Promise<{ 
-    success: boolean; 
+  login: (emailOrUsername: string, password: string) => Promise<{
+    success: boolean;
     error?: string;
     code?: string; // Thêm code để phân biệt loại lỗi
     redirectTo?: string; // URL redirect nếu có bài làm dở
   }>
 
- 
+
 
   register: (userData: {
     username: string
@@ -29,24 +29,24 @@ interface AuthContextType {
     email: string
     username: string
   }) => Promise<{ success: boolean; error?: string }>
-  
+
   updateProfileWithVerification: (userData: {
     fullName?: string
     email?: string
     verificationCode: string
   }) => Promise<{ success: boolean; error?: string }>
-  
+
   sendProfileVerification: (userData: {
     fullName?: string
     email?: string
   }) => Promise<{ success: boolean; error?: string }>
-  
+
   changePasswordWithVerification: (passwordData: {
     currentPassword: string
     newPassword: string
     verificationCode: string
   }) => Promise<{ success: boolean; error?: string }>
-  
+
   sendPasswordVerification: (currentPassword: string) => Promise<{ success: boolean; error?: string }>
   logout: (redirectUrl?: string) => void
   loading: boolean
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const createDeviceSession = async (userId: string, userFullName?: string): Promise<{ pausedTest?: { testId: string; sessionId: string } } | null> => {
     try {
       const deviceId = getOrCreateDeviceId()
-      
+
       const response = await fetch('/api/auth/device-sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (response.ok) {
         const result = await response.json()
-        console.log('✅ Device session created:', result)
+        console.log(' Device session created:', result)
 
         // Nếu có bài làm dở từ thiết bị khác, lưu vào localStorage để take-test page tự khôi phục
         if (result.pausedTest?.testId && result.pausedTest?.sessionId) {
@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       )
 
       if (response.ok) {
-        console.log('✅ Device session deleted')
+        console.log(' Device session deleted')
       }
     } catch (error) {
       console.error('Error deleting device session:', error)
@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           user.id = user._id.toString()
         }
         setUser(user)
-        
+
         // Đảm bảo cookie cũng được set khi reload page
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
       } catch (error) {
@@ -134,8 +134,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
 
-  const login = async (emailOrUsername: string, password: string): Promise<{ 
-    success: boolean; 
+  const login = async (emailOrUsername: string, password: string): Promise<{
+    success: boolean;
     error?: string;
     code?: string;
     redirectTo?: string;
@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       setLoading(true)
-      
+
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
@@ -156,17 +156,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (response.ok) {
         const userData = await response.json()
-        
+
         // Đảm bảo user có id (từ _id nếu cần)
         const user = userData.user
         if (user._id && !user.id) {
           user.id = user._id.toString()
         }
-        
+
         // Lưu auth data vào localStorage và cookie TRƯỚC
         localStorage.setItem('auth_user', JSON.stringify(user))
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
-        
+
         // 🔧 FIX: Gọi createDeviceSession TRƯỚC setUser() để tránh race condition
         // setUser() trigger re-render → useEffect redirect về /dashboard
         // Nếu gọi createDeviceSession sau setUser, nó chưa kịp hoàn tất
@@ -176,21 +176,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.log('🚀 Found paused test:', deviceResult.pausedTest.testId)
           redirectTo = `/take-test/${deviceResult.pausedTest.testId}`
         }
-        
+
         // GIỜ mới setUser → trigger re-render
         setUser(user)
-        
+
         return { success: true, redirectTo }
       } else {
         const errorData = await response.json()
 
-        return { 
-          success: false, 
+        return {
+          success: false,
           error: errorData.message || 'Đăng nhập thất bại',
           code: errorData.code // Trả về code từ API
         }
 
-        
+
 
       }
     } catch {
@@ -489,16 +489,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user) {
       deleteDeviceSession(user.id)
     }
-    
+
     // Clear auth state
     setUser(null)
     localStorage.removeItem('auth_user')
     // KHÔNG xóa device_id_v1 — giữ nguyên để nhận diện lại thiết bị này sau đăng nhập
-    
+
     // Remove cookie
     document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
-    // Chuyển hướng sau khi đăng xuất
-    ;(window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
+      // Chuyển hướng sau khi đăng xuất
+      ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
     window.location.href = redirectUrl || '/'
   }
 

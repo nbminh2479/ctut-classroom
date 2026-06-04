@@ -27,12 +27,12 @@ export default function TestDemo() {
       })
 
       const result = await response.json()
-      
+
       if (result.success) {
         // Lưu thông tin session vào localStorage
         localStorage.setItem('testSessionId', result.sessionData.sessionId)
         localStorage.setItem('studentId', result.sessionData.studentId)
-        
+
         // Chuyển đến trang làm bài Step 3
         router.push(`/student-test/${testId}`)
       } else {
@@ -52,7 +52,7 @@ export default function TestDemo() {
         <h1 className="text-2xl font-bold text-center mb-6">
           🧪 Demo Step 3 - Real-time Test Taking
         </h1>
-        
+
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -96,11 +96,10 @@ export default function TestDemo() {
           <button
             onClick={startTest}
             disabled={loading || !testId.trim() || !studentName.trim()}
-            className={`w-full py-3 px-4 rounded-md font-medium ${
-              loading || !testId.trim() || !studentName.trim()
+            className={`w-full py-3 px-4 rounded-md font-medium ${loading || !testId.trim() || !studentName.trim()
                 ? 'bg-gray-400 text-white cursor-not-allowed'
                 : 'bg-blue-600 text-white hover:bg-blue-700'
-            }`}
+              }`}
           >
             {loading ? (
               <div className="flex items-center justify-center gap-2">
@@ -116,7 +115,7 @@ export default function TestDemo() {
         <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
           <h3 className="font-medium text-blue-800 mb-2">✨ Tính năng Step 3:</h3>
           <ul className="text-sm text-blue-700 space-y-1">
-            <li>• ⏰ Real-time countdown với auto-submit</li>
+            <li>•  Real-time countdown với auto-submit</li>
             <li>• 💾 Auto-save mỗi khi chọn đáp án</li>
             <li>• 🔄 Session recovery khi reload page</li>
             <li>• 📤 Manual submit với confirmation</li>
@@ -126,7 +125,7 @@ export default function TestDemo() {
 
         <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
           <p className="text-sm text-yellow-700">
-            <strong>Lưu ý:</strong> Đảm bảo bài test với ID trên tồn tại trong database 
+            <strong>Lưu ý:</strong> Đảm bảo bài test với ID trên tồn tại trong database
             và server đang chạy.
           </p>
         </div>

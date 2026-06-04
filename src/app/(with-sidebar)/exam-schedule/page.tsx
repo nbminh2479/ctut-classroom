@@ -39,21 +39,9 @@ export default function ExamSchedulePage() {
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date())
   const [activeTab, setActiveTab] = useState<'ongoing' | 'upcoming' | 'overdue'>('ongoing')
 
-  // Verify access
-  if (authLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-100">
-        <div className="text-gray-500">Đang tải...</div>
-      </div>
-    )
-  }
 
-  if (user && user.role !== 'student') {
-    if (typeof window !== 'undefined') {
-      window.location.replace('/not-found');
-    }
-    return null;
-  }
+
+
 
   // Fetch student exam schedule
   const fetchSchedule = async () => {
@@ -215,6 +203,17 @@ export default function ExamSchedulePage() {
     return d1.getDate() === d2.getDate() &&
            d1.getMonth() === d2.getMonth() &&
            d1.getFullYear() === d2.getFullYear()
+  }
+
+
+
+  // Verify access
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-100">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    )
   }
 
   if (!user || user.role !== 'student') {

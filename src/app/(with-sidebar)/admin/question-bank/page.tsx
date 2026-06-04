@@ -52,16 +52,16 @@ export default function AdminQuestionBankPage() {
   const [lockFilter, setLockFilter] = useState<'all' | 'locked' | 'unlocked'>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
+
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
   const [setsPerPage] = useState(8) // 8 bộ câu hỏi mỗi trang
-  
+
   // Modal states
   const [showQuestionSetModal, setShowQuestionSetModal] = useState(false)
   const [selectedQuestionSetDetail, setSelectedQuestionSetDetail] = useState<QuestionSetDetail | null>(null)
   const [loadingQuestionSetId, setLoadingQuestionSetId] = useState<string | null>(null)
-  const [loadingDetailsState, setLoadingDetailsState] = useState<{[key: string]: boolean}>({})
+  const [loadingDetailsState, setLoadingDetailsState] = useState<{ [key: string]: boolean }>({})
   const [currentQuestionPage, setCurrentQuestionPage] = useState(1)
   const questionsPerPage = 5
 
@@ -78,7 +78,7 @@ export default function AdminQuestionBankPage() {
     tags: '',
     isPublic: false
   })
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -112,7 +112,7 @@ export default function AdminQuestionBankPage() {
       configType,
       hasWritingQuestions
     })
-    
+
     if (!user) {
       setModal({
         isOpen: true,
@@ -199,16 +199,16 @@ export default function AdminQuestionBankPage() {
     try {
       setLoading(true)
       setError(null)
-      
+
       // For admin, fetch all question sets with admin privilege - metadata only
       const response = await fetch('/api/question-set?isAdmin=true&metadata=true')
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch question sets')
       }
-      
+
       const data = await response.json()
-      
+
       // Convert database format to component format - only metadata
       const convertedData = data.map((item: any) => ({
         _id: item._id,
@@ -225,7 +225,7 @@ export default function AdminQuestionBankPage() {
         createdAt: item.createdAt,
         updatedAt: item.updatedAt
       }))
-      
+
       setQuestionSets(convertedData)
     } catch (error) {
       console.error('Error fetching question sets:', error)
@@ -250,23 +250,23 @@ export default function AdminQuestionBankPage() {
 
     try {
       setLoadingDetailsState(prev => ({ ...prev, [questionSet._id]: true }))
-      
+
       const response = await fetch(`/api/question-set/${questionSet._id}`)
       if (!response.ok) {
         throw new Error('Failed to fetch question set detail')
       }
-      
+
       const fullData = await response.json()
-      
+
       // Update the question set in the list with detailed data
-      setQuestionSets(prev => prev.map(qs => 
+      setQuestionSets(prev => prev.map(qs =>
         qs._id === questionSet._id ? { ...qs, questions: fullData.questions || [] } : qs
       ))
-      
+
       setSelectedQuestionSetDetail(fullData)
       setShowQuestionSetModal(true)
       setCurrentQuestionPage(1)
-      
+
     } catch (error) {
       console.error('Error fetching question set details:', error)
       setModal({
@@ -285,11 +285,11 @@ export default function AdminQuestionBankPage() {
     try {
       setLoadingQuestionSetId(id)
       const response = await fetch(`/api/question-set/${id}`)
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch question set detail')
       }
-      
+
       const data = await response.json()
       setSelectedQuestionSetDetail(data)
       setShowQuestionSetModal(true)
@@ -443,7 +443,7 @@ export default function AdminQuestionBankPage() {
 
       // Update local state
       setSelectedQuestionSetDetail(prev => prev ? { ...prev, isLocked: !currentIsLocked } : null)
-      setQuestionSets(prev => prev.map(qs => 
+      setQuestionSets(prev => prev.map(qs =>
         qs._id === questionSetId ? { ...qs, isLocked: !currentIsLocked } : qs
       ))
       setModal({
@@ -502,10 +502,10 @@ export default function AdminQuestionBankPage() {
 
   const filteredQuestionSets = questionSets.filter(qs => {
     const matchesSearch = qs.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         qs.subject?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         qs.teacherName?.toLowerCase().includes(searchTerm.toLowerCase())
+      qs.subject?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      qs.teacherName?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesSubject = subjectFilter === 'all' || qs.subject === subjectFilter
-    
+
     // Logic filter cho quyền truy cập
     let matchesPublic = true
     if (publicFilter === 'public') {
@@ -517,7 +517,7 @@ export default function AdminQuestionBankPage() {
       // Của tôi: chỉ hiển thị bộ câu hỏi do admin này tạo
       matchesPublic = qs.teacherId === user?.id
     }
-    
+
     // Logic filter cho trạng thái khóa
     let matchesLock = true
     if (lockFilter === 'locked') {
@@ -525,7 +525,7 @@ export default function AdminQuestionBankPage() {
     } else if (lockFilter === 'unlocked') {
       matchesLock = qs.isLocked === false
     }
-    
+
     return matchesSearch && matchesSubject && matchesPublic && matchesLock
   })
 
@@ -538,7 +538,7 @@ export default function AdminQuestionBankPage() {
   if (loading) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
@@ -556,15 +556,15 @@ export default function AdminQuestionBankPage() {
   if (error) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
-              <div className="text-red-600 mb-4">⚠️</div>
+              <div className="text-red-600 mb-4"></div>
               <p className="text-red-600">{error}</p>
-              <button 
+              <button
                 onClick={fetchQuestionSets}
                 className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
@@ -581,7 +581,7 @@ export default function AdminQuestionBankPage() {
   if (showCreateForm) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
@@ -598,7 +598,7 @@ export default function AdminQuestionBankPage() {
 
   return (
     <div className="h-screen flex">
-      <main className={isMobile 
+      <main className={isMobile
         ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
         : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
       }>
@@ -608,7 +608,7 @@ export default function AdminQuestionBankPage() {
             <MdBook className="text-green-600" size={32} />
             <h1 className="text-2xl font-semibold">Quản lý ngân hàng câu hỏi</h1>
           </div>
-          
+
           <button
             onClick={() => setShowCreateForm(true)}
             className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2"
@@ -633,7 +633,7 @@ export default function AdminQuestionBankPage() {
                 />
               </div>
             </div>
-            
+
             <div>
               <select
                 value={subjectFilter}
@@ -728,11 +728,10 @@ export default function AdminQuestionBankPage() {
                       <p className="text-base text-gray-600 font-medium">
                         {questionSet.subject}
                       </p>
-                      <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                        questionSet.isPublic 
-                          ? 'bg-green-100 text-green-800' 
+                      <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${questionSet.isPublic
+                          ? 'bg-green-100 text-green-800'
                           : 'bg-gray-100 text-gray-800'
-                      }`}>
+                        }`}>
                         {questionSet.isPublic ? 'Công khai' : 'Riêng tư'}
                       </div>
                     </div>
@@ -865,9 +864,9 @@ export default function AdminQuestionBankPage() {
                     ‹
                   </button>
                   {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(page => 
-                      page === 1 || 
-                      page === totalPages || 
+                    .filter(page =>
+                      page === 1 ||
+                      page === totalPages ||
                       (page >= currentPage - 2 && page <= currentPage + 2)
                     )
                     .map((page, idx, arr) => (
@@ -879,11 +878,10 @@ export default function AdminQuestionBankPage() {
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
-                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                            currentPage === page
+                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
                               ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
                               : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                          }`}
+                            }`}
                         >
                           {page}
                         </button>
@@ -924,11 +922,10 @@ export default function AdminQuestionBankPage() {
                   {selectedQuestionSetDetail.teacherId === user?.id && (
                     <button
                       onClick={() => handleTogglePublic(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isPublic)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        selectedQuestionSetDetail.isPublic
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isPublic
                           ? 'bg-green-500 hover:bg-green-600 text-white'
                           : 'bg-gray-500 hover:bg-gray-600 text-white'
-                      }`}
+                        }`}
                       title="Thay đổi quyền truy cập"
                     >
                       {selectedQuestionSetDetail.isPublic ? (
@@ -945,16 +942,15 @@ export default function AdminQuestionBankPage() {
                       <MdEdit size={14} />
                     </button>
                   )}
-                  
+
                   {/* Toggle lock/unlock button - Admin only */}
                   {user?.role === 'admin' && (
                     <button
                       onClick={() => handleToggleLock(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isLocked)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        selectedQuestionSetDetail.isLocked
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isLocked
                           ? 'bg-red-500 hover:bg-red-600 text-white'
                           : 'bg-orange-500 hover:bg-orange-600 text-white'
-                      }`}
+                        }`}
                       title={selectedQuestionSetDetail.isLocked ? "Mở khóa bộ câu hỏi" : "Khóa bộ câu hỏi"}
                     >
                       {selectedQuestionSetDetail.isLocked ? (
@@ -971,7 +967,7 @@ export default function AdminQuestionBankPage() {
                       <MdEdit size={14} />
                     </button>
                   )}
-                  
+
                   <button
                     onClick={() => {
                       setShowQuestionSetModal(false)
@@ -1003,14 +999,13 @@ export default function AdminQuestionBankPage() {
                           {selectedQuestionSetDetail.subject}
                         </span>
                       </div>
-                      
+
                       <div>
                         <span className="font-medium text-gray-600">Khóa:</span>
-                        <span className={`ml-2 px-2 py-1 rounded text-xs ${
-                          selectedQuestionSetDetail.isLocked 
-                            ? 'bg-red-100 text-red-800' 
+                        <span className={`ml-2 px-2 py-1 rounded text-xs ${selectedQuestionSetDetail.isLocked
+                            ? 'bg-red-100 text-red-800'
                             : 'bg-orange-100 text-orange-800'
-                        }`}>
+                          }`}>
                           {selectedQuestionSetDetail.isLocked ? 'Đã khóa' : 'Mở khóa'}
                         </span>
                       </div>
@@ -1036,92 +1031,91 @@ export default function AdminQuestionBankPage() {
                   </div>
 
                   {/* Questions List */}
-              {selectedQuestionSetDetail.questions && selectedQuestionSetDetail.questions.length > 0 ? (
-                <>
-                  {(() => {
-                    const totalQuestions = selectedQuestionSetDetail.questions.length
-                    const totalPages = Math.ceil(totalQuestions / questionsPerPage)
-                    const startIndex = (currentQuestionPage - 1) * questionsPerPage
-                    const endIndex = Math.min(startIndex + questionsPerPage, totalQuestions)
-                    const currentQuestions = selectedQuestionSetDetail.questions.slice(startIndex, endIndex)
+                  {selectedQuestionSetDetail.questions && selectedQuestionSetDetail.questions.length > 0 ? (
+                    <>
+                      {(() => {
+                        const totalQuestions = selectedQuestionSetDetail.questions.length
+                        const totalPages = Math.ceil(totalQuestions / questionsPerPage)
+                        const startIndex = (currentQuestionPage - 1) * questionsPerPage
+                        const endIndex = Math.min(startIndex + questionsPerPage, totalQuestions)
+                        const currentQuestions = selectedQuestionSetDetail.questions.slice(startIndex, endIndex)
 
-                    return (
-                      <>
-                        <div className="space-y-4">
-                          {currentQuestions.map((question: any, index: number) => {
-                            const questionNumber = startIndex + index + 1
-                            // API returns question.answer as ARRAY, not answer1/answer2/answer3/answer4
-                            const answers = Array.isArray(question.answer) ? question.answer : []
-                            
-                            return (
-                              <div key={question._id || index} className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-                                {/* Question Header */}
-                                <div className="flex items-start gap-3 mb-3">
-                                  <span className="bg-blue-600 text-white text-sm font-medium px-3 py-1 rounded-full flex-shrink-0">
-                                    Câu {questionNumber}
-                                  </span>
-                                  <div className="flex-1">
-                                    <h6 className="font-medium text-gray-800 text-sm sm:text-base mb-2">
-                                      {question.question || question.questionText}
-                                    </h6>
-                                    
-                                    {/* Image - exactly like questionBankManager */}
-                                    {question.image && (
-                                      <div className="mb-3 flex justify-center">
-                                        <img 
-                                          src={question.image} 
-                                          alt={`Câu ${questionNumber}`}
-                                          className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
-                                          style={{ 
-                                            maxHeight: '120px',
-                                            width: 'auto' 
-                                          }}
-                                        />
+                        return (
+                          <>
+                            <div className="space-y-4">
+                              {currentQuestions.map((question: any, index: number) => {
+                                const questionNumber = startIndex + index + 1
+                                // API returns question.answer as ARRAY, not answer1/answer2/answer3/answer4
+                                const answers = Array.isArray(question.answer) ? question.answer : []
+
+                                return (
+                                  <div key={question._id || index} className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                    {/* Question Header */}
+                                    <div className="flex items-start gap-3 mb-3">
+                                      <span className="bg-blue-600 text-white text-sm font-medium px-3 py-1 rounded-full flex-shrink-0">
+                                        Câu {questionNumber}
+                                      </span>
+                                      <div className="flex-1">
+                                        <h6 className="font-medium text-gray-800 text-sm sm:text-base mb-2">
+                                          {question.question || question.questionText}
+                                        </h6>
+
+                                        {/* Image - exactly like questionBankManager */}
+                                        {question.image && (
+                                          <div className="mb-3 flex justify-center">
+                                            <img
+                                              src={question.image}
+                                              alt={`Câu ${questionNumber}`}
+                                              className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
+                                              style={{
+                                                maxHeight: '120px',
+                                                width: 'auto'
+                                              }}
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Answers - exactly like questionBankManager */}
+                                    {answers.length > 0 ? (
+                                      <div className="grid grid-cols-1 gap-2 ml-12">
+                                        {answers.map((answer: string, ansIndex: number) => {
+                                          // correctAnswer can be string or array
+                                          const isCorrect = question.correctAnswer &&
+                                            (typeof question.correctAnswer === 'string'
+                                              ? answer.trim() === question.correctAnswer.trim()
+                                              : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
+                                            )
+
+                                          return (
+                                            <div
+                                              key={ansIndex}
+                                              className={`p-3 rounded-lg text-sm border-2 transition-all ${isCorrect
+                                                  ? 'bg-green-50 border-green-300 text-green-900 font-medium'
+                                                  : 'bg-gray-50 border-gray-200 text-gray-700'
+                                                }`}
+                                            >
+                                              <div className="flex items-center justify-between">
+                                                {/* Use dangerouslySetInnerHTML for answers with <img> tags */}
+                                                <span dangerouslySetInnerHTML={{ __html: answer }} />
+                                                {isCorrect && (
+                                                  <span className="ml-2 text-green-600 font-bold text-lg">✓</span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                    ) : (
+                                      <div className="ml-12 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
+                                        Câu hỏi này chưa có đáp án
                                       </div>
                                     )}
                                   </div>
-                                </div>
-                                
-                                {/* Answers - exactly like questionBankManager */}
-                                {answers.length > 0 ? (
-                                  <div className="grid grid-cols-1 gap-2 ml-12">
-                                    {answers.map((answer: string, ansIndex: number) => {
-                                      // correctAnswer can be string or array
-                                      const isCorrect = question.correctAnswer && 
-                                        (typeof question.correctAnswer === 'string' 
-                                          ? answer.trim() === question.correctAnswer.trim()
-                                          : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
-                                        )
-                                      
-                                      return (
-                                        <div 
-                                          key={ansIndex} 
-                                          className={`p-3 rounded-lg text-sm border-2 transition-all ${
-                                            isCorrect
-                                              ? 'bg-green-50 border-green-300 text-green-900 font-medium' 
-                                              : 'bg-gray-50 border-gray-200 text-gray-700'
-                                          }`}
-                                        >
-                                          <div className="flex items-center justify-between">
-                                            {/* Use dangerouslySetInnerHTML for answers with <img> tags */}
-                                            <span dangerouslySetInnerHTML={{ __html: answer }} />
-                                            {isCorrect && (
-                                              <span className="ml-2 text-green-600 font-bold text-lg">✓</span>
-                                            )}
-                                          </div>
-                                        </div>
-                                      )
-                                    })}
-                                  </div>
-                                ) : (
-                                  <div className="ml-12 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
-                                    ⚠️ Câu hỏi này chưa có đáp án
-                                  </div>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>                            {/* Pagination */}
+                                )
+                              })}
+                            </div>                            {/* Pagination */}
                             {totalPages > 1 && (
                               <div className="flex justify-center items-center gap-2 mt-6">
                                 <button
@@ -1131,11 +1125,11 @@ export default function AdminQuestionBankPage() {
                                 >
                                   Trước
                                 </button>
-                                
+
                                 <span className="text-sm text-gray-600">
                                   Trang {currentQuestionPage} / {totalPages}
                                 </span>
-                                
+
                                 <button
                                   onClick={() => setCurrentQuestionPage(prev => Math.min(prev + 1, totalPages))}
                                   disabled={currentQuestionPage === totalPages}
@@ -1162,7 +1156,7 @@ export default function AdminQuestionBankPage() {
         </div>
       )}
 
-        {/* Upload Modal */}
+      {/* Upload Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           {/* Glass Morphism Background Effect */}
@@ -1170,15 +1164,15 @@ export default function AdminQuestionBankPage() {
             <div className="absolute top-20 left-20 w-24 h-24 bg-white/10 rounded-full blur-xl animate-pulse"></div>
             <div className="absolute bottom-20 right-20 w-32 h-32 bg-blue-400/10 rounded-full blur-xl animate-pulse delay-1000"></div>
           </div>
-          
+
           <div className="relative bg-white/80 backdrop-blur-xl rounded-2xl p-4 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-white/30">
             {/* Glass shine effect */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
             <div className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-white/60 via-white/20 to-transparent"></div>
-            
+
             <h3 className="relative text-lg sm:text-xl font-bold mb-4 text-gray-800 z-10">Tải lên bộ câu hỏi mới</h3>
-            
+
             <div className="relative space-y-4 z-10">
               <div>
                 <label className="block text-sm font-medium text-gray-800 mb-2">

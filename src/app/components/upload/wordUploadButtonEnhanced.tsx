@@ -27,10 +27,10 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
     setLocalQuestions(newQuestions)
     setQuestions(newQuestions)
     setShowQuestions(true)
-    
+
     // Hiển thị thông báo đơn giản
     setShowSuccessMessage(true)
-    
+
     // Auto hide message after 3 seconds
     setTimeout(() => setShowSuccessMessage(false), 3000)
   }
@@ -57,10 +57,10 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
   }
 
   // Transform questions to database format when saving
-  const transformForDatabase = (questions: Question[]) => {
+  const transformForDatabase = React.useCallback((questions: Question[]) => {
     return questions.map((q, index) => {
       const questionType = q.questionType || q.type // Support both field names
-      
+
       if (questionType === 'Form') {
         return {
           _id: q.id || `q_${Date.now()}_${index}`,
@@ -79,8 +79,8 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
         }
       } else {
         // 1A or 2A
-        const correctAnswers = Array.isArray(q.correctAnswer) 
-          ? q.correctAnswer 
+        const correctAnswers = Array.isArray(q.correctAnswer)
+          ? q.correctAnswer
           : [q.correctAnswer].filter(Boolean)
 
         return {
@@ -100,12 +100,12 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
         }
       }
     })
-  }
+  }, [])
 
   // Expose transform function for external use
-  const getTransformedQuestions = () => {
+  const getTransformedQuestions = React.useCallback(() => {
     return transformForDatabase(questions)
-  }
+  }, [questions, transformForDatabase])
 
   // Add to global for access by parent components
   React.useEffect(() => {
@@ -132,20 +132,18 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
           <h2 className="text-xl md:text-2xl font-semibold text-gray-800 text-center mb-6">
             Chọn phương thức tải lên
           </h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <button
               onClick={() => handleUploadMethodChange('word')}
-              className={`group relative overflow-hidden rounded-xl p-6 md:p-8 border-2 transition-all duration-300 ${
-                uploadMethod === 'word'
+              className={`group relative overflow-hidden rounded-xl p-6 md:p-8 border-2 transition-all duration-300 ${uploadMethod === 'word'
                   ? 'border-purple-500 bg-gradient-to-br from-purple-50 to-purple-100 shadow-lg scale-105'
                   : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow-md hover:scale-102'
-              }`}
+                }`}
             >
               <div className="text-center space-y-4">
-                <div className={`text-4xl md:text-5xl transition-transform duration-300 ${
-                  uploadMethod === 'word' ? 'scale-110' : 'group-hover:scale-110'
-                }`}>
+                <div className={`text-4xl md:text-5xl transition-transform duration-300 ${uploadMethod === 'word' ? 'scale-110' : 'group-hover:scale-110'
+                  }`}>
                   📄
                 </div>
                 <div>
@@ -169,19 +167,17 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
                 </div>
               </div>
             </button>
-            
+
             <button
               onClick={() => handleUploadMethodChange('excel')}
-              className={`group relative overflow-hidden rounded-xl p-6 md:p-8 border-2 transition-all duration-300 ${
-                uploadMethod === 'excel'
+              className={`group relative overflow-hidden rounded-xl p-6 md:p-8 border-2 transition-all duration-300 ${uploadMethod === 'excel'
                   ? 'border-green-500 bg-gradient-to-br from-green-50 to-green-100 shadow-lg scale-105'
                   : 'border-gray-200 bg-white hover:border-green-300 hover:shadow-md hover:scale-102'
-              }`}
+                }`}
             >
               <div className="text-center space-y-4">
-                <div className={`text-4xl md:text-5xl transition-transform duration-300 ${
-                  uploadMethod === 'excel' ? 'scale-110' : 'group-hover:scale-110'
-                }`}>
+                <div className={`text-4xl md:text-5xl transition-transform duration-300 ${uploadMethod === 'excel' ? 'scale-110' : 'group-hover:scale-110'
+                  }`}>
                   📊
                 </div>
                 <div>
@@ -211,11 +207,10 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
 
       {/* Upload Interface */}
       <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-        <div className={`px-6 md:px-8 py-4 border-b border-gray-100 ${
-          uploadMethod === 'word' 
-            ? 'bg-gradient-to-r from-purple-500 to-purple-600' 
+        <div className={`px-6 md:px-8 py-4 border-b border-gray-100 ${uploadMethod === 'word'
+            ? 'bg-gradient-to-r from-purple-500 to-purple-600'
             : 'bg-gradient-to-r from-green-500 to-green-600'
-        }`}>
+          }`}>
           <h3 className="text-white font-semibold text-lg md:text-xl flex items-center">
             {uploadMethod === 'word' ? '📄' : '📊'}
             <span className="ml-2">
@@ -223,12 +218,12 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
             </span>
           </h3>
         </div>
-        
+
         <div className="p-6 md:p-8">
           {uploadMethod === 'word' ? (
             <WordUploader setQuestions={handleQuestionsUpdate} />
           ) : (
-            <ExcelUploader 
+            <ExcelUploader
               setQuestions={handleQuestionsUpdate}
               currentQuestions={questions}
               onQuestionsUpdate={handleQuestionsUpdate}
@@ -240,7 +235,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
       {/* Simple Success Message */}
       {showSuccessMessage && (
         <div className="bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg text-center font-medium animate-pulse">
-          ✅ Tải lên thành công!
+          Tải lên thành công!
         </div>
       )}
 
@@ -265,7 +260,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
                 🔄 Tải file khác
               </button>
             </div>
-            
+
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
               <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 text-center border border-white/20">
                 <div className="text-2xl md:text-3xl font-bold text-white">
@@ -293,7 +288,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
               </div>
             </div>
           </div>
-          
+
           <div className="p-6 md:p-8">
             <QuestionDisplayAccordion
               questions={questions}
@@ -316,7 +311,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
               Chọn phương thức phù hợp với nhu cầu của bạn
             </p>
           </div>
-          
+
           <div className="grid md:grid-cols-2 gap-8">
             <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl p-6 border border-purple-200">
               <div className="flex items-center space-x-3 mb-4">
@@ -348,7 +343,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
                 </li>
               </ul>
             </div>
-            
+
             <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-2xl p-6 border border-green-200">
               <div className="flex items-center space-x-3 mb-4">
                 <div className="w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center text-2xl">
@@ -380,7 +375,7 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
               </ul>
             </div>
           </div>
-          
+
           <div className="mt-8 bg-blue-50 rounded-2xl p-6 border border-blue-200">
             <div className="flex items-center space-x-3 mb-4">
               <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">

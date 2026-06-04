@@ -12,7 +12,7 @@ function storeVerificationCode(email: string, code: string) {
   if (!global.verificationCodes) {
     global.verificationCodes = {}
   }
-  
+
   global.verificationCodes[email] = {
     code,
     expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 phút
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
                 
                 <div style="background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px; padding: 15px; margin: 20px 0;">
                   <p style="margin: 0; color: #856404; font-size: 14px;">
-                    ⚠️ <strong>Lưu ý quan trọng:</strong>
+                     <strong>Lưu ý quan trọng:</strong>
                     <br>• Mã xác thực này có hiệu lực trong <strong>10 phút</strong>
                     <br>• Không chia sẻ mã này với bất kỳ ai
                     <br>• Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email
@@ -147,7 +147,7 @@ export async function PUT(request: NextRequest) {
 
     // Kiểm tra mã xác nhận
     const storedData = global.verificationCodes?.[currentEmail]
-    
+
     if (!storedData || storedData.purpose !== 'profile_update') {
       return NextResponse.json(
         { message: 'Mã xác nhận không tồn tại hoặc đã hết hạn' },
@@ -188,13 +188,13 @@ export async function PUT(request: NextRequest) {
 
     // Kiểm tra email mới đã tồn tại chưa (nếu có thay đổi email)
     if (email && email !== currentEmail) {
-      const existingUser = await usersCollection.findOne({ 
+      const existingUser = await usersCollection.findOne({
         $and: [
           { _id: { $ne: new ObjectId(userId) } },
           { email }
         ]
       })
-      
+
       if (existingUser) {
         return NextResponse.json(
           { message: 'Email đã được sử dụng bởi tài khoản khác' },

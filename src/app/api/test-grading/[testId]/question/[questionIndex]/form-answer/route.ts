@@ -27,7 +27,7 @@ export async function POST(
       )
     }
 
-    console.log('✅ Test found:', test.title || test.testName)
+    console.log(' Test found:', test.title || test.testName)
     console.log('Total questions in test:', test.questions?.length || 0)
 
     // Tìm câu hỏi theo questionText
@@ -37,7 +37,7 @@ export async function POST(
       const searchText = questionText.trim()
       return qText === searchText
     })
-    
+
     if (!question) {
       console.log('❌ Question not found with text:', questionText)
       console.log('Available questions:', test.questions?.map((q: any, i: number) => ({
@@ -51,7 +51,7 @@ export async function POST(
       )
     }
 
-    console.log('✅ Question found:', {
+    console.log(' Question found:', {
       questionText: question.questionText || question.question,
       questionType: question.questionType || question.type,
       hasFormAnswer: !!question.formAnswer,
@@ -60,9 +60,9 @@ export async function POST(
 
     // Kiểm tra xem có phải câu hỏi Form không
     const questionType = (question.questionType || question.type || '').toUpperCase()
-    
+
     console.log('Question type:', questionType)
-    
+
     if (questionType !== 'FORM') {
       console.log('❌ Not a Form question, type is:', questionType)
       return NextResponse.json(
@@ -73,9 +73,9 @@ export async function POST(
 
     // Lấy đáp án từ formAnswer hoặc correctAnswer
     const formAnswer = question.formAnswer || question.correctAnswer || question.answer || ''
-    
+
     console.log('Form answer value:', formAnswer)
-    
+
     if (!formAnswer || String(formAnswer).trim() === '') {
       console.log('❌ No form answer found')
       return NextResponse.json(
@@ -84,7 +84,7 @@ export async function POST(
       )
     }
 
-    console.log('✅ Returning form answer:', formAnswer)
+    console.log(' Returning form answer:', formAnswer)
 
     return NextResponse.json({
       success: true,

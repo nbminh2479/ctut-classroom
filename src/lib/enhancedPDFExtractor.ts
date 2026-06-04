@@ -20,7 +20,7 @@ interface OCRResult {
 export async function processWithOCR(filePath: string): Promise<OCRResult> {
   try {
     const fileExtension = path.extname(filePath).toLowerCase()
-    
+
     if (['.jpg', '.jpeg', '.png'].includes(fileExtension)) {
       return await processImageWithOCR(filePath)
     } else if (fileExtension === '.pdf') {
@@ -32,7 +32,7 @@ export async function processWithOCR(filePath: string): Promise<OCRResult> {
     }
   } catch (error: any) {
     console.error('Error processing with OCR:', error)
-    
+
     // Return a fallback result when OCR completely fails
     return {
       text: `Không thể trích xuất nội dung từ file do lỗi: ${error.message}\n\nVui lòng thử lại sau hoặc liên hệ quản trị viên.`,
@@ -54,7 +54,7 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     const imageBuffer = fs.readFileSync(filePath)
     const base64Image = imageBuffer.toString('base64')
     const mimeType = getMimeType(filePath)
-    
+
     // TODO: Consider uploading to GridFS for consistency, but for OCR processing base64 is still needed
     // This is temporary processing, not stored permanently
 
@@ -78,7 +78,7 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     while (retryCount < maxRetries) {
       try {
         console.log(`Attempting Gemini image OCR (attempt ${retryCount + 1}/${maxRetries})...`)
-        
+
         const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
         const result = await model.generateContent([
           prompt,
@@ -97,7 +97,7 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
       } catch (error: any) {
         console.error(`Gemini image OCR attempt ${retryCount + 1} failed:`, error.message)
         retryCount++
-        
+
         if (retryCount < maxRetries) {
           const delay = retryDelays[retryCount - 1]
           console.log(`Retrying image OCR in ${delay}ms...`)
@@ -138,10 +138,10 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
 async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
   try {
     const pdfBuffer = fs.readFileSync(filePath)
-    
+
     // Use Gemini Vision to process PDF directly
     const base64PDF = pdfBuffer.toString('base64')
-    
+
     const prompt = `
     Hãy trích xuất toàn bộ văn bản từ tài liệu PDF này.
     
@@ -165,7 +165,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     while (retryCount < maxRetries) {
       try {
         console.log(`Attempting Gemini API call (attempt ${retryCount + 1}/${maxRetries})...`)
-        
+
         const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
         const result = await model.generateContent([
           {
@@ -183,18 +183,18 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
 
       } catch (error: any) {
         console.error(`Gemini API attempt ${retryCount + 1} failed:`, error.message)
-        
+
         // Detect rate limit errors
-        const isRateLimitError = error.message?.includes('429') || 
-                                 error.message?.includes('RESOURCE_EXHAUSTED') ||
-                                 error.message?.includes('Resource exhausted') ||
-                                 error.message?.includes('quota')
-        
+        const isRateLimitError = error.message?.includes('429') ||
+          error.message?.includes('RESOURCE_EXHAUSTED') ||
+          error.message?.includes('Resource exhausted') ||
+          error.message?.includes('quota')
+
         retryCount++
-        
+
         if (retryCount < maxRetries) {
           const delay = retryDelays[retryCount - 1]
-          console.log(`${isRateLimitError ? '⚠️ RATE LIMIT - ' : ''}Retrying in ${delay/1000}s...`)
+          console.log(`${isRateLimitError ? ' RATE LIMIT - ' : ''}Retrying in ${delay / 1000}s...`)
           await new Promise(resolve => setTimeout(resolve, delay))
         } else {
           // All retries failed, throw specific error
@@ -207,7 +207,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
         }
       }
     }
-    
+
     console.log(`OCR extraction successful for PDF, length: ${extractedText.length}`)
 
     return {
@@ -232,7 +232,7 @@ async function processWordWithOCR(filePath: string): Promise<OCRResult> {
     // For Word documents, first try normal text extraction
     const mammoth = require('mammoth')
     const result = await mammoth.extractRawText({ path: filePath })
-    
+
     if (result.value.length > 100) {
       return {
         text: result.value,

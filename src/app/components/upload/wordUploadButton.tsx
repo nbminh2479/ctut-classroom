@@ -40,25 +40,23 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
       {/* Upload Method Selection */}
       <div className="flex flex-col items-center space-y-4">
         <h2 className="text-2xl font-bold text-gray-800">Tải bộ câu hỏi</h2>
-        
+
         <div className="flex space-x-4">
           <button
             onClick={() => setUploadMethod('word')}
-            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-              uploadMethod === 'word'
-                ? 'bg-purple-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${uploadMethod === 'word'
+              ? 'bg-purple-600 text-white'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              }`}
           >
             📄 File Word
           </button>
           <button
             onClick={() => setUploadMethod('excel')}
-            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-              uploadMethod === 'excel'
-                ? 'bg-green-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${uploadMethod === 'excel'
+              ? 'bg-green-600 text-white'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              }`}
           >
             📊 File Excel
           </button>
@@ -88,12 +86,12 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
               Tải lại file khác
             </button>
           </div>
-          
-          <WordQuestionDisplay 
+
+          <WordQuestionDisplay
             questions={questions}
             setQuestions={handleQuestionEdit}
           />
-          
+
           {/* Summary */}
           <div className="mt-6 p-4 bg-blue-50 rounded-lg">
             <h4 className="font-bold text-blue-800 mb-2">📊 Tóm tắt:</h4>
@@ -129,28 +127,28 @@ export default function WordUploadButton({ setQuestions, currentQuestions = [] }
       {questions.length === 0 && (
         <div className="bg-gray-50 rounded-lg p-6">
           <h3 className="text-lg font-bold text-gray-800 mb-4">So sánh tính năng</h3>
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <h4 className="font-semibold text-purple-700">📄 Word Upload</h4>
-            <ul className="text-sm text-gray-600 space-y-1">
-              <li>✅ Hỗ trợ 3 loại câu hỏi (1A, 2A, Form)</li>
-              <li>✅ Tích hợp AI cho câu điền khuyết</li>
-              <li>✅ Hỗ trợ hình ảnh trong câu hỏi</li>
-              <li>✅ Format linh hoạt với A. B. C. D.</li>
-              <li>✅ Đánh dấu đáp án bằng [#]</li>
-            </ul>
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <h4 className="font-semibold text-purple-700">📄 Word Upload</h4>
+              <ul className="text-sm text-gray-600 space-y-1">
+                <li> Hỗ trợ 3 loại câu hỏi (1A, 2A, Form)</li>
+                <li> Tích hợp AI cho câu điền khuyết</li>
+                <li> Hỗ trợ hình ảnh trong câu hỏi</li>
+                <li> Format linh hoạt với A. B. C. D.</li>
+                <li> Đánh dấu đáp án bằng [#]</li>
+              </ul>
+            </div>
+            <div className="space-y-2">
+              <h4 className="font-semibold text-green-700">📊 Excel Upload</h4>
+              <ul className="text-sm text-gray-600 space-y-1">
+                <li> Tải lên nhanh, nhiều câu hỏi</li>
+                <li> Dễ chỉnh sửa hàng loạt</li>
+                <li> Format chuẩn Answer1-4</li>
+                <li> Ổn định và đã test kỹ</li>
+                <li> Chỉ hỗ trợ trắc nghiệm cơ bản</li>
+              </ul>
+            </div>
           </div>
-          <div className="space-y-2">
-            <h4 className="font-semibold text-green-700">📊 Excel Upload</h4>
-            <ul className="text-sm text-gray-600 space-y-1">
-              <li>✅ Tải lên nhanh, nhiều câu hỏi</li>
-              <li>✅ Dễ chỉnh sửa hàng loạt</li>
-              <li>✅ Format chuẩn Answer1-4</li>
-              <li>✅ Ổn định và đã test kỹ</li>
-              <li>⚠️ Chỉ hỗ trợ trắc nghiệm cơ bản</li>
-            </ul>
-          </div>
-        </div>
         </div>
       )}
     </div>

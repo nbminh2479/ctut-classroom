@@ -27,7 +27,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
   useEffect(() => {
     const initSession = async () => {
       console.log('🔍 Initializing test session...')
-      
+
       try {
         // Call API để start test hoặc restore session
         const response = await fetch(`/api/test/${testId}/start`, {
@@ -37,7 +37,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
         })
 
         const result = await response.json()
-        
+
         if (!result.success) {
           throw new Error(result.error || 'Failed to start test')
         }
@@ -53,17 +53,17 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
             answerSeed: session.answerShuffleSeed,
             currentQuestion: session.currentQuestionIndex + 1
           })
-          
+
           setCurrentQuestionIndex(session.currentQuestionIndex || 0)
           setSelectedAnswers(session.selectedAnswers || {})
           setRemainingTime(session.remainingTime || duration * 60)
           setViolations(session.violations || [])
-          
+
           // Set shuffled questions từ session
           setShuffledQuestions(session.shuffledQuestions || [])
-          
+
           alert('Phiên làm bài trước đó đã được khôi phục với thứ tự câu hỏi y nguyên!')
-          
+
         } else if (result.action === 'NEW') {
           // Session mới với shuffled questions
           console.log('🆕 New session created with shuffled questions:', {
@@ -71,26 +71,26 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
             questionSeed: session.questionSeed,
             answerSeed: session.answerShuffleSeed
           })
-          
+
           setCurrentQuestionIndex(0)
           setSelectedAnswers({})
           setRemainingTime(session.remainingTime || duration * 60)
           setViolations([])
-          
+
           // Set shuffled questions cho session mới
           setShuffledQuestions(session.shuffledQuestions || [])
-          
+
           console.log(`🎲 Bài test đã được tạo với ${session.shuffledQuestions?.length} câu hỏi xáo trộn`)
         }
-        
+
         // Bắt đầu immediate save mode
         startImmediateSave()
-        
+
       } catch (error) {
         console.error('Failed to initialize session:', error)
         alert('Không thể khởi tạo bài test. Vui lòng thử lại.')
       }
-      
+
       setIsLoading(false)
     }
 
@@ -101,7 +101,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
   const startImmediateSave = () => {
     // Session data đã được tạo từ API, chỉ cần start immediate mode
     console.log('⚡ Immediate save mode activated for existing session')
-    
+
     // SessionManager sẽ lưu immediate trên mỗi update
     sessionManager.startImmediateSave({
       studentId,
@@ -136,7 +136,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     }
   }, [currentQuestionIndex, selectedAnswers, remainingTime, violations])
 
-  // ⏰ Timer countdown
+  //  Timer countdown
   useEffect(() => {
     if (remainingTime <= 0) {
       handleSubmitTest()
@@ -157,19 +157,19 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     return () => clearInterval(timer)
   }, [remainingTime])
 
-  // 🚨 Handle violations - lưu ngay lập tức
+  //  Handle violations - lưu ngay lập tức
   const handleViolation = async (type: string, details?: string) => {
     const violation = {
       type,
       timestamp: new Date(),
       details
     }
-    
+
     const newViolations = [...violations, violation]
     setViolations(newViolations)
-    
+
     // Immediate save on violation
-    console.log('🚨 Violation detected - immediate save triggered:', type)
+    console.log(' Violation detected - immediate save triggered:', type)
     await sessionManager.updateSessionImmediate({
       violations: newViolations
     })
@@ -181,10 +181,10 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
       ...selectedAnswers,
       [questionIndex]: answer
     }
-    
+
     // Update state
     setSelectedAnswers(newSelectedAnswers)
-    
+
     // Immediate save to database
     console.log('⚡ Answer selected - immediate save triggered')
     await sessionManager.updateSessionImmediate({
@@ -197,7 +197,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     if (currentQuestionIndex < questions.length - 1) {
       const newIndex = currentQuestionIndex + 1
       setCurrentQuestionIndex(newIndex)
-      
+
       // Immediate save current progress
       console.log('⚡ Next question - immediate save triggered')
       await sessionManager.updateSessionImmediate({
@@ -211,7 +211,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     if (currentQuestionIndex > 0) {
       const newIndex = currentQuestionIndex - 1
       setCurrentQuestionIndex(newIndex)
-      
+
       // Immediate save current progress
       console.log('⚡ Previous question - immediate save triggered')
       await sessionManager.updateSessionImmediate({
@@ -220,12 +220,12 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     }
   }
 
-  // ✅ Submit test
+  //  Submit test
   const handleSubmitTest = async () => {
     try {
       // Final save
       await sessionManager.emergencySave()
-      
+
       // Submit answers to grading API
       const response = await fetch('/api/submit-test', {
         method: 'POST',
@@ -242,7 +242,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
       if (response.ok) {
         // Cleanup session after successful submission
         await sessionManager.cleanupSession(studentId, testId)
-        
+
         // Redirect to results
         window.location.href = `/test-result/${testId}`
       }
@@ -252,7 +252,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
     }
   }
 
-  // 🚨 Emergency save on page unload
+  //  Emergency save on page unload
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if ((window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload) return
@@ -314,7 +314,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
       {/* Progress bar */}
       <div className="mb-6">
         <div className="w-full bg-gray-200 rounded-full h-2">
-          <div 
+          <div
             className="bg-blue-600 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
@@ -331,8 +331,8 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
           {/* Question Image */}
           {currentQuestion.questionImage && (
             <div className="mb-4">
-              <img 
-                src={currentQuestion.questionImage} 
+              <img
+                src={currentQuestion.questionImage}
                 alt="Question Image"
                 className="max-w-full h-auto rounded border"
               />
@@ -344,13 +344,12 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
             {currentQuestion.shuffledAnswers?.map((answer: any, index: number) => {
               const isSelected = selectedAnswers[currentQuestionIndex] === answer.text
               const letter = String.fromCharCode(65 + index)
-              
+
               return (
-                <label 
+                <label
                   key={index}
-                  className={`flex items-center space-x-3 p-3 rounded border cursor-pointer transition-all ${
-                    isSelected ? 'bg-blue-50 border-blue-300' : 'hover:bg-gray-50'
-                  }`}
+                  className={`flex items-center space-x-3 p-3 rounded border cursor-pointer transition-all ${isSelected ? 'bg-blue-50 border-blue-300' : 'hover:bg-gray-50'
+                    }`}
                 >
                   <input
                     type="radio"
@@ -364,8 +363,8 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
                     {answer.image ? (
                       <div className="flex items-center space-x-2">
                         <span>{answer.text}</span>
-                        <img 
-                          src={answer.image} 
+                        <img
+                          src={answer.image}
                           alt="Answer Image"
                           className="max-w-20 h-auto rounded border"
                         />
@@ -390,7 +389,7 @@ export default function TestTaking({ testId, studentId, questions, duration }: T
         >
           Câu trước
         </button>
-        
+
         <div className="space-x-4">
           {currentQuestionIndex === shuffledQuestions.length - 1 ? (
             <button

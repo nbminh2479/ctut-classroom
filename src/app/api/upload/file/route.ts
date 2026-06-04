@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       sessionId
     })
 
-    console.log('✅ File uploaded successfully:', {
+    console.log(' File uploaded successfully:', {
       fileId: uploadResult.fileId,
       filename: uploadResult.filename,
       size: uploadResult.size,
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('❌ Error uploading file:', error)
-    
+
     return NextResponse.json({
       error: 'Upload failed',
       message: error instanceof Error ? error.message : 'Lỗi không xác định khi tải file'
@@ -134,7 +134,7 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('❌ Error downloading file:', error)
-    
+
     return NextResponse.json({
       error: 'Download failed',
       message: error instanceof Error ? error.message : 'Lỗi không xác định khi tải file'

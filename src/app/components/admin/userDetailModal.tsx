@@ -60,7 +60,7 @@ interface Props {
 export default function UserDetailModal({ user, isOpen, onClose }: Props) {
   const { user: currentUser } = useAuth() // User hiện tại đang đăng nhập
   const [activeTab, setActiveTab] = useState<'info' | 'question-sets' | 'tests'>('info')
-  
+
   // Question sets state
   const [questionSets, setQuestionSets] = useState<QuestionSet[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -68,19 +68,19 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
   const [filterPublic, setFilterPublic] = useState('')
   const [filterLocked, setFilterLocked] = useState('')
   const [loadingQuestionSets, setLoadingQuestionSets] = useState(false)
-  
+
   // Tests state
   const [tests, setTests] = useState<Test[]>([])
   const [testsSearchTerm, setTestsSearchTerm] = useState('')
   const [testsFilterStatus, setTestsFilterStatus] = useState('')
   const [loadingTests, setLoadingTests] = useState(false)
-  
+
   // Question set detail modal state
   const [showQuestionSetModal, setShowQuestionSetModal] = useState(false)
   const [selectedQuestionSetDetail, setSelectedQuestionSetDetail] = useState<any>(null)
   const [loadingQuestionSetDetail, setLoadingQuestionSetDetail] = useState(false)
   const [currentQuestionPage, setCurrentQuestionPage] = useState(1)
-  const [loadingDetailsState, setLoadingDetailsState] = useState<{[key: string]: boolean}>({})
+  const [loadingDetailsState, setLoadingDetailsState] = useState<{ [key: string]: boolean }>({})
   const questionsPerPage = 5
 
   // Test detail modal state
@@ -105,25 +105,25 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
   const fetchQuestionSets = async () => {
     if (!user || user.role !== 'teacher') return
-    
+
     try {
       setLoadingQuestionSets(true)
       const params = new URLSearchParams()
       params.set('teacherId', user._id) // Use user._id as teacherId
       params.set('metadata', 'true') // NEW: Request only metadata for performance
-      
+
       // Nếu người đang xem là admin, thêm flag isAdmin để có thể xem tất cả
       if (currentUser && currentUser.role === 'admin') {
         params.set('isAdmin', 'true')
       }
-      
+
       const response = await fetch(`/api/question-set?${params}`)
       if (!response.ok) {
         throw new Error('Lỗi khi tải dữ liệu bộ câu hỏi')
       }
-      
+
       const data = await response.json()
-      
+
       // Convert API data to our interface format - only metadata
       const convertedData: QuestionSet[] = data.map((set: any) => ({
         id: set._id,
@@ -140,7 +140,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
         questions: [],
         hasDetails: false
       }))
-      
+
       setQuestionSets(convertedData)
     } catch (error) {
       console.error('Error fetching question sets:', error)
@@ -152,20 +152,20 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
   const fetchTests = async () => {
     if (!user || user.role !== 'teacher') return
-    
+
     try {
       setLoadingTests(true)
       const params = new URLSearchParams()
       params.set('teacherId', user._id) // Use user._id as teacherId
       params.set('includeHidden', 'true') // Include hidden tests
-      
+
       const response = await fetch(`/api/teacher/tests?${params}`)
       if (!response.ok) {
         throw new Error('Lỗi khi tải dữ liệu bài kiểm tra')
       }
-      
+
       const data = await response.json()
-      
+
       // Convert API data to our interface format
       const convertedData: Test[] = data.map((test: any) => ({
         id: test.id,
@@ -185,7 +185,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
         updatedAt: test.updatedAt ? formatDateTime(test.updatedAt) : undefined,
         isHidden: test.isHidden || false
       }))
-      
+
       setTests(convertedData)
     } catch (error) {
       console.error('Error fetching tests:', error)
@@ -207,15 +207,15 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
     try {
       setLoadingDetailsState(prev => ({ ...prev, [questionSet.id]: true }))
-      
+
       const response = await fetch(`/api/question-set/${questionSet.id}`)
       if (!response.ok) {
         throw new Error('Lỗi khi tải chi tiết bộ câu hỏi')
       }
-      
+
       const fullData = await response.json()
       console.log('Full question set data:', fullData) // Debug log
-      
+
       // Create detailed question set with full questions data
       const detailedQuestionSet = {
         ...questionSet,
@@ -232,7 +232,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
             // Format 3: answer array
             answers = q.answer
           }
-          
+
           return {
             id: q._id,
             question: q.questionText || q.question,
@@ -244,18 +244,18 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
         }) || [],
         hasDetails: true
       }
-      
+
       console.log('Processed question set:', detailedQuestionSet) // Debug log
-      
+
       // Update the question set in the list with detailed data
-      setQuestionSets(prev => prev.map(qs => 
+      setQuestionSets(prev => prev.map(qs =>
         qs.id === questionSet.id ? detailedQuestionSet : qs
       ))
-      
+
       setSelectedQuestionSetDetail(detailedQuestionSet)
       setShowQuestionSetModal(true)
       setCurrentQuestionPage(1)
-      
+
     } catch (error) {
       console.error('Error fetching question set details:', error)
       const errorMessage = error instanceof Error ? error.message : 'Lỗi không xác định'
@@ -272,7 +272,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
       if (!response.ok) {
         throw new Error('Lỗi khi tải chi tiết bộ câu hỏi')
       }
-      
+
       const data = await response.json()
       setSelectedQuestionSetDetail(data)
       setCurrentQuestionPage(1) // Reset to first page
@@ -291,7 +291,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
       if (!response.ok) {
         throw new Error('Lỗi khi tải chi tiết bài kiểm tra')
       }
-      
+
       const data = await response.json()
       setSelectedTestDetail(data)
       setTestModalActiveTab('info') // Reset to first tab
@@ -324,22 +324,22 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
       }
 
       // Update local state
-      setQuestionSets(prev => prev.map(qs => 
+      setQuestionSets(prev => prev.map(qs =>
         qs.id === questionSetId ? { ...qs, isLocked: !currentIsLocked } : qs
       ))
-      
+
       // Update selected detail if it's the same question set
       if (selectedQuestionSetDetail && selectedQuestionSetDetail._id === questionSetId) {
         setSelectedQuestionSetDetail((prev: any) => ({ ...prev, isLocked: !currentIsLocked }))
       }
-      
+
       alert(`Đã ${!currentIsLocked ? 'khóa' : 'mở khóa'} bộ câu hỏi!`)
     } catch (error: any) {
       console.error('Error toggling lock status:', error)
       alert(error.message || 'Không thể cập nhật trạng thái khóa')
     }
   }
-  
+
   // *** FIX: Không early return để tránh hook order issues ***
   // if (!isOpen || !user) return null
 
@@ -418,27 +418,25 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
             <nav className="flex">
               <button
                 onClick={() => setActiveTab('info')}
-                className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                  activeTab === 'info'
+                className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'info'
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
+                  }`}
               >
                 <div className="flex items-center gap-2">
                   <MdInfo />
                   Thông tin tài khoản
                 </div>
               </button>
-              
+
               {user.role === 'teacher' && (
                 <>
                   <button
                     onClick={() => setActiveTab('question-sets')}
-                    className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                      activeTab === 'question-sets'
+                    className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'question-sets'
                         ? 'border-blue-500 text-blue-600'
                         : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <MdQuiz />
@@ -447,11 +445,10 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                   </button>
                   <button
                     onClick={() => setActiveTab('tests')}
-                    className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                      activeTab === 'tests'
+                    className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'tests'
                         ? 'border-blue-500 text-blue-600'
                         : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <MdAssignment />
@@ -488,11 +485,10 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                   {currentUser?.role === 'admin' && (
                     <button
                       onClick={() => handleToggleLock(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isLocked)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        selectedQuestionSetDetail.isLocked
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isLocked
                           ? 'bg-red-500 hover:bg-red-600 text-white'
                           : 'bg-orange-500 hover:bg-orange-600 text-white'
-                      }`}
+                        }`}
                       title={selectedQuestionSetDetail.isLocked ? "Mở khóa bộ câu hỏi" : "Khóa bộ câu hỏi"}
                     >
                       {selectedQuestionSetDetail.isLocked ? (
@@ -509,7 +505,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                       <MdEdit size={14} />
                     </button>
                   )}
-                  
+
                   <button
                     onClick={() => {
                       setShowQuestionSetModal(false)
@@ -541,14 +537,13 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                           {selectedQuestionSetDetail.subject}
                         </span>
                       </div>
-                      
+
                       <div>
                         <span className="font-medium text-gray-600">Khóa:</span>
-                        <span className={`ml-2 px-2 py-1 rounded text-xs ${
-                          selectedQuestionSetDetail.isLocked 
-                            ? 'bg-red-100 text-red-800' 
+                        <span className={`ml-2 px-2 py-1 rounded text-xs ${selectedQuestionSetDetail.isLocked
+                            ? 'bg-red-100 text-red-800'
                             : 'bg-orange-100 text-orange-800'
-                        }`}>
+                          }`}>
                           {selectedQuestionSetDetail.isLocked ? 'Đã khóa' : 'Mở khóa'}
                         </span>
                       </div>
@@ -582,7 +577,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                 const questionNumber = startIndex + index + 1
                                 // Use the processed answer array from our conversion
                                 const answers = question.answer || []
-                                
+
                                 return (
                                   <div key={question.id || question._id || index} className="bg-white border border-gray-200 rounded-lg p-6">
                                     {/* Question Header */}
@@ -594,30 +589,29 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                         <p className="text-gray-800 font-medium">{question.question || question.questionText}</p>
                                       </div>
                                     </div>
-                                    
+
                                     {/* Image - Centered */}
                                     {question.image && (
                                       <div className="flex justify-center mb-4">
-                                        <img 
-                                          src={question.image} 
-                                          alt="Question" 
+                                        <img
+                                          src={question.image}
+                                          alt="Question"
                                           className="max-w-md max-h-64 rounded-lg border shadow-sm"
                                         />
                                       </div>
                                     )}
-                                    
+
                                     {/* Answers */}
                                     <div className="grid grid-cols-1 gap-2 ml-12">
                                       {answers.length > 0 ? answers.map((answer: string, ansIndex: number) => {
                                         const isCorrect = answer === question.correctAnswer
                                         return (
-                                          <div 
-                                            key={ansIndex} 
-                                            className={`p-3 rounded-lg text-sm border ${
-                                              isCorrect
-                                                ? 'bg-green-50 text-green-800 border-green-200' 
+                                          <div
+                                            key={ansIndex}
+                                            className={`p-3 rounded-lg text-sm border ${isCorrect
+                                                ? 'bg-green-50 text-green-800 border-green-200'
                                                 : 'bg-gray-50 text-gray-700 border-gray-200'
-                                            }`}
+                                              }`}
                                           >
                                             <div className="flex items-center justify-between">
                                               <span>{answer}</span>
@@ -655,7 +649,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                 >
                                   ‹ Trước
                                 </button>
-                                
+
                                 <div className="flex items-center gap-1">
                                   {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
                                     let page = i + 1;
@@ -668,23 +662,22 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                         page = currentQuestionPage - 2 + i;
                                       }
                                     }
-                                    
+
                                     return (
                                       <button
                                         key={page}
                                         onClick={() => setCurrentQuestionPage(page)}
-                                        className={`px-3 py-2 text-sm rounded-lg ${
-                                          page === currentQuestionPage 
-                                            ? 'bg-blue-600 text-white' 
+                                        className={`px-3 py-2 text-sm rounded-lg ${page === currentQuestionPage
+                                            ? 'bg-blue-600 text-white'
                                             : 'border hover:bg-gray-50'
-                                        }`}
+                                          }`}
                                       >
                                         {page}
                                       </button>
                                     );
                                   })}
                                 </div>
-                                
+
                                 <button
                                   onClick={() => setCurrentQuestionPage(prev => Math.min(prev + 1, totalPages))}
                                   disabled={currentQuestionPage === totalPages}
@@ -753,11 +746,10 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
               <nav className="flex">
                 <button
                   onClick={() => setTestModalActiveTab('info')}
-                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                    testModalActiveTab === 'info'
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'info'
                       ? 'border-blue-500 text-blue-600'
                       : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2">
                     <MdInfo />
@@ -766,26 +758,24 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 </button>
                 <button
                   onClick={() => setTestModalActiveTab('students')}
-                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                    testModalActiveTab === 'students'
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'students'
                       ? 'border-blue-500 text-blue-600'
                       : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
+                    }`}
                   title="Danh sách học sinh đã làm bài (không bao gồm giáo viên ra đề)"
                 >
                   Học sinh ({selectedTestDetail.stats.totalStudents})
                 </button>
                 <button
                   onClick={() => setTestModalActiveTab('violations')}
-                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${
-                    testModalActiveTab === 'violations'
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'violations'
                       ? 'border-blue-500 text-blue-600'
                       : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2">
                     <MdWarning />
-                    Vi phạm ({selectedTestDetail.attempts.filter((attempt: any) => 
+                    Vi phạm ({selectedTestDetail.attempts.filter((attempt: any) =>
                       attempt.warningCount > 0 || (Array.isArray(attempt.violations) && attempt.violations.length > 0)
                     ).length})
                   </div>
@@ -815,7 +805,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             </div>
                           </div>
                         </div>
-                        
+
                         <div className="bg-green-50 p-4 rounded-lg">
                           <div className="flex items-center gap-3">
                             <MdCheckCircle className="text-green-600" size={24} />
@@ -825,7 +815,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             </div>
                           </div>
                         </div>
-                        
+
                         <div className="bg-yellow-50 p-4 rounded-lg">
                           <div className="flex items-center gap-3">
                             <MdSchedule className="text-yellow-600" size={24} />
@@ -835,7 +825,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             </div>
                           </div>
                         </div>
-                        
+
                         <div className="bg-red-50 p-4 rounded-lg">
                           <div className="flex items-center gap-3">
                             <MdCancel className="text-red-600" size={24} />
@@ -855,7 +845,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             {selectedTestDetail.stats.averageScore.toFixed(1)}/10
                           </div>
                         </div>
-                        
+
                         <div className="bg-gray-50 p-4 rounded-lg">
                           <h3 className="font-semibold mb-2">Tỷ lệ đạt</h3>
                           <div className="text-3xl font-bold text-green-600">
@@ -909,7 +899,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                   {testModalActiveTab === 'students' && (
                     <div className="space-y-4">
                       <h3 className="text-lg font-semibold">Danh sách học sinh ({selectedTestDetail.stats.totalStudents})</h3>
-                      
+
                       {selectedTestDetail.attempts.length === 0 ? (
                         <div className="text-center py-12 text-gray-500">
                           <MdPeople size={48} className="mx-auto mb-4 text-gray-300" />
@@ -929,13 +919,12 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                   </p>
                                 </div>
                                 <div className="text-right">
-                                  <div className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${
-                                    attempt.status === 'completed' ? 'bg-green-100 text-green-800' :
-                                    attempt.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                                    'bg-red-100 text-red-800'
-                                  }`}>
+                                  <div className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${attempt.status === 'completed' ? 'bg-green-100 text-green-800' :
+                                      attempt.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
+                                        'bg-red-100 text-red-800'
+                                    }`}>
                                     {attempt.status === 'completed' ? 'Đã hoàn thành' :
-                                     attempt.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'}
+                                      attempt.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'}
                                   </div>
                                   {attempt.score !== null && (
                                     <div className="text-lg font-bold text-gray-900 mt-1">
@@ -960,16 +949,16 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                     <div className="space-y-4">
                       <h3 className="text-lg font-semibold flex items-center gap-2">
                         <MdWarning className="text-red-600" />
-                        Vi phạm ({selectedTestDetail.attempts.filter((attempt: any) => 
+                        Vi phạm ({selectedTestDetail.attempts.filter((attempt: any) =>
                           attempt.warningCount > 0 || (Array.isArray(attempt.violations) && attempt.violations.length > 0)
                         ).length})
                       </h3>
-                      
+
                       {(() => {
-                        const violationAttempts = selectedTestDetail.attempts.filter((attempt: any) => 
+                        const violationAttempts = selectedTestDetail.attempts.filter((attempt: any) =>
                           attempt.warningCount > 0 || (Array.isArray(attempt.violations) && attempt.violations.length > 0)
                         )
-                        
+
                         if (violationAttempts.length === 0) {
                           return (
                             <div className="text-center py-12 text-gray-500">
@@ -979,7 +968,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             </div>
                           )
                         }
-                        
+
                         return (
                           <div className="space-y-3">
                             {violationAttempts.map((attempt: any) => (
@@ -998,7 +987,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                     </div>
                                   </div>
                                 </div>
-                                
+
                                 {Array.isArray(attempt.violations) && attempt.violations.length > 0 && (
                                   <div className="mt-3 pt-3 border-t border-red-200">
                                     <h5 className="text-sm font-medium text-red-800 mb-2">Chi tiết vi phạm:</h5>
@@ -1043,7 +1032,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
   function renderAccountInfo() {
     if (!user) return null
-    
+
     return (
       <div className="space-y-6">
         {/* Avatar và thông tin cơ bản - Canh giữa */}
@@ -1116,7 +1105,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 </div>
                 {user.hadIsActiveField === false && (
                   <div className="text-xs text-amber-600 mt-1">
-                    ⚠️ Thuộc tính trạng thái chưa được thiết lập ban đầu
+                    Thuộc tính trạng thái chưa được thiết lập ban đầu
                   </div>
                 )}
               </div>
@@ -1174,15 +1163,15 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
     // Filter question sets based on search and filters
     const filteredQuestionSets = questionSets.filter(qs => {
       const matchesSearch = searchTerm === '' || qs.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (qs.description && qs.description.toLowerCase().includes(searchTerm.toLowerCase()))
+        (qs.description && qs.description.toLowerCase().includes(searchTerm.toLowerCase()))
       const matchesSubject = filterSubject === '' || qs.subject === filterSubject
-      const matchesPublic = filterPublic === '' || 
-        (filterPublic === 'Công khai' && qs.isPublic) || 
+      const matchesPublic = filterPublic === '' ||
+        (filterPublic === 'Công khai' && qs.isPublic) ||
         (filterPublic === 'Riêng tư' && !qs.isPublic)
-      const matchesLocked = filterLocked === '' || 
-        (filterLocked === 'Đã khóa' && qs.isLocked) || 
+      const matchesLocked = filterLocked === '' ||
+        (filterLocked === 'Đã khóa' && qs.isLocked) ||
         (filterLocked === 'Chưa khóa' && !qs.isLocked)
-      
+
       return matchesSearch && matchesSubject && matchesPublic && matchesLocked
     })
 
@@ -1309,11 +1298,10 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 </button>
                 <button
                   onClick={() => handleToggleLock(questionSet.id, questionSet.isLocked)}
-                  className={`px-4 py-2 rounded-lg transition font-medium text-sm ${
-                    questionSet.isLocked 
-                      ? 'bg-red-100 text-red-700 hover:bg-red-200' 
+                  className={`px-4 py-2 rounded-lg transition font-medium text-sm ${questionSet.isLocked
+                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
                       : 'bg-green-100 text-green-700 hover:bg-green-200'
-                  }`}
+                    }`}
                   title={questionSet.isLocked ? 'Mở khóa' : 'Khóa'}
                 >
                   <MdLock size={18} className={questionSet.isLocked ? 'text-red-600' : 'text-green-600'} />
@@ -1370,24 +1358,24 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
     // Helper function to get test status
     const getTestStatus = (test: Test) => {
       const now = new Date()
-      
+
       if (test.isHidden) return 'Đã ẩn'
-      
+
       if (test.startDate && now < test.startDate) return 'Sắp diễn ra'
       if (test.endDate && now > test.endDate) return 'Đã hết hạn'
-      
+
       return 'Đang hoạt động'
     }
 
     // Filter tests based on search and filters
     const filteredTests = tests.filter(test => {
-      const matchesSearch = testsSearchTerm === '' || 
+      const matchesSearch = testsSearchTerm === '' ||
         test.title.toLowerCase().includes(testsSearchTerm.toLowerCase()) ||
         (test.description && test.description.toLowerCase().includes(testsSearchTerm.toLowerCase()))
-      
+
       const testStatus = getTestStatus(test)
       const matchesStatus = testsFilterStatus === '' || testsFilterStatus === 'Tất cả trạng thái' || testStatus === testsFilterStatus
-      
+
       return matchesSearch && matchesStatus
     })
 
@@ -1439,9 +1427,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
             }[status] || 'bg-gray-100 text-gray-800'
 
             return (
-              <div key={test.id} className={`bg-white border rounded-lg p-6 hover:shadow-md transition-shadow ${
-                test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
-              }`}>
+              <div key={test.id} className={`bg-white border rounded-lg p-6 hover:shadow-md transition-shadow ${test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
+                }`}>
                 {/* Header */}
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
@@ -1465,17 +1452,17 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                     <MdTimer size={16} />
                     <span>{test.duration} phút</span>
                   </div>
-                  
+
                   <div className="flex items-center gap-2">
                     <MdPeople size={16} />
                     <span>{test.totalQuestions} câu hỏi</span>
                   </div>
-                  
+
                   <div className="flex items-center gap-2">
                     <MdBadge size={16} />
                     <span>Điểm qua: {test.passingScore || 50}%</span>
                   </div>
-                  
+
                   <div className="flex items-center gap-2">
                     {test.allowReview ? <MdVisibility size={16} /> : <MdVisibilityOff size={16} />}
                     <span>{test.allowReview ? 'Cho xem lại' : 'Không xem lại'}</span>

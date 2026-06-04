@@ -14,22 +14,22 @@ export async function POST(request: NextRequest) {
     const currentUser = authResult.user!
 
     const body = await request.json()
-    const { 
+    const {
       questionSetId,
-      title, 
-      description, 
-      password, 
-      duration, 
-      maxAttempts, 
-      allowReview, 
-      startDate, 
-      endDate, 
-      totalQuestions, 
-      questionDistribution, 
-      randomizeQuestions, 
-      showResults, 
-      passingScore, 
-      isPublic, 
+      title,
+      description,
+      password,
+      duration,
+      maxAttempts,
+      allowReview,
+      startDate,
+      endDate,
+      totalQuestions,
+      questionDistribution,
+      randomizeQuestions,
+      showResults,
+      passingScore,
+      isPublic,
       createdBy
     } = body
 
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     if (!questionSetId || !title || !password || !duration || !createdBy) {
       return NextResponse.json(
-        { 
+        {
           message: 'Thiếu thông tin bắt buộc',
           details: {
             questionSetId: !questionSetId ? 'Thiếu ID bộ câu hỏi' : null,
@@ -63,11 +63,11 @@ export async function POST(request: NextRequest) {
     }
 
     const db = await connectDB()
-    
+
     // 1. Lấy thông tin question-set
     const questionSetsCollection = db.collection('questionSet')
-    const questionSet = await questionSetsCollection.findOne({ 
-      _id: new ObjectId(questionSetId) 
+    const questionSet = await questionSetsCollection.findOne({
+      _id: new ObjectId(questionSetId)
     })
 
     if (!questionSet) {
@@ -107,12 +107,12 @@ export async function POST(request: NextRequest) {
         formAnswer: q.formAnswer || null,
         // Chuyển image thành chuỗi (base64 hoặc URL)  
         image: q.image ? (typeof q.image === 'string' ? q.image : q.image.toString()) : null,
-        level: q.level === 'remember' ? 'understand' : 
-               q.level === 'apply' ? 'apply' : 
-               q.level === 'analyze' ? 'analyze' : 'understand',
+        level: q.level === 'remember' ? 'understand' :
+          q.level === 'apply' ? 'apply' :
+            q.level === 'analyze' ? 'analyze' : 'understand',
         difficulty: q.level === 'remember' ? 'easy' :
-                   q.level === 'apply' ? 'medium' :
-                   q.level === 'analyze' ? 'hard' : 'medium',
+          q.level === 'apply' ? 'medium' :
+            q.level === 'analyze' ? 'hard' : 'medium',
         subject: q.subject || questionSet.subject
       }
     }).filter((q: any) => q.question && q.answer && q.answer.length > 0)
@@ -129,14 +129,14 @@ export async function POST(request: NextRequest) {
       const now = new Date()
       const startDateTime = new Date(startDate)
       const endDateTime = new Date(endDate)
-      
+
       if (startDateTime >= endDateTime) {
         return NextResponse.json(
           { message: 'Thời gian bắt đầu phải trước thời gian kết thúc' },
           { status: 400 }
         )
       }
-      
+
       if (startDateTime < now) {
         return NextResponse.json(
           { message: 'Thời gian bắt đầu không thể là trong quá khứ' },
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
 
     const result = await testsCollection.insertOne(testData)
 
-    console.log('✅ Created test from question-set:', {
+    console.log(' Created test from question-set:', {
       testId: testId,
       questionSetId: questionSetId,
       totalQuestions: allQuestions.length,

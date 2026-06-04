@@ -18,7 +18,7 @@ interface Props {
 export default function AuthForm({ mode, onModeChange, onForgotPassword, onSuccess, onLoginRedirect }: Props) {
 
   const { login, register, loading } = useAuth()
-  
+
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -28,7 +28,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
     fullName: '',
     role: 'student' as 'teacher' | 'student'
   })
-  
+
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [isAccountInactive, setIsAccountInactive] = useState(false) // State cho tài khoản bị khóa
@@ -99,7 +99,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
   // Hàm thực hiện đăng ký thực sự
   const performRegistration = async () => {
     setIsRegistering(true)
-    
+
     const result = await register({
       username: formData.username,
       email: formData.email,
@@ -167,7 +167,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
         setError('Mật khẩu xác nhận không khớp')
         return
       }
-      
+
       if (formData.password.length < 8) {
         setError('Mật khẩu phải có ít nhất 8 ký tự')
         return
@@ -180,17 +180,17 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
 
       // Thực hiện đăng ký
       await performRegistration()
-      
+
     } else {
       // Reset states
       setIsAccountInactive(false)
       setError('')
-      
 
-    
+
+
 
       const result = await login(formData.emailOrUsername, formData.password)
-      
+
       if (result.success) {
         onSuccess?.(result.redirectTo)
       } else {
@@ -216,7 +216,7 @@ export default function AuthForm({ mode, onModeChange, onForgotPassword, onSucce
       {isAccountInactive && (
         <div className="mb-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
           <div className="flex items-start gap-3">
-            <div className="text-orange-600 text-xl mt-0.5">⚠️</div>
+            <div className="text-orange-600 text-xl mt-0.5"></div>
             <div>
               <p className="text-orange-800 text-sm font-medium">
                 Tài khoản của bạn đang bị tạm khóa
@@ -353,9 +353,8 @@ Cảm ơn!`)
                   setEmailError('')
                 }
               }}
-              className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:outline-none ${
-                emailError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-              }`}
+              className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:outline-none ${emailError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                }`}
               placeholder={mode === 'login' ? 'Nhập email hoặc tên đăng nhập' : 'Nhập email'}
             />
           </div>
@@ -381,9 +380,8 @@ Cảm ơn!`)
                   setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                   if (verificationError) setVerificationError('')
                 }}
-                className={`flex-1 min-w-0 px-2 sm:px-3 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${
-                  verificationError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                }`}
+                className={`flex-1 min-w-0 px-2 sm:px-3 py-2 border rounded-lg focus:ring-2 focus:outline-none text-center text-lg tracking-widest font-semibold placeholder-gray-300 ${verificationError ? 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                  }`}
                 placeholder="000000"
               />
               <button
@@ -393,8 +391,8 @@ Cảm ơn!`)
                 className="px-2 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-xs sm:text-sm whitespace-nowrap flex-shrink-0"
               >
                 {isCodeSending ? 'Đang gửi...' :
-                 countdown > 0 ? `${countdown}s` :
-                 (isCodeSent ? 'Gửi lại' : 'Gửi')}
+                  countdown > 0 ? `${countdown}s` :
+                    (isCodeSent ? 'Gửi lại' : 'Gửi')}
               </button>
             </div>
             {verificationError && (
@@ -475,9 +473,9 @@ Cảm ơn!`)
           className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
         >
           {isRegistering ? 'Đang tạo tài khoản...' :
-           isCodeSending ? 'Đang gửi mã...' :
-           loading ? 'Đang xử lý...' :
-           (mode === 'login' ? 'Đăng nhập' : 'Đăng ký')}
+            isCodeSending ? 'Đang gửi mã...' :
+              loading ? 'Đang xử lý...' :
+                (mode === 'login' ? 'Đăng nhập' : 'Đăng ký')}
         </button>
 
         {/* Forgot Password Link */}

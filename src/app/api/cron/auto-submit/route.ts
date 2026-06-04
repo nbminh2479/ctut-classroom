@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
   try {
     // Disable cron jobs on Vercel Hobby plan
     if (process.env.VERCEL && !process.env.VERCEL_PRO) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         message: 'Cron jobs disabled on Vercel Hobby plan',
-        disabled: true 
+        disabled: true
       }, { status: 200 })
     }
 
@@ -24,11 +24,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-  
+
     const client = new MongoClient(MONGODB_URI)
     await client.connect()
     const db = client.db(DB_NAME)
-    
+
     // Tìm sessions đã hết giờ
     const expiredSessions = await db.collection('test_restore').find({
       status: 'ACTIVE',
@@ -68,11 +68,11 @@ export async function GET(request: NextRequest) {
         // Update session status
         await db.collection('test_restore').updateOne(
           { _id: session._id },
-          { 
-            $set: { 
+          {
+            $set: {
               status: 'AUTO_SUBMITTED',
               completedAt: new Date()
-            } 
+            }
           }
         )
 
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
           total: totalQuestions
         })
 
-        console.log(`✅ Auto-submitted: ${session.studentId} - Score: ${testResult.score}/10 (${answeredCount}/${totalQuestions})`)
+        console.log(` Auto-submitted: ${session.studentId} - Score: ${testResult.score}/10 (${answeredCount}/${totalQuestions})`)
 
       } catch (submitError) {
         console.error(`Auto-submit failed for ${session.studentId}:`, submitError)
@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
 
     await client.close()
 
-   
+
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
@@ -105,8 +105,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('auto-submit failed:', error)
-    return NextResponse.json({ 
-      error: 'Auto-submit cron failed', 
+    return NextResponse.json({
+      error: 'Auto-submit cron failed',
       details: String(error)
     }, { status: 500 })
   }
