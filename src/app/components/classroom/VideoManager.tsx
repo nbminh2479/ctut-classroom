@@ -122,7 +122,8 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!uploadForm.file || !uploadForm.title.trim()) {
+    const file = uploadForm.file
+    if (!file || !uploadForm.title.trim()) {
       setModal({
         isOpen: true,
         type: 'warning',
@@ -136,58 +137,111 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
     setUploadProgress(0)
 
     try {
-      const formData = new FormData()
-      formData.append('video', uploadForm.file)
-      formData.append('title', uploadForm.title.trim())
-      formData.append('description', uploadForm.description.trim())
-      formData.append('uploadedBy', user?.id || user?.email || '')
-
-      // Simulate upload progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress(prev => {
-          const next = prev + Math.random() * 10
-          return next > 90 ? 90 : next
-        })
-      }, 500)
-
-      const response = await fetch(`/api/lesson/${lessonId}/videos`, {
+      // Step 1: Get secure upload signature from the server
+      const sigResponse = await fetch(`/api/lesson/${lessonId}/videos/signature`, {
         method: 'POST',
-        body: formData
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ fileName: file.name })
       })
 
-      clearInterval(progressInterval)
-      setUploadProgress(100)
-
-      if (response.ok) {
-        const data = await response.json()
-        setVideos(prev => [data.video, ...prev])
-        setShowUploadModal(false)
-        setUploadForm({ title: '', description: '', file: null })
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
-        }
-        setModal({
-          isOpen: true,
-          type: 'success',
-          title: 'Thành công',
-          message: 'Upload video thành công!'
-        })
-      } else {
-        const errorData = await response.json()
-        setModal({
-          isOpen: true,
-          type: 'error',
-          title: 'Lỗi',
-          message: `Lỗi: ${errorData.error || errorData.message}`
-        })
+      if (!sigResponse.ok) {
+        const sigError = await sigResponse.json()
+        throw new Error(sigError.error || 'Không thể lấy chữ ký tải lên từ server')
       }
-    } catch (error) {
+
+      const { signature, timestamp, folder, publicId, cloudName, apiKey } = await sigResponse.json()
+
+      // Step 2: Upload directly to Cloudinary using XMLHttpRequest for real progress tracking
+      const uploadData = new FormData()
+      uploadData.append('file', file)
+      uploadData.append('api_key', apiKey)
+      uploadData.append('timestamp', timestamp.toString())
+      uploadData.append('signature', signature)
+      uploadData.append('folder', folder)
+      uploadData.append('public_id', publicId)
+
+      const cloudinaryResult = await new Promise<any>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, true)
+
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const percentComplete = (event.loaded / event.total) * 100
+            setUploadProgress(percentComplete)
+          }
+        }
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const response = JSON.parse(xhr.responseText)
+              resolve(response)
+            } catch (e) {
+              reject(new Error('Phản hồi từ Cloudinary không hợp lệ'))
+            }
+          } else {
+            try {
+              const response = JSON.parse(xhr.responseText)
+              reject(new Error(response.error?.message || 'Lỗi khi upload lên Cloudinary'))
+            } catch (e) {
+              reject(new Error(`Lỗi Cloudinary: ${xhr.statusText}`))
+            }
+          }
+        }
+
+        xhr.onerror = () => reject(new Error('Lỗi kết nối mạng khi upload lên Cloudinary'))
+        xhr.send(uploadData)
+      })
+
+      // Step 3: Save video metadata to MongoDB
+      const saveResponse = await fetch(`/api/lesson/${lessonId}/videos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          title: uploadForm.title.trim(),
+          description: uploadForm.description.trim(),
+          uploadedBy: user?.id || user?.email || '',
+          cloudinaryUrl: cloudinaryResult.secure_url,
+          cloudinaryPublicId: cloudinaryResult.public_id,
+          fileName: file.name,
+          fileSize: file.size,
+          fileType: file.type,
+          duration: cloudinaryResult.duration,
+          width: cloudinaryResult.width,
+          height: cloudinaryResult.height
+        })
+      })
+
+      if (!saveResponse.ok) {
+        const saveError = await saveResponse.json()
+        throw new Error(saveError.error || 'Lỗi khi lưu thông tin video vào database')
+      }
+
+      const saveData = await saveResponse.json()
+
+      setVideos(prev => [saveData.video, ...prev])
+      setShowUploadModal(false)
+      setUploadForm({ title: '', description: '', file: null })
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+      setModal({
+        isOpen: true,
+        type: 'success',
+        title: 'Thành công',
+        message: 'Upload video thành công!'
+      })
+    } catch (error: any) {
       console.error('Error uploading video:', error)
       setModal({
         isOpen: true,
         type: 'error',
         title: 'Lỗi',
-        message: 'Có lỗi xảy ra khi upload video'
+        message: error.message || 'Có lỗi xảy ra khi upload video'
       })
     } finally {
       setUploading(false)

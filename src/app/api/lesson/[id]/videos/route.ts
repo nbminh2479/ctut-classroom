@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
-import { uploadVideoToCloudinary } from '@/lib/cloudinary'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -45,7 +44,7 @@ export async function GET(
   }
 }
 
-// POST - Upload video for a lesson
+// POST - Save video info for a lesson (metadata uploaded directly from client)
 export async function POST(
   request: NextRequest,
   { params }: RouteParams
@@ -60,18 +59,20 @@ export async function POST(
       )
     }
 
-    const formData = await request.formData()
-    const videoFile = formData.get('video') as File
-    const title = formData.get('title') as string
-    const description = formData.get('description') as string
-    const uploadedBy = formData.get('uploadedBy') as string
-
-    if (!videoFile) {
-      return NextResponse.json(
-        { error: 'Vui lòng chọn file video' },
-        { status: 400 }
-      )
-    }
+    const body = await request.json()
+    const {
+      title,
+      description,
+      uploadedBy,
+      cloudinaryUrl,
+      cloudinaryPublicId,
+      fileName,
+      fileSize,
+      fileType,
+      duration,
+      width,
+      height
+    } = body
 
     if (!title) {
       return NextResponse.json(
@@ -80,27 +81,15 @@ export async function POST(
       )
     }
 
-    // Validate file type
-    const allowedTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/wmv', 'video/webm']
-    if (!allowedTypes.includes(videoFile.type)) {
+    if (!cloudinaryUrl || !cloudinaryPublicId) {
       return NextResponse.json(
-        { error: 'Định dạng file không được hỗ trợ. Chỉ chấp nhận: MP4, AVI, MOV, WMV, WebM' },
-        { status: 400 }
-      )
-    }
-
-    // Check file size (max 500MB)
-    const maxSize = 500 * 1024 * 1024 // 500MB
-    if (videoFile.size > maxSize) {
-      return NextResponse.json(
-        { error: 'File video quá lớn. Vui lòng chọn file nhỏ hơn 500MB' },
+        { error: 'Thiếu thông tin URL hoặc Public ID của video từ Cloudinary' },
         { status: 400 }
       )
     }
 
     const db = await connectDB()
     const lessonsCollection = db.collection('lessons')
-    const classroomsCollection = db.collection('classrooms')
     const videosCollection = db.collection('lesson_videos')
 
     // Get lesson info
@@ -112,74 +101,45 @@ export async function POST(
       )
     }
 
-    // Get classroom info
-    const classroom = await classroomsCollection.findOne({ _id: new ObjectId(lesson.classroomId) })
-    if (!classroom) {
-      return NextResponse.json(
-        { error: 'Không tìm thấy lớp học' },
-        { status: 404 }
-      )
-    }
-
-    try {
-      // Upload to Cloudinary
-      const videoBuffer = Buffer.from(await videoFile.arrayBuffer())
-      
-      const uploadResult = await uploadVideoToCloudinary(
-        videoBuffer,
-        videoFile.name,
-        id,
-        lesson.classroomId
-      )
-
-      // Save video info to database
-      const videoData = {
-        lessonId: id,
-        classroomId: lesson.classroomId,
-        title: title.trim(),
-        description: description?.trim() || '',
-        fileName: videoFile.name,
-        originalFileName: videoFile.name,
-        fileSize: videoFile.size,
-        fileType: videoFile.type,
-        cloudinaryUrl: uploadResult.url,
-        cloudinaryPublicId: uploadResult.publicId,
-        uploadedBy,
-        uploadedAt: new Date().toISOString(),
-        isProcessed: true,
-        metadata: {
-          duration: uploadResult.duration || null,
-          resolution: null,
-          format: videoFile.type.split('/')[1],
-          width: uploadResult.width,
-          height: uploadResult.height
-        }
+    // Save video info to database
+    const videoData = {
+      lessonId: id,
+      classroomId: lesson.classroomId,
+      title: title.trim(),
+      description: description?.trim() || '',
+      fileName: fileName || 'video.mp4',
+      originalFileName: fileName || 'video.mp4',
+      fileSize: fileSize || 0,
+      fileType: fileType || 'video/mp4',
+      cloudinaryUrl,
+      cloudinaryPublicId,
+      uploadedBy,
+      uploadedAt: new Date().toISOString(),
+      isProcessed: true,
+      metadata: {
+        duration: duration || null,
+        resolution: null,
+        format: fileType ? fileType.split('/')[1] : 'mp4',
+        width: width || null,
+        height: height || null
       }
-
-      const result = await videosCollection.insertOne(videoData)
-
-      return NextResponse.json({
-        message: 'Upload video thành công',
-        video: {
-          ...videoData,
-          _id: result.insertedId.toString()
-        }
-      }, { status: 201 })
-
-    } catch (uploadError: any) {
-      console.error('Error uploading video to Cloudinary:', uploadError)
-      
-      return NextResponse.json(
-        { error: 'Lỗi khi upload video lên Cloudinary', message: uploadError.message },
-        { status: 500 }
-      )
     }
+
+    const result = await videosCollection.insertOne(videoData)
+
+    return NextResponse.json({
+      message: 'Lưu thông tin video thành công',
+      video: {
+        ...videoData,
+        _id: result.insertedId.toString()
+      }
+    }, { status: 201 })
 
   } catch (error) {
-    console.error('Error in video upload:', error)
+    console.error('Error in saving video info:', error)
     return NextResponse.json(
-      { error: 'Lỗi server khi upload video' },
+      { error: 'Lỗi server khi lưu thông tin video' },
       { status: 500 }
     )
   }
-}
+}

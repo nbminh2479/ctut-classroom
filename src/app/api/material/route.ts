@@ -8,6 +8,7 @@ import { processWithOCR } from '../../../lib/enhancedPDFExtractor'
 import { chunkText, generateEmbeddings } from '../../../lib/ragProcessor'
 import { uploadMaterialToGridFS, deleteMaterialFromGridFS } from '../../../lib/gridfs'
 import fs from 'fs'
+import os from 'os'
 
 // Enhanced queue to prevent concurrent OCR requests
 let processingQueue: Promise<any> = Promise.resolve()
@@ -72,8 +73,8 @@ export async function POST(request: NextRequest) {
       }
     )
 
-    // Create temporary file for OCR processing
-    const tempDir = path.join(process.cwd(), 'temp', 'materials')
+    // Create temporary file for OCR processing in system temp dir (writable on Vercel)
+    const tempDir = path.join(os.tmpdir(), 'materials')
     await mkdir(tempDir, { recursive: true })
     
     const fileExtension = path.extname(file.name)
