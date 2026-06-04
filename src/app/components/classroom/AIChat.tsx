@@ -13,6 +13,8 @@ import {
   AlertCircle,
   CheckCircle
 } from 'lucide-react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 interface ChatMessage {
   _id: string
@@ -51,6 +53,7 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
   const [isLoading, setIsLoading] = useState(false)
   const [loadingMessages, setLoadingMessages] = useState(true)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const latestAiMessageRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -92,7 +95,12 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
   }
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const lastMessage = messages[messages.length - 1]
+    if (lastMessage && lastMessage.senderRole === 'ai' && latestAiMessageRef.current) {
+      latestAiMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
   }
 
   const handleSendMessage = async (messageText?: string) => {
@@ -163,6 +171,13 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
         ))
       } else {
         const error = await response.json()
+        
+        // Handle 429 Rate Limit specifically
+        const isRateLimit = response.status === 429 || error.error === 'RATE_LIMIT';
+        const displayMessage = isRateLimit 
+          ? 'Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau ít phút.'
+          : (error.message || 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn.');
+
         // Show error message
         const errorMessage: ChatMessage = {
           _id: `error-${Date.now()}`,
@@ -171,7 +186,7 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
           senderId: 'ai-assistant',
           senderName: 'AI Assistant',
           senderRole: 'ai',
-          message: error.message || 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn.',
+          message: displayMessage,
           timestamp: new Date().toISOString(),
           isAIResponse: true
         }
@@ -285,10 +300,16 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
           </div>
         ) : (
           <>
-            {messages.map((message, index) => (
-              <div key={message._id || index} className={`flex gap-3 ${
-                message.senderRole === 'ai' ? 'flex-row' : 'flex-row-reverse'
-              }`}>
+            {messages.map((message, index) => {
+              const isLastMessage = index === messages.length - 1;
+              return (
+              <div 
+                key={message._id || index} 
+                ref={isLastMessage && message.senderRole === 'ai' ? latestAiMessageRef : null}
+                className={`flex gap-3 ${
+                  message.senderRole === 'ai' ? 'flex-row' : 'flex-row-reverse'
+                }`}
+              >
                 {/* Avatar */}
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
                   message.senderRole === 'ai' 
@@ -305,13 +326,21 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
                 <div className={`flex-1 max-w-lg ${
                   message.senderRole === 'ai' ? 'text-left' : 'text-right'
                 }`}>
-                  <div className={`inline-block p-3 rounded-lg ${
+                  <div className={`inline-block p-3 rounded-lg text-justify ${
                     message.senderRole === 'ai'
                       ? 'bg-gray-100 text-gray-900'
                       : 'bg-blue-600 text-white'
                   }`}>
-                    <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                      {message.message}
+                    <div className="text-sm leading-relaxed overflow-x-auto">
+                      {message.senderRole === 'ai' ? (
+                        <div className="prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {message.message}
+                          </ReactMarkdown>
+                        </div>
+                      ) : (
+                        <div className="whitespace-pre-wrap">{message.message}</div>
+                      )}
                     </div>
                     
                     {/* AI Metadata */}
@@ -384,7 +413,7 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
                   </div>
                 </div>
               </div>
-            ))}
+            )})}
             
             {isLoading && (
               <div className="flex gap-3">

@@ -54,7 +54,7 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
     Nội dung trích xuất được nên là tiếng Việt hoặc tiếng Anh, tùy nội dung ảnh.
     `
 
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
     const result = await model.generateContent([
       prompt,
       {

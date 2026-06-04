@@ -153,47 +153,59 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
 
       const { signature, timestamp, folder, publicId, cloudName, apiKey } = await sigResponse.json()
 
-      // Step 2: Upload directly to Cloudinary using XMLHttpRequest for real progress tracking
-      const uploadData = new FormData()
-      uploadData.append('file', file)
-      uploadData.append('api_key', apiKey)
-      uploadData.append('timestamp', timestamp.toString())
-      uploadData.append('signature', signature)
-      uploadData.append('folder', folder)
-      uploadData.append('public_id', publicId)
+      // Step 2: Upload to Cloudinary using Chunked Upload to support files up to 500MB
+      const uniqueUploadId = `up_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
+      const chunkSize = 10 * 1024 * 1024 // 10MB chunks
+      const totalChunks = Math.ceil(file.size / chunkSize)
+      let cloudinaryResult: any = null
+      let start = 0
 
-      const cloudinaryResult = await new Promise<any>((resolve, reject) => {
-        const xhr = new XMLHttpRequest()
-        xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, true)
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        let end = start + chunkSize - 1
+        if (end >= file.size) {
+          end = file.size - 1
+        }
+        
+        const chunk = file.slice(start, end + 1)
+        const uploadData = new FormData()
+        uploadData.append('file', chunk)
+        uploadData.append('api_key', apiKey)
+        uploadData.append('timestamp', timestamp.toString())
+        uploadData.append('signature', signature)
+        uploadData.append('folder', folder)
+        uploadData.append('public_id', publicId)
 
-        xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            const percentComplete = (event.loaded / event.total) * 100
-            setUploadProgress(percentComplete)
-          }
+        const chunkResponse = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, {
+          method: 'POST',
+          headers: {
+            'X-Unique-Upload-Id': uniqueUploadId,
+            'Content-Range': `bytes ${start}-${end}/${file.size}`
+          },
+          body: uploadData
+        })
+
+        if (!chunkResponse.ok) {
+          const errRes = await chunkResponse.json().catch(() => ({}))
+          throw new Error(errRes.error?.message || `Lỗi khi upload phần ${chunkIndex + 1}/${totalChunks}`)
         }
 
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              const response = JSON.parse(xhr.responseText)
-              resolve(response)
-            } catch (e) {
-              reject(new Error('Phản hồi từ Cloudinary không hợp lệ'))
-            }
-          } else {
-            try {
-              const response = JSON.parse(xhr.responseText)
-              reject(new Error(response.error?.message || 'Lỗi khi upload lên Cloudinary'))
-            } catch (e) {
-              reject(new Error(`Lỗi Cloudinary: ${xhr.statusText}`))
-            }
-          }
+        const chunkResult = await chunkResponse.json()
+        
+        // Update progress
+        const percentComplete = ((end + 1) / file.size) * 100
+        setUploadProgress(percentComplete)
+
+        // The final chunk returns the complete video metadata
+        if (chunkIndex === totalChunks - 1) {
+          cloudinaryResult = chunkResult
         }
 
-        xhr.onerror = () => reject(new Error('Lỗi kết nối mạng khi upload lên Cloudinary'))
-        xhr.send(uploadData)
-      })
+        start += chunkSize
+      }
+
+      if (!cloudinaryResult || !cloudinaryResult.secure_url) {
+        throw new Error('Upload hoàn tất nhưng không nhận được URL từ Cloudinary')
+      }
 
       // Step 3: Save video metadata to MongoDB
       const saveResponse = await fetch(`/api/lesson/${lessonId}/videos`, {

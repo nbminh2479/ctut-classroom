@@ -109,16 +109,17 @@ Câu hỏi của học sinh:
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
 Hướng dẫn trả lời:
+- BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào câu trả lời.
 - Trả lời hữu ích dựa trên kiến thức chung
 - Ghi chú rõ ràng đây là kiến thức chung, chưa dựa vào tài liệu cụ thể
 - Gợi ý giáo viên tải tài liệu để có câu trả lời chính xác hơn
-- Độ dài: 100-200 từ
+- Độ dài: Ngắn gọn, súc tích (100-200 từ).
 - Giọng văn thân thiện, dễ hiểu
 
 Hãy trả lời:
 `
 
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+      const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
       const result = await model.generateContent(noMaterialPrompt)
       const aiMessage = result.response.text() || ''
 
@@ -184,17 +185,18 @@ Câu hỏi của học sinh:
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
 Hướng dẫn trả lời:
+- BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào câu trả lời.
 - Trả lời hữu ích dựa trên kiến thức chung
 - Ghi chú rõ đây là kiến thức bổ sung, chưa có trong tài liệu
 - Liên kết với ngữ cảnh học tập nếu có thể
 - Gợi ý tìm hiểu thêm từ các nguồn khác
-- Độ dài: 150-250 từ
+- Độ dài: Ngắn gọn, súc tích (100-200 từ).
 - Giọng văn thân thiện, dễ hiểu
 
 Hãy trả lời:
 `
 
-        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+        const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
         const result = await model.generateContent(generalKnowledgePrompt)
         const aiMessage = result.response.text() || ''
 
@@ -308,7 +310,8 @@ Khi tài liệu không đủ thông tin:
 - Liên kết với ngữ cảnh bài học nếu có thể
 
 Định dạng câu trả lời:
-- Độ dài: 400-800 từ tùy mức độ phức tạp
+- TUYỆT ĐỐI BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào vấn đề.
+- Độ dài: Cực kỳ ngắn gọn, súc tích (100-200 từ).
 - Giọng văn tự nhiên, thân thiện như đang trò chuyện
 - Có thể dùng emoji phù hợp (📚 💡 ✅ 🔢) để làm rõ ý
 - Kết thúc bằng câu hỏi gợi mở để học sinh suy nghĩ thêm
@@ -316,8 +319,14 @@ Khi tài liệu không đủ thông tin:
 Hãy trả lời:
 `
 
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-    const result = await model.generateContent(prompt)
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
+    
+    // Tối ưu tốc độ: Chạy song song việc sinh câu trả lời và sinh câu hỏi gợi ý
+    const [result, suggestedQuestions] = await Promise.all([
+      model.generateContent(prompt),
+      generateSuggestedQuestions(enhancedQuery, context_text)
+    ])
+    
     const aiMessage = result.response.text() || ''
 
     // Create source references
@@ -327,9 +336,6 @@ Hãy trả lời:
       excerpt: material.extractedText.substring(0, 200) + '...',
       relevanceScore: 0.8
     }))
-
-    // Generate suggested questions
-    const suggestedQuestions = await generateSuggestedQuestions(enhancedQuery, context_text)
 
     // Save chat messages to database
     const chatCollection = db.collection('chat_messages')
@@ -382,6 +388,19 @@ Hãy trả lời:
 
   } catch (error) {
     console.error('Error processing AI chat:', error)
+    
+    // Check for rate limit (429)
+    if (error instanceof Error && (error.message.includes('429') || error.message.includes('Quota exceeded') || error.message.includes('Resource has been exhausted') || error.message.toLowerCase().includes('rate limit'))) {
+      return NextResponse.json({
+        message: 'Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau vài phút.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: [],
+        processingTime: 0,
+        error: 'RATE_LIMIT'
+      }, { status: 429 })
+    }
+
     return NextResponse.json({
       message: 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn. Vui lòng thử lại sau.',
       sources: [],
@@ -430,7 +449,7 @@ Ví dụ tham khảo:
 Hãy tạo 3 câu hỏi:
 `
 
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
     const result = await model.generateContent(prompt)
     const suggestions = (result.response.text() || '')
       .split('\n')
