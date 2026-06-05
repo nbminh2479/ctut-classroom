@@ -56,7 +56,7 @@ export default function QuestionClassificationModal({
   questions,
   onSave
 }: QuestionClassificationModalProps) {
-  const [allQuestions, setAllQuestions] = useState<Question[]>([])
+  const [allQuestions, setAllQuestions] = useState<Question[]>(() => isOpen && questions.length > 0 ? [...questions] : [])
   const [classifiedQuestions, setClassifiedQuestions] = useState<ClassifiedQuestions>({
     easy: [],
     medium: [],

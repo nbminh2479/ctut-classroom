@@ -245,8 +245,11 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
               type="number"
               min="1"
               max={questions.length}
-              value={config.totalQuestions || ''}
-              onChange={(e) => setConfig(prev => ({ ...prev, totalQuestions: parseInt(e.target.value) || 0 }))}
+              value={config.totalQuestions === undefined ? '' : config.totalQuestions}
+              onChange={(e) => {
+                const val = e.target.value;
+                setConfig(prev => ({ ...prev, totalQuestions: val === '' ? ('' as any) : (parseInt(val) || 0) }))
+              }}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
             />
             <p className="text-xs text-gray-500 mt-1">

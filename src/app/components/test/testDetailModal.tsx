@@ -968,24 +968,30 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                       <div className="mt-3">
                         <div className="text-sm font-medium text-red-800 mb-2">Chi tiết vi phạm:</div>
                         <ul className="text-sm text-red-700 space-y-2">
-                          {attempt.violations.map((violation: any, index) => (
-                            <li key={index} className="bg-red-50 p-2 rounded border-l-4 border-red-300">
-                              <div className="font-medium">
-                                • {typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định'}
-                              </div>
-                              {typeof violation === 'object' && violation.timestamp && (
-                                <div className="text-xs text-red-600 mt-1">
-                                  {new Date(violation.timestamp).toLocaleString('vi-VN')}
-                                  {violation.severity && (
-                                    <span className={`ml-2 px-2 py-1 rounded text-xs font-medium ${violation.severity === 'critical' ? 'bg-red-200 text-red-800' : 'bg-yellow-200 text-yellow-800'
-                                      }`}>
-                                      {violation.severity === 'critical' ? 'Nghiêm trọng' : 'Cảnh báo'}
-                                    </span>
-                                  )}
+                          {attempt.violations.map((violation: any, index) => {
+                            const rawType = typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định';
+                            const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' : 
+                                                   rawType === 'SCREENSHOT' ? 'Chụp màn hình' : 
+                                                   rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
+                            return (
+                              <li key={index} className="bg-red-50 p-2 rounded border-l-4 border-red-300">
+                                <div className="font-medium">
+                                  • {translatedType}
                                 </div>
-                              )}
-                            </li>
-                          ))}
+                                {typeof violation === 'object' && violation.timestamp && (
+                                  <div className="text-xs text-red-600 mt-1">
+                                    {new Date(violation.timestamp).toLocaleString('vi-VN')}
+                                    {violation.severity && (
+                                      <span className={`ml-2 px-2 py-1 rounded text-xs font-medium ${violation.severity === 'critical' ? 'bg-red-200 text-red-800' : 'bg-yellow-200 text-yellow-800'
+                                        }`}>
+                                        {violation.severity === 'critical' ? 'Nghiêm trọng' : 'Cảnh báo'}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

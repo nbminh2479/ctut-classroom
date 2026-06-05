@@ -85,6 +85,7 @@ export default function ExamSecurityMonitor({
   const recentInternalClickRef = useRef<boolean>(false) // Click trong trang - không tính vi phạm
   const mountedAtRef = useRef<number>(Date.now()) // Track khi component mount, dùng cho grace period
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null) // Delay cho blur handler
+  const isReportingViolationRef = useRef<boolean>(false) // Prevent race condition with auto submit
 
   useEffect(() => {
     const isCurrentlyFullscreen = typeof document !== 'undefined' ? !!document.fullscreenElement : false
@@ -113,10 +114,9 @@ export default function ExamSecurityMonitor({
     }
   }, [violationCount, sessionId])
 
-  // Auto-submit when reaching 3 violations
+  // Auto-submit when reaching 3 violations (only for reload cases, new violations handled directly)
   useEffect(() => {
-    if (violationCount >= 3 && isActive) {
-
+    if (violationCount >= 3 && isActive && !isReportingViolationRef.current) {
       onForceSubmit()
     }
   }, [violationCount, isActive, onForceSubmit])
@@ -178,13 +178,20 @@ export default function ExamSecurityMonitor({
   const handleTabSwitchViolation = useCallback(async () => {
     const now = Date.now()
     const timeSinceLastViolation = now - lastViolationTimeRef.current
+    
+    // Bỏ qua nếu vi phạm xảy ra quá gần nhau (debounce 1 giây)
+    if (timeSinceLastViolation < 1000) {
+      console.log(' Bỏ qua vi phạm do debounce (quá nhanh)')
+      return
+    }
+    
     lastViolationTimeRef.current = now
 
     const newCount = violationCount + 1
     setViolationCount(newCount)
     setShowTabSwitchWarning(true)
 
-    // Send violation to server
+    isReportingViolationRef.current = true
     try {
       await fetch('/api/test-session/violation', {
         method: 'POST',
@@ -200,18 +207,67 @@ export default function ExamSecurityMonitor({
       })
       console.log('Tab switch violation reported:', newCount)
     } catch (error) {
-      console.error(' Failed to report violation:', error)
+      console.error('Failed to report violation:', error)
+    } finally {
+      isReportingViolationRef.current = false
+      if (newCount >= 3) {
+        onForceSubmit()
+      }
     }
 
     onViolation('TAB_SWITCH', newCount)
 
-    // Auto-close warning after 3 seconds
     setTimeout(() => {
       setShowTabSwitchWarning(false)
       // Re-enter fullscreen after warning
       requestFullscreen()
     }, 3000)
   }, [violationCount, sessionId, studentId, testId, onViolation, requestFullscreen])
+
+  // Handle Screenshot violation
+  const handleScreenshotViolation = useCallback(async () => {
+    const now = Date.now()
+    const timeSinceLastViolation = now - lastViolationTimeRef.current
+    
+    // Bỏ qua nếu vi phạm xảy ra quá gần nhau (debounce 1 giây)
+    if (timeSinceLastViolation < 1000) {
+      return
+    }
+    
+    lastViolationTimeRef.current = now
+
+    const newCount = violationCount + 1
+    setViolationCount(newCount)
+    setShowScreenshotWarning(true)
+
+    isReportingViolationRef.current = true
+    try {
+      await fetch('/api/test-session/violation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          studentId,
+          testId,
+          violationType: 'SCREENSHOT',
+          violationCount: newCount,
+          timestamp: new Date().toISOString()
+        })
+      })
+    } catch (error) {
+    } finally {
+      isReportingViolationRef.current = false
+      if (newCount >= 3) {
+        onForceSubmit()
+      }
+    }
+
+    onViolation('SCREENSHOT', newCount)
+
+    setTimeout(() => {
+      setShowScreenshotWarning(false)
+    }, 3000)
+  }, [violationCount, sessionId, studentId, testId, onViolation])
 
   // 1. FULLSCREEN ENFORCEMENT
   useEffect(() => {

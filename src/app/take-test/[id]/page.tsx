@@ -11,6 +11,7 @@ interface TestInfo {
   startDate?: string | Date
   endDate?: string | Date
   totalQuestions: number
+  classroomId?: string | null
 }
 
 export default function TakeTestPage() {
@@ -43,15 +44,31 @@ export default function TakeTestPage() {
     setFormError('')
 
     try {
-      // Lấy studentId từ authenticated user thay vì tạo từ tên
-      if (!user) {
-        setFormError('Bạn cần đăng nhập để làm bài')
-        return
+      // Lấy studentId từ authenticated user hoặc tạo guest ID
+      let finalStudentId = ''
+      
+      if (user) {
+        finalStudentId = user.id || (user as any)._id?.toString()
+      } else {
+        // Kiểm tra xem bài kiểm tra có yêu cầu đăng nhập không (có classroomId)
+        if (testInfo?.classroomId) {
+          setFormError('Bạn cần đăng nhập để làm bài kiểm tra nội bộ lớp này')
+          return
+        }
+        
+        // Khách làm bài public
+        const savedGuestId = localStorage.getItem('guestStudentId')
+        if (savedGuestId) {
+          finalStudentId = savedGuestId
+        } else {
+          // Tạo một guest ID giả có định dạng ObjectId (24 hex characters)
+          finalStudentId = [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join('')
+          localStorage.setItem('guestStudentId', finalStudentId)
+        }
       }
 
-      const studentId = user.id || (user as any)._id?.toString()
-      if (!studentId) {
-        setFormError('Không tìm thấy ID người dùng')
+      if (!finalStudentId) {
+        setFormError('Không thể khởi tạo định danh người dùng')
         return
       }
 
@@ -59,8 +76,8 @@ export default function TakeTestPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          studentName: user.fullName || studentName.trim(),
-          studentId: studentId,
+          studentName: user?.fullName || studentName.trim(),
+          studentId: finalStudentId,
           testPassword: password.trim(),
           deviceFingerprint: navigator.userAgent || 'browser_device'
         })
@@ -71,7 +88,7 @@ export default function TakeTestPage() {
       if (startResult.success) {
         // Lưu session info
         localStorage.setItem('testSessionId', startResult.session.sessionId)
-        localStorage.setItem('studentId', studentId.trim())
+        localStorage.setItem('studentId', finalStudentId)
         localStorage.setItem('studentName', studentName.trim())
         localStorage.setItem(`testPassword_${testId}`, password.trim()) // Lưu theo testId
 
@@ -82,7 +99,7 @@ export default function TakeTestPage() {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              userId: studentId.trim(),
+              userId: finalStudentId,
               deviceId,
               testId: testId,
               sessionId: startResult.session.sessionId

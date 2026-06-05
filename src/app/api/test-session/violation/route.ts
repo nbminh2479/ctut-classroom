@@ -40,30 +40,29 @@ export async function POST(request: NextRequest) {
       count: violationCount
     }
 
-    // Lấy violations hiện tại và thêm violation mới
-    const currentViolations = session.violations || []
-    const updatedViolations = [...currentViolations, violation]
-
-    const updateResult = await db.collection('test_restore').updateOne(
+    const updateResult = await db.collection('test_restore').findOneAndUpdate(
       { _id: session._id },
       {
+        $push: { violations: violation } as any,
+        $inc: { violationCount: 1 },
         $set: {
-          violations: updatedViolations,
-          violationCount: violationCount,
           lastViolationTime: new Date(timestamp)
         }
-      }
+      },
+      { returnDocument: 'after' }
     )
+
+    const updatedSession = updateResult || session;
+    const actualViolationCount = updatedSession.violationCount || violationCount;
 
     console.log('📝 Violation recorded:', {
       sessionId,
       type: violationType,
-      count: violationCount,
-      updated: updateResult.modifiedCount
+      count: actualViolationCount
     })
 
     // If 3 or more violations, mark for auto-submit
-    if (violationCount >= 3) {
+    if (actualViolationCount >= 3) {
       await db.collection('test_restore').updateOne(
         { _id: session._id },
         {
@@ -79,8 +78,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       violation,
-      totalViolations: violationCount,
-      shouldAutoSubmit: violationCount >= 3
+      totalViolations: actualViolationCount,
+      shouldAutoSubmit: actualViolationCount >= 3
     })
   } catch (error) {
     console.error('Error recording violation:', error)

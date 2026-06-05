@@ -66,6 +66,14 @@ export default function AdvancedTestConfig({
   // Tính tổng số câu hỏi đã phân loại
   const totalClassifiedQuestions = understandQuestions.length + applyQuestions.length + analyzeQuestions.length
 
+  const totalQuestionsPool = totalClassifiedQuestions + unclassifiedQuestions.length
+  
+  const initDist = {
+    understand: 0,
+    apply: 0,
+    analyze: 0
+  }
+  
   const [config, setConfig] = useState<Partial<TestConfig>>({
     title: '',
     description: '',
@@ -73,12 +81,8 @@ export default function AdvancedTestConfig({
     duration: 60,
     maxAttempts: 1,
     allowReview: true,
-    totalQuestions: Math.min(totalClassifiedQuestions + unclassifiedQuestions.length, 20),
-    questionDistribution: {
-      understand: Math.floor((totalClassifiedQuestions + unclassifiedQuestions.length) * 0.4),
-      apply: Math.floor((totalClassifiedQuestions + unclassifiedQuestions.length) * 0.4),
-      analyze: Math.floor((totalClassifiedQuestions + unclassifiedQuestions.length) * 0.2)
-    },
+    totalQuestions: '' as any,
+    questionDistribution: initDist,
     randomizeQuestions: true,
     randomizeAnswers: true,
     showResults: true,
@@ -98,9 +102,9 @@ export default function AdvancedTestConfig({
 
   const totalAvailableQuestions = totalClassifiedQuestions + unclassifiedQuestions.length
 
-  const totalDistribution = (config.questionDistribution?.understand || 0) +
-    (config.questionDistribution?.apply || 0) +
-    (config.questionDistribution?.analyze || 0)
+  const totalDistribution = (Number(config.questionDistribution?.understand) || 0) +
+    (Number(config.questionDistribution?.apply) || 0) +
+    (Number(config.questionDistribution?.analyze) || 0)
 
   // Auto-disable showResults if there are writing questions
   useEffect(() => {
@@ -165,11 +169,16 @@ export default function AdvancedTestConfig({
     setErrors(newErrors)
   }
 
-  const handleDistributionChange = (level: 'understand' | 'apply' | 'analyze', value: number) => {
+  const handleDistributionChange = (level: 'understand' | 'apply' | 'analyze', value: string | number) => {
     if (!config.questionDistribution) return
 
     const newDistribution = { ...config.questionDistribution }
-    newDistribution[level] = Math.max(0, Math.min(value, availableQuestions[level]))
+    if (value === '') {
+      (newDistribution as any)[level] = '';
+    } else {
+      const numValue = typeof value === 'string' ? parseInt(value) || 0 : value;
+      newDistribution[level] = Math.max(0, Math.min(numValue, availableQuestions[level]))
+    }
 
     setConfig(prev => ({
       ...prev,
@@ -197,7 +206,11 @@ export default function AdvancedTestConfig({
 
     // Tạo test từ việc chọn ngẫu nhiên câu hỏi từ từng mức độ theo phân bổ
     const selectedQuestions: Question[] = []
-    const distribution = config.questionDistribution || { understand: 0, apply: 0, analyze: 0 }
+    const distribution = {
+      understand: Number(config.questionDistribution?.understand) || 0,
+      apply: Number(config.questionDistribution?.apply) || 0,
+      analyze: Number(config.questionDistribution?.analyze) || 0
+    }
 
     // Hàm shuffle array
     const shuffleArray = (array: Question[]): Question[] => {
@@ -391,8 +404,11 @@ export default function AdvancedTestConfig({
               type="number"
               min="1"
               max={totalAvailableQuestions}
-              value={config.totalQuestions || ''}
-              onChange={(e) => setConfig(prev => ({ ...prev, totalQuestions: parseInt(e.target.value) || 0 }))}
+              value={config.totalQuestions === undefined ? '' : config.totalQuestions}
+              onChange={(e) => {
+                const val = e.target.value;
+                setConfig(prev => ({ ...prev, totalQuestions: val === '' ? ('' as any) : (parseInt(val) || 0) }))
+              }}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
             />
             <p className="text-xs text-gray-500 mt-1">
@@ -418,10 +434,10 @@ export default function AdvancedTestConfig({
                 type="number"
                 min="0"
                 max={totalAvailableQuestions}
-                value={config.questionDistribution?.[key as 'understand' | 'apply' | 'analyze'] || 0}
+                value={config.questionDistribution?.[key as 'understand' | 'apply' | 'analyze'] !== undefined ? config.questionDistribution[key as 'understand' | 'apply' | 'analyze'] : 0}
                 onChange={(e) => handleDistributionChange(
                   key as 'understand' | 'apply' | 'analyze',
-                  parseInt(e.target.value) || 0
+                  e.target.value
                 )}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
               />

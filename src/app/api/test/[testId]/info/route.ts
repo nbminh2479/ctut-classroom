@@ -30,7 +30,8 @@ export async function GET(
           endDate: 1,
           totalQuestions: 1,
           questions: 1,
-          maxAttempts: 1
+          maxAttempts: 1,
+          classroomId: 1
         }
       }
     )
@@ -62,7 +63,8 @@ export async function GET(
       endDate: testConfig.endDate || null,
       totalQuestions: actualQuestionCount,
       maxAttempts: testConfig.maxAttempts ?? -1,
-      currentAttemptCount: currentAttemptCount
+      currentAttemptCount: currentAttemptCount,
+      classroomId: testConfig.classroomId || null
     })
 
   } catch (error) {

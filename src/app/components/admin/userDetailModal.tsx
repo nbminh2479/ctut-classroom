@@ -992,12 +992,18 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                   <div className="mt-3 pt-3 border-t border-red-200">
                                     <h5 className="text-sm font-medium text-red-800 mb-2">Chi tiết vi phạm:</h5>
                                     <ul className="text-sm text-red-700 space-y-1">
-                                      {attempt.violations.map((violation: string, idx: number) => (
-                                        <li key={idx} className="flex items-start gap-2">
-                                          <span className="text-red-500">•</span>
-                                          <span>{violation}</span>
-                                        </li>
-                                      ))}
+                                      {attempt.violations.map((violation: any, idx: number) => {
+                                        const rawType = typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định';
+                                        const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' : 
+                                                               rawType === 'SCREENSHOT' ? 'Chụp màn hình' : 
+                                                               rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
+                                        return (
+                                          <li key={idx} className="flex items-start gap-2">
+                                            <span className="text-red-500">•</span>
+                                            <span>{translatedType}</span>
+                                          </li>
+                                        );
+                                      })}
                                     </ul>
                                   </div>
                                 )}
