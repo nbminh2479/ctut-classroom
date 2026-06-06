@@ -160,7 +160,7 @@ export async function generateEmbeddings(chunks: TextChunk[]): Promise<TextChunk
       const embeddings = await Promise.all(
         batch.map(async (chunk) => {
           try {
-            const model = genAI.getGenerativeModel({ model: 'text-embedding-004' })
+            const model = genAI.getGenerativeModel({ model: 'gemini-embedding-2' })
             const result = await model.embedContent(chunk.content)
             return result.embedding.values || []
           } catch (error) {
@@ -202,7 +202,7 @@ export async function findSimilarChunks(
 }> {
   try {
     // Generate embedding for query
-    const model = genAI.getGenerativeModel({ model: 'text-embedding-004' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-2' })
     const queryResult = await model.embedContent(query)
     const queryEmbedding = queryResult.embedding.values || []
 
