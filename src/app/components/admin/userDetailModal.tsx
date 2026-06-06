@@ -1006,6 +1006,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                       })}
                                     </ul>
                                   </div>
+                                  
                                 )}
                               </div>
                             ))}

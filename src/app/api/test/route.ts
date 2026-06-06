@@ -38,25 +38,7 @@ export async function POST(request: NextRequest) {
     } = body
 
     // Debug log để kiểm tra allowReview
-    console.log('🔍 DEBUG - API Test POST allowReview:')
-    console.log('- body.allowReview:', body.allowReview)
-    console.log('- allowReview variable:', allowReview)
-    console.log('- typeof allowReview:', typeof allowReview)
-
-    console.log('📋 Creating test with config:')
-    console.log('- Title:', title)
-    console.log('- Duration:', duration, 'minutes')
-    console.log('- MaxAttempts:', maxAttempts)
-    console.log('- TotalQuestions:', totalQuestions)
-    console.log('- StartDate:', startDate)
-    console.log('- EndDate:', endDate)
-    console.log('- ShowResults:', showResults)
-    console.log('- AllowReview:', allowReview)
-    console.log('- Questions count:', questions?.length)
-    console.log('- CreatedBy:', createdBy)
-    console.log('- ClassroomId:', classroomId, '(type:', typeof classroomId, ')')
-    console.log('- AssignedClassId:', assignedClassId)
-
+    
     // Kiểm tra createdBy phải khớp với user đang đăng nhập
     if (createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - Cannot create test for other users' }, { status: 403 })
@@ -155,7 +137,7 @@ export async function POST(request: NextRequest) {
           type: 'ObjectId'
         })
       } catch (error) {
-        console.error('❌ Invalid classroomId format:', targetClassroomId)
+        console.error(' Invalid classroomId format:', targetClassroomId)
         processedClassroomId = null
       }
     } else {

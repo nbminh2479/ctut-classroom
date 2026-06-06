@@ -1,18 +1,9 @@
 @import "tailwindcss";
 
-/* SDK SC Web Font */
-@font-face {
-  font-family: 'SDK SC Web';
-  src: url('/SDK_SC_Web-Heavy.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --font-sdk: 'SDK SC Web', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+  --font-sdk: var(--font-sans-google), -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
   
   /* Enhanced contrast colors for better readability */
   --text-primary: #111827;
@@ -25,7 +16,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-sans-google);
   --font-mono: var(--font-geist-mono);
 }
 

@@ -105,14 +105,7 @@ export async function GET(
 
     console.log('Expanded to total attempts:', allAttempts.length)
 
-    if (allAttempts.length > 0) {
-      console.log('Sample attempts for this test:', allAttempts.slice(0, 2).map(a => ({
-        testId: a.testId,
-        studentName: a.studentName,
-        studentId: a.studentId,
-        startTime: a.startTime
-      })))
-    }
+    
 
     // Lấy TẤT CẢ attempts (không nhóm theo student)
     console.log('Returning all attempts for each student')

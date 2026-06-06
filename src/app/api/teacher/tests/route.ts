@@ -83,20 +83,8 @@ export async function GET(request: NextRequest) {
       .limit(100) // Limit để tránh load quá nhiều tests
       .toArray()
     
-    const queryTime = Date.now() - queryStartTime
 
-    console.log('🔍 Teacher tests API performance:', {
-      teacherId,
-      includeHidden,
-      dbConnectTime: `${dbConnectTime}ms`,
-      queryTime: `${queryTime}ms`,
-      foundTests: tests.length,
-      totalTime: `${Date.now() - startTime}ms`
-    })
 
-    // console.log('Teacher ID:', teacherId)
-    // console.log('Include hidden:', includeHidden)
-    // console.log('Found tests:', tests.length)
 
     // Chuyển đổi _id thành id và format dữ liệu
     const formattedTests = tests.map(test => ({
