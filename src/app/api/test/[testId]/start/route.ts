@@ -2,11 +2,10 @@
 // API để bắt đầu bài test với shuffled questions
 
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
+import { ObjectId } from 'mongodb'
 import { processTestImages } from '@/lib/imageProcessor'
 import { convertIdFormatToImgTag } from '@/lib/answerImageId'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import { connectDB } from '@/lib/mongodb'
 
 export async function POST(
   request: NextRequest,
@@ -25,8 +24,7 @@ export async function POST(
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
 
     // Debug: Kiểm tra existing sessions cho student này
     const allSessionsForStudent = await db.collection('test_restore').find({
@@ -537,8 +535,6 @@ export async function POST(
       message: 'Lỗi hệ thống khi khởi tạo bài kiểm tra',
       details: error instanceof Error ? error.message : 'Lỗi không xác định'
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
 }
 

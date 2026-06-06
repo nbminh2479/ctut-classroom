@@ -2,9 +2,8 @@
 // API để tính toán remainingTime server-side - không phụ thuộc client
 
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 // 🕐 Tính toán remainingTime chính xác từ server
 const calculateServerSideRemainingTime = (
@@ -37,8 +36,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
 
     // Lấy session hiện tại
     const session = await db.collection('test_restore').findOne({
@@ -153,8 +151,6 @@ export async function POST(request: NextRequest) {
       error: 'Failed to calculate remaining time',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
 }
 
@@ -164,8 +160,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const updateAll = searchParams.get('updateAll') === 'true'
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
 
     // Tìm tất cả active sessions
     const activeSessions = await db.collection('test_restore').find({
@@ -240,7 +235,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       error: 'Failed to get session time status'
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
 }

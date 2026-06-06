@@ -1,8 +1,7 @@
 // API endpoint to record test violations
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,8 +14,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
 
     // Find the session
     const session = await db.collection('test_restore').findOne({

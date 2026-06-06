@@ -1,8 +1,6 @@
-// src/app/api/submit-test/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const client = new MongoClient(process.env.MONGODB_URI as string)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 // � Helper function để map shuffled answer về original answer
 function mapShuffledAnswerToOriginal(selectedAnswer: any, questionData: any): any {
@@ -251,11 +249,7 @@ export async function POST(request: NextRequest) {
       submissionType
     })
 
-    await client.connect()
-    const connectTime = Date.now()
-    console.log(`⏱️ DB Connection time: ${connectTime - startTime}ms`)
-
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
 
     // 📊 Lấy session data để tính điểm partial
     let score = 0
@@ -399,7 +393,5 @@ export async function POST(request: NextRequest) {
       error: 'Failed to submit test',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })
-  } finally {
-    await client.close()
   }
 }

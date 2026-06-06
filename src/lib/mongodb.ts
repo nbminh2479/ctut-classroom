@@ -2,7 +2,7 @@ import { MongoClient, Db } from 'mongodb'
 
 const uri = process.env.MONGODB_URI // lấy chuỗi kết nối từ biến môi trường(.env)
 const options = {
-  maxPoolSize: 10,                 // Keep connection pool small for serverless environment
+  maxPoolSize: 1,                  // Set to 1 connection per serverless container to support 300+ concurrent Vercel instances
   minPoolSize: 0,                  // Do not maintain idle connections
   connectTimeoutMS: 5000,          // Quick timeout if MongoDB Atlas is unresponsive
   socketTimeoutMS: 30000,          // Socket inactivity timeout
