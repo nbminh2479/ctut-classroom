@@ -166,7 +166,13 @@ export async function DELETE(
     })
     console.log(`Deleted ${smartContentsDeleted.deletedCount} smart contents`)
 
-    // 6. Finally delete the lesson itself
+    // 6. Delete material sections for this lesson
+    const sectionsDeleted = await db.collection('material_sections').deleteMany({
+      lessonId: id
+    })
+    console.log(`Deleted ${sectionsDeleted.deletedCount} material sections`)
+
+    // 7. Finally delete the lesson itself
     const result = await db.collection('lessons').deleteOne({
       _id: new ObjectId(id)
     })

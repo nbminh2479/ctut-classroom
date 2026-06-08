@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
     const title = formData.get('title') as string
     const description = formData.get('description') as string
     const uploadedBy = formData.get('uploadedBy') as string
+    const sectionId = formData.get('sectionId') as string | null
 
     if (!file || !lessonId || !classroomId || !uploadedBy) {
       return NextResponse.json(
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
     const db = await connectDB()
     const materialsCollection = db.collection('lesson_materials')
 
-    const newMaterial = {
+    const newMaterial: any = {
       lessonId,
       classroomId,
       title: title || file.name,
@@ -113,6 +114,11 @@ export async function POST(request: NextRequest) {
         language: 'vi',
         processingTime: 0
       }
+    }
+
+    // Associate with section if provided
+    if (sectionId && sectionId.trim()) {
+      newMaterial.sectionId = sectionId.trim()
     }
 
     const result = await materialsCollection.insertOne(newMaterial)

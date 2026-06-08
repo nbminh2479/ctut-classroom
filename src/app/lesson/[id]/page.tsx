@@ -64,9 +64,9 @@ export default function LessonDetailPage() {
     }
   }, [lessonId])
 
-  const fetchLessonData = async () => {
+  const fetchLessonData = async (showLoading = true) => {
     try {
-      setLoading(true)
+      if (showLoading) setLoading(true)
       
       // Fetch lesson details
       const lessonResponse = await fetch(`/api/lesson/${lessonId}`)
@@ -91,14 +91,16 @@ export default function LessonDetailPage() {
 
     } catch (error) {
       console.error('Error fetching lesson data:', error)
-      setError(error instanceof Error ? error.message : 'Có lỗi xảy ra')
+      if (showLoading) {
+        setError(error instanceof Error ? error.message : 'Có lỗi xảy ra')
+      }
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }
 
   const handleMaterialsUpdate = () => {
-    fetchLessonData()
+    fetchLessonData(false)
   }
 
   const handleBack = () => {

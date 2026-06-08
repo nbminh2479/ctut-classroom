@@ -237,7 +237,7 @@ Thông tin tài khoản:
 Vui lòng hỗ trợ tôi giải quyết vấn đề này.
 
 Cảm ơn!`)
-                    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=nhkha070904@gmail.com&subject=${subject}&body=${body}`
+                    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=ctutclassroom@gmail.com&subject=${subject}&body=${body}`
                     window.open(gmailUrl, '_blank')
                   }}
                   className="text-orange-700 underline hover:text-orange-900 font-semibold"
