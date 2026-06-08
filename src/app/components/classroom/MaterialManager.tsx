@@ -212,10 +212,10 @@ export default function MaterialManager({
         fetchSections()
       } else {
         const err = await response.json()
-        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể tạo tiêu đề mục' })
+        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể tạo đề mục' })
       }
     } catch {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể tạo tiêu đề mục' })
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể tạo đề mục' })
     }
   }
 
@@ -233,23 +233,23 @@ export default function MaterialManager({
         fetchSections()
       } else {
         const err = await response.json()
-        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể đổi tên tiêu đề mục' })
+        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể đổi tên đề mục' })
       }
     } catch {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể đổi tên tiêu đề mục' })
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể đổi tên đề mục' })
     }
   }
 
   const handleDeleteSection = (section: MaterialSection) => {
     const materialsInSection = materials.filter(m => m.sectionId === section._id)
     const warningText = materialsInSection.length > 0
-      ? `Tiêu đề mục "${section.title}" chứa ${materialsInSection.length} tài liệu. Các tài liệu sẽ được chuyển về danh sách chưa phân loại.`
-      : `Bạn có chắc chắn muốn xóa tiêu đề mục "${section.title}"?`
+      ? `Đề mục "${section.title}" chứa ${materialsInSection.length} tài liệu. Việc xóa đề mục này sẽ XÓA TOÀN BỘ tài liệu bên trong và không thể khôi phục. Bạn có chắc chắn muốn xóa?`
+      : `Bạn có chắc chắn muốn xóa đề mục "${section.title}"?`
 
     setModal({
       isOpen: true,
       type: 'confirm',
-      title: 'Xác nhận xóa tiêu đề mục',
+      title: 'Xác nhận xóa đề mục',
       message: warningText,
       onConfirm: async () => {
         try {
@@ -257,15 +257,15 @@ export default function MaterialManager({
             method: 'DELETE'
           })
           if (response.ok) {
-            setModal({ isOpen: true, type: 'success', title: 'Thành công', message: 'Đã xóa tiêu đề mục thành công!' })
+            setModal({ isOpen: true, type: 'success', title: 'Thành công', message: 'Đã xóa đề mục thành công!' })
             fetchSections()
             onMaterialsUpdate()
           } else {
             const err = await response.json()
-            setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể xóa tiêu đề mục' })
+            setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể xóa đề mục' })
           }
         } catch {
-          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể xóa tiêu đề mục' })
+          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể xóa đề mục' })
         }
       }
     })
@@ -816,24 +816,23 @@ export default function MaterialManager({
                     isTemp ? 'processing' : material.processingStatus,
                     !isTemp && !!material.processingError
                   )}
-                  <span className={`text-xs font-medium ${
-                    isTemp || material.processingStatus === 'processing'
+                  <span className={`text-xs font-medium ${isTemp || material.processingStatus === 'processing'
                       ? 'text-blue-600'
                       : material.processingStatus === 'completed'
-                      ? 'text-green-600'
-                      : material.processingStatus === 'failed'
-                      ? 'text-red-600'
-                      : 'text-yellow-600'
-                  }`}>
+                        ? 'text-green-600'
+                        : material.processingStatus === 'failed'
+                          ? 'text-red-600'
+                          : 'text-yellow-600'
+                    }`}>
                     {isTemp
                       ? `Đang tải lên${progressVal !== undefined ? ` (${progressVal}%)` : ''}`
                       : material.processingStatus === 'completed'
-                      ? 'Đã xử lý'
-                      : material.processingStatus === 'processing'
-                      ? `Đang xử lý${progressVal !== undefined ? ` (${progressVal}%)` : ''}`
-                      : material.processingStatus === 'failed'
-                      ? 'Lỗi'
-                      : `Chờ xử lý${progressVal !== undefined ? ` (${progressVal}%)` : ''}`}
+                        ? 'Đã xử lý'
+                        : material.processingStatus === 'processing'
+                          ? `Đang xử lý${progressVal !== undefined ? ` (${progressVal}%)` : ''}`
+                          : material.processingStatus === 'failed'
+                            ? 'Lỗi'
+                            : `Chờ xử lý${progressVal !== undefined ? ` (${progressVal}%)` : ''}`}
                   </span>
                 </span>
               </>
@@ -896,9 +895,17 @@ export default function MaterialManager({
       <div key={section._id} className="border border-gray-200 rounded-xl overflow-hidden">
         {/* Section Header */}
         <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200">
-          <button
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => toggleSection(section._id)}
-            className="flex items-center gap-2 flex-1 text-left min-w-0"
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                toggleSection(section._id)
+                e.preventDefault()
+              }
+            }}
+            className="flex items-center gap-2 flex-1 text-left min-w-0 cursor-pointer select-none outline-none"
           >
             {isCollapsed
               ? <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />
@@ -932,7 +939,7 @@ export default function MaterialManager({
                 <span className="ml-2 text-xs font-normal text-gray-500">({sectionMaterials.length} tài liệu)</span>
               </span>
             )}
-          </button>
+          </div>
 
           {!isStudentView && editingSectionId !== section._id && (
             <div className="flex items-center gap-1 flex-shrink-0">
@@ -952,7 +959,7 @@ export default function MaterialManager({
               <button
                 onClick={() => { setEditingSectionId(section._id); setEditingSectionTitle(section.title) }}
                 className="text-gray-400 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition-colors"
-                title="Đổi tên tiêu đề mục"
+                title="Đổi tên đề mục"
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -960,7 +967,7 @@ export default function MaterialManager({
               <button
                 onClick={() => handleDeleteSection(section)}
                 className="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
-                title="Xóa tiêu đề mục"
+                title="Xóa đề mục"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1034,7 +1041,7 @@ export default function MaterialManager({
                 if (e.key === 'Enter') handleAddSection()
                 if (e.key === 'Escape') { setIsAddingSection(false); setNewSectionTitle('') }
               }}
-              placeholder="Nhập tên tiêu đề mục (ví dụ: Slide, Thực hành, Tài liệu tham khảo...)"
+              placeholder="Nhập tên đề mục (ví dụ: Slide, Thực hành, Tài liệu tham khảo...)"
               className="flex-1 border border-blue-400 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
@@ -1107,7 +1114,7 @@ export default function MaterialManager({
                   className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-gray-200 text-gray-400 hover:border-blue-400 hover:text-blue-500 px-4 py-3 rounded-xl transition-colors text-sm"
                 >
                   <FolderPlus className="w-4 h-4" />
-                  Thêm tiêu đề mục để phân loại tài liệu
+                  Thêm đề mục để phân loại tài liệu
                 </button>
               </div>
             )}

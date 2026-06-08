@@ -41,23 +41,42 @@ async function extractFromPDF(filePath: string): Promise<ExtractionResult> {
 
     console.log(`Attempting text extraction for: ${filePath}`)
 
-    // Skip pdf-parse completely and go straight to OCR for PDF files
-    // pdf-parse has internal hardcoded paths that cause issues
+    // 1. Try local PDF text extraction first using pdf-extraction (Next.js friendly)
+    try {
+      console.log('Attempting local text extraction with pdf-extraction...')
+      const pdfExtraction = require('pdf-extraction')
+      const dataBuffer = fs.readFileSync(filePath)
+      const data = await pdfExtraction(dataBuffer)
 
-    console.log('Using OCR directly for PDF extraction...')
+      if (data && data.text && data.text.trim().length >= 100) {
+        console.log(`Local text extraction successful! Extracted ${data.text.trim().length} characters.`)
+        return {
+          text: data.text,
+          metadata: {
+            totalPages: data.numpages || 1,
+            hasImages: false,
+            imageCount: 0,
+            language: 'vi',
+            confidence: 1.0,
+            extractionMethod: 'pdf-extraction'
+          }
+        }
+      }
+      console.log(`Local text extraction returned too little text (${data?.text?.trim()?.length || 0} characters). Passing to queued OCR...`)
+    } catch (localError: any) {
+      console.warn('Local pdf-extraction failed, passing to queued OCR:', localError.message || localError)
+    }
 
-    // Use enhanced OCR extractor
-    const { processWithOCR } = require('./enhancedPDFExtractor')
-    const ocrResult = await processWithOCR(filePath)
-
+    // 2. Return empty result to trigger the rate-limit protected queue OCR fallback in route.ts
     return {
-      text: ocrResult.text || `PDF file processed: ${path.basename(filePath)}`,
+      text: '',
       metadata: {
-        totalPages: ocrResult.metadata.totalPages || 1,
-        hasImages: ocrResult.metadata.hasImages || true,
-        imageCount: ocrResult.metadata.imageCount || 0,
+        totalPages: 1,
+        hasImages: true,
+        imageCount: 0,
         language: 'vi',
-        extractionMethod: 'ocr-direct'
+        confidence: 0,
+        extractionMethod: 'queued-ocr-pending'
       }
     }
   } catch (error) {

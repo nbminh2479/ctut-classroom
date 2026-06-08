@@ -410,15 +410,17 @@ function NewTestContent() {
               )}
             </div>
           </div>
-          <div className='max-w-6xl mx-auto'>
+          <div className='max-w-7xl mx-auto'>
             <div className='text-center mb-8'>
-              <h1 className='text-3xl font-bold text-blue-800'>
-                Tạo bài kiểm tra
+              <h1 className='text-3xl font-extrabold text-blue-900'>
+                {currentStep === 'config' ? '📋 Cấu hình bài kiểm tra' : 'Tạo bài kiểm tra'}
               </h1>
-              <p className='text-lg text-gray-600'>
-                {user
-                  ? 'Tạo bài kiểm tra nhanh chóng với cấu hình đơn giản hoặc nâng cao'
-                  : 'Vui lòng đăng nhập để tạo bài kiểm tra'
+              <p className='text-lg text-gray-600 mt-2'>
+                {currentStep === 'config'
+                  ? `${uploadedQuestions.length} câu hỏi đã sẵn sàng`
+                  : user
+                    ? 'Tạo bài kiểm tra nhanh chóng với cấu hình đơn giản hoặc nâng cao'
+                    : 'Vui lòng đăng nhập để tạo bài kiểm tra'
                 }
               </p>
               {!user && (
@@ -515,24 +517,17 @@ function NewTestContent() {
               </div>
             ) : (
               /* Test Configuration Section */
-              <div className='mt-10'>
+              <div className='mt-2'>
                 <div className="mb-6">
                   <button
                     onClick={handleBackToUpload}
-                    className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition mb-4"
+                    className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition mb-4 text-sm font-medium"
                   >
                     ← Quay lại
                   </button>
 
-                  <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 w-full max-w-4xl mx-auto">
-                    <div className="text-center mb-6">
-                      <h3 className="text-xl font-bold text-gray-800 mb-2">
-                        📋 Cấu hình bài kiểm tra
-                      </h3>
-                      <p className="text-gray-600">
-                        {uploadedQuestions.length} câu hỏi đã sẵn sàng
-                      </p>
-                    </div>
+                  <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 p-6 md:p-8 w-full max-w-7xl mx-auto">
+
 
                     {/* Configuration Type Selection - Only show if classification was completed */}
                     {showConfigSelection && (

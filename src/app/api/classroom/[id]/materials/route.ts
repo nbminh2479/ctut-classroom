@@ -186,3 +186,66 @@ export async function DELETE(request: NextRequest) {
     )
   }
 }
+
+// PUT - Update classroom material (e.g. rename title)
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const materialId = searchParams.get('materialId')
+
+    if (!materialId) {
+      return NextResponse.json(
+        { message: 'Material ID is required' },
+        { status: 400 }
+      )
+    }
+
+    if (!ObjectId.isValid(materialId)) {
+      return NextResponse.json(
+        { message: 'Invalid material ID' },
+        { status: 400 }
+      )
+    }
+
+    const body = await request.json()
+    const db = await connectDB()
+    const materialsCollection = db.collection('classroom_materials')
+
+    const updateData = {
+      ...body,
+      updatedAt: new Date().toISOString()
+    }
+
+    // Don't allow updating certain fields
+    delete updateData._id
+    delete updateData.gridfsFileId
+    delete updateData.uploadedAt
+    delete updateData.uploadedBy
+    delete updateData.classroomId
+
+    const result = await materialsCollection.updateOne(
+      { _id: new ObjectId(materialId) },
+      { $set: updateData }
+    )
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json(
+        { message: 'Material not found' },
+        { status: 404 }
+      )
+    }
+
+    return NextResponse.json({
+      message: 'Material updated successfully'
+    })
+  } catch (error) {
+    console.error('Error updating classroom material:', error)
+    return NextResponse.json(
+      { message: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

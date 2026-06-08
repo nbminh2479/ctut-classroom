@@ -105,7 +105,11 @@ export default function LessonDetailPage() {
 
   const handleBack = () => {
     if (lesson?.classroomId) {
-      router.push(`/online-classroom?classroomId=${lesson.classroomId}`)
+      if (user?.role === 'teacher') {
+        router.push(`/online-classroom?classroomId=${lesson.classroomId}`)
+      } else {
+        router.push(`/classroom/${lesson.classroomId}`)
+      }
     } else {
       router.push('/online-classroom')
     }

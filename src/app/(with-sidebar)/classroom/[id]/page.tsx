@@ -149,6 +149,7 @@ export default function StudentClassroomDetailPage() {
   const [showJitsiModal, setShowJitsiModal] = useState(false)
   const [activeJitsiRoom, setActiveJitsiRoom] = useState<string | null>(null)
   const [activeJitsiMeeting, setActiveJitsiMeeting] = useState<MeetingRoom | null>(null)
+  const [loadedTabs, setLoadedTabs] = useState<Set<string>>(new Set())
 
   const fetchClassroom = useCallback(async () => {
     if (!classroomId) return
@@ -267,25 +268,61 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId, user])
 
+  // Tải thông tin lớp học và tab mặc định (Thông báo) ban đầu
   useEffect(() => {
-    const fetchData = async () => {
+    const loadInitialData = async () => {
       setLoading(true)
       await Promise.all([
         fetchClassroom(),
-        fetchLessons(),
-        fetchStudents(),
-        fetchAnnouncements(),
-        fetchMeetings(),
-        fetchClassroomMaterials(),
-        fetchTests()
+        fetchAnnouncements()
       ])
+      setLoadedTabs(new Set(['announcements']))
       setLoading(false)
     }
 
     if (classroomId && user) {
-      fetchData()
+      loadInitialData()
     }
-  }, [classroomId, user, fetchClassroom, fetchLessons, fetchStudents, fetchAnnouncements, fetchMeetings, fetchClassroomMaterials, fetchTests])
+  }, [classroomId, user, fetchClassroom, fetchAnnouncements])
+
+  // Tải dữ liệu các tab khác theo cơ chế Lazy Loading
+  useEffect(() => {
+    if (!classroomId || !user || loading) return
+
+    const loadTabDetails = async () => {
+      if (loadedTabs.has(activeTab)) return
+
+      // Gọi API tải dữ liệu riêng cho tab đang được chọn
+      switch (activeTab) {
+        case 'lessons':
+          await fetchLessons()
+          break
+        case 'students':
+          await fetchStudents()
+          break
+        case 'meetings':
+          await fetchMeetings()
+          break
+        case 'materials':
+          await fetchClassroomMaterials()
+          break
+        case 'tests':
+          await fetchTests()
+          break
+        case 'announcements':
+          await fetchAnnouncements()
+          break
+      }
+
+      setLoadedTabs(prev => {
+        const newSet = new Set(prev)
+        newSet.add(activeTab)
+        return newSet
+      })
+    }
+
+    loadTabDetails()
+  }, [classroomId, user, activeTab, loadedTabs, loading, fetchLessons, fetchStudents, fetchMeetings, fetchClassroomMaterials, fetchTests, fetchAnnouncements])
 
   const handleLessonSelect = (lesson: Lesson) => {
     router.push(`/lesson/${lesson._id}`)
@@ -347,6 +384,26 @@ export default function StudentClassroomDetailPage() {
     }
   }
 
+  const getTabCount = (tabId: string) => {
+    if (!loadedTabs.has(tabId)) return '...'
+    switch (tabId) {
+      case 'announcements':
+        return announcements.length
+      case 'lessons':
+        return lessons.length
+      case 'materials':
+        return classroomMaterials.length
+      case 'tests':
+        return getAvailableTestsCount()
+      case 'meetings':
+        return meetings.length
+      case 'students':
+        return students.length
+      default:
+        return 0
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -399,7 +456,7 @@ export default function StudentClassroomDetailPage() {
                     <span>Giáo viên: {classroom.teacherName}</span>
                     <span className="flex items-center gap-1">
                       <Users className="w-4 h-4" />
-                      {students.length} học sinh
+                      {(classroom.students || []).length} học sinh
                     </span>
                     <span>Mã: {classroom.classCode}</span>
                   </div>
@@ -421,14 +478,12 @@ export default function StudentClassroomDetailPage() {
           <div className="border-b border-gray-200">
             <nav className="flex space-x-8 px-6">
               {[
-                { id: 'announcements', label: 'Thông báo', icon: Bell, count: announcements.length },
-                { id: 'lessons', label: 'Bài học', icon: BookOpen, count: lessons.length },
-                { id: 'materials', label: 'Tài liệu chung', icon: FileText, count: classroomMaterials.length },
-                { id: 'tests', label: 'Kiểm tra', icon: MdAssignment, count: getAvailableTestsCount() },
-                { id: 'meetings', label: 'Phòng họp', icon: Video, count: meetings.length },
-                { id: 'students', label: 'Học sinh', icon: Users, count: students.length },
-            
-                
+                { id: 'announcements', label: 'Thông báo', icon: Bell, count: getTabCount('announcements') },
+                { id: 'lessons', label: 'Bài học', icon: BookOpen, count: getTabCount('lessons') },
+                { id: 'materials', label: 'Tài liệu chung', icon: FileText, count: getTabCount('materials') },
+                { id: 'tests', label: 'Kiểm tra', icon: MdAssignment, count: getTabCount('tests') },
+                { id: 'meetings', label: 'Phòng họp', icon: Video, count: getTabCount('meetings') },
+                { id: 'students', label: 'Học sinh', icon: Users, count: getTabCount('students') },
               ].map((tab) => {
                 const Icon = tab.icon
                 return (
@@ -451,7 +506,13 @@ export default function StudentClassroomDetailPage() {
 
           {/* Tab Content */}
           <div className="p-6">
-            {activeTab === 'lessons' && (
+            {!loadedTabs.has(activeTab) ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              </div>
+            ) : (
+              <>
+                {activeTab === 'lessons' && (
               <div className="space-y-4">
                 {lessons.length === 0 ? (
                   <div className="text-center py-8">
@@ -619,6 +680,8 @@ export default function StudentClassroomDetailPage() {
                 tests={tests}
                 loading={testsLoading}
               />
+            )}
+              </>
             )}
           </div>
         </div>

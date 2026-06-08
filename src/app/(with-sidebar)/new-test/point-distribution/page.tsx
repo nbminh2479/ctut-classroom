@@ -138,240 +138,264 @@ function PointDistributionContent() {
   return (
     <div className="h-screen flex">
       <main className="flex-1 bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg">
-        <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="mb-6">
-            <BackButton />
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            {/* Title */}
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-blue-800 mb-2">
-                📊 Phân bố điểm số
-              </h1>
-              <p className="text-gray-600">
-                Thiết lập điểm số cho từng loại câu hỏi (Tổng điểm: {totalPoints} điểm)
-              </p>
-            </div>
-
-            {/* Statistics */}
-            <div className="grid grid-cols-3 gap-4 mb-8">
-              <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 text-center">
-                <div className="text-sm text-blue-600 font-semibold mb-1">Câu trắc nghiệm</div>
-                <div className="text-3xl font-bold text-blue-700">{multipleChoiceQuestions.length}</div>
+        <div className="max-w-7xl mx-auto">
+          <div className="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+            
+            {/* Header / Title Section */}
+            <div className="relative flex items-center justify-center mb-6 border-b border-gray-100 pb-5">
+              <div className="absolute left-0">
+                <BackButton />
               </div>
-              <div className="bg-purple-50 border-2 border-purple-300 rounded-xl p-4 text-center">
-                <div className="text-sm text-purple-600 font-semibold mb-1">Câu tự luận/điền khuyết</div>
-                <div className="text-3xl font-bold text-purple-700">{writingFormQuestions.length}</div>
-              </div>
-              <div className={`border-2 rounded-xl p-4 text-center ${isValid ? 'bg-green-50 border-green-300' : 'bg-red-50 border-red-300'
-                }`}>
-                <div className={`text-sm font-semibold mb-1 ${isValid ? 'text-green-600' : 'text-red-600'
-                  }`}>
-                  Tổng điểm hiện tại
-                </div>
-                <div className={`text-3xl font-bold ${isValid ? 'text-green-700' : 'text-red-700'
-                  }`}>
-                  {currentTotal.toFixed(2)}
-                </div>
+              <div className="text-center">
+                <h1 className="text-2xl font-bold text-blue-800 flex items-center justify-center gap-2">
+                  📊 Phân bố điểm số
+                </h1>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  Thiết lập điểm số cho từng loại câu hỏi (Tổng điểm: {totalPoints} điểm)
+                </p>
               </div>
             </div>
 
-            {/* Auto Distribute Button */}
-            <div className="text-center mb-8">
-              <button
-                onClick={handleAutoDistribute}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-lg hover:shadow-xl"
-              >
-                🔄 Tự động phân bố điểm
-              </button>
-            </div>
-
-            {/* Multiple Choice Section */}
-            {multipleChoiceQuestions.length > 0 && (
-              <div className="mb-8">
-                <div className="bg-gradient-to-r from-blue-100 to-blue-50 border-l-4 border-blue-500 p-6 rounded-lg">
-                  <h3 className="text-xl font-bold text-blue-800 mb-4 flex items-center gap-2">
-                    Câu trắc nghiệm ({multipleChoiceQuestions.length} câu)
+            {/* Two-Column Grid Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+              
+              {/* Left Column: Stats & Actions Dashboard */}
+              <div className="lg:col-span-1">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 shadow-sm sticky top-4">
+                  <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                    <span>📋</span> Trạng thái điểm số
                   </h3>
-                  <p className="text-sm text-blue-700 mb-4">
-                    Tất cả câu trắc nghiệm sẽ có cùng số điểm
-                  </p>
-
-                  <div className="flex items-center gap-4">
-                    <label className="text-blue-800 font-semibold">Điểm mỗi câu:</label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={multipleChoicePoint}
-                      onChange={(e) => {
-                        const value = e.target.value
-                        if (value === '') {
-                          setMultipleChoicePoint('0')
-                          return
-                        }
-                        const cleanValue = value.replace(',', '.')
-                        if (/^\d*\.?\d*$/.test(cleanValue)) {
-                          setMultipleChoicePoint(cleanValue)
-                        }
-                      }}
-                      onBlur={(e) => {
-                        const value = e.target.value.replace(',', '.')
-                        const numValue = parseFloat(value)
-                        if (isNaN(numValue) || numValue < 0) {
-                          setMultipleChoicePoint('0')
-                        } else if (numValue > totalPoints) {
-                          setMultipleChoicePoint(totalPoints.toString())
-                        } else {
-                          setMultipleChoicePoint(numValue.toFixed(2))
-                        }
-                      }}
-                      className="w-32 px-4 py-2 border-2 border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg font-bold text-center"
-                      placeholder="0.00"
-                    />
-                    <span className="text-gray-600">
-                      = {(multipleChoiceQuestions.length * parseFloat(multipleChoicePoint || '0')).toFixed(2)} điểm tổng
-                    </span>
-                  </div>
-
-                  {/* Show sample questions */}
-                  <div className="mt-4 bg-white rounded-lg p-4">
-                    <p className="text-sm font-semibold text-gray-700 mb-2">Ví dụ câu trắc nghiệm:</p>
-                    <div className="space-y-2">
-                      {multipleChoiceQuestions.slice(0, 3).map((q, idx) => (
-                        <div key={idx} className="text-sm text-gray-600 border-l-2 border-blue-300 pl-3">
-                          <span className="font-medium">Câu {idx + 1}:</span> {q.question?.substring(0, 80)}...
-                        </div>
-                      ))}
-                      {multipleChoiceQuestions.length > 3 && (
-                        <p className="text-xs text-gray-500 italic">
-                          ...và {multipleChoiceQuestions.length - 3} câu khác
-                        </p>
+                  
+                  <div className={`rounded-xl p-4 text-center mb-4 border ${
+                    isValid 
+                      ? 'bg-green-50 border-green-200 text-green-800' 
+                      : 'bg-red-50 border-red-200 text-red-800'
+                  }`}>
+                    <div className="text-xs uppercase tracking-wider font-semibold opacity-75">
+                      Tổng điểm phân bố
+                    </div>
+                    <div className="text-3xl font-extrabold my-1">
+                      {currentTotal.toFixed(2)} / {totalPoints}
+                    </div>
+                    <div className="text-xs flex items-center justify-center gap-1 mt-1 font-semibold">
+                      {isValid ? (
+                        <>
+                          <span className="text-green-600">✓</span> Điểm số đã hợp lệ
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-red-600">⚠️</span> Chưa đủ {totalPoints} điểm
+                        </>
                       )}
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
 
-            {/* Writing/Form Section */}
-            {writingFormQuestions.length > 0 && (
-              <div className="mb-8">
-                <div className="bg-gradient-to-r from-purple-100 to-purple-50 border-l-4 border-purple-500 p-6 rounded-lg">
-                  <h3 className="text-xl font-bold text-purple-800 mb-4 flex items-center gap-2">
-                    ✍️ Câu tự luận / Điền khuyết ({writingFormQuestions.length} câu)
-                  </h3>
-                  <p className="text-sm text-purple-700 mb-4">
-                    Điều chỉnh điểm cho từng câu tự luận
-                  </p>
+                  <div className="space-y-2 text-sm text-slate-600 mb-4">
+                    <div className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-slate-100 shadow-sm">
+                      <span className="font-medium">Trắc nghiệm:</span>
+                      <span className="font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full text-xs">
+                        {multipleChoiceQuestions.length} câu
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-slate-100 shadow-sm">
+                      <span className="font-medium">Tự luận/Điền khuyết:</span>
+                      <span className="font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full text-xs">
+                        {writingFormQuestions.length} câu
+                      </span>
+                    </div>
+                  </div>
 
-                  <div className="space-y-4">
-                    {questions.map((q, index) => {
-                      if (q.type?.toUpperCase() !== 'WRITING' && q.type?.toUpperCase() !== 'FORM') {
-                        return null
-                      }
+                  <button
+                    onClick={handleAutoDistribute}
+                    className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white py-2.5 rounded-lg font-semibold transition text-sm flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    🔄 Tự động phân bổ điểm
+                  </button>
+                  
+                  <div className="h-px bg-slate-200 my-4" />
 
-                      const typeLabel = q.type?.toUpperCase() === 'WRITING' ? 'Tự luận' : 'Điền khuyết'
-                      const sequenceNum = writingFormQuestions.findIndex(wfq =>
-                        wfq.question === q.question
-                      ) + 1
+                  <div className="space-y-2">
+                    <button
+                      onClick={handleSaveAndContinue}
+                      disabled={!isValid}
+                      className={`w-full py-2.5 rounded-lg font-semibold transition text-sm flex items-center justify-center gap-2 shadow-sm ${
+                        isValid
+                          ? 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white'
+                          : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                      }`}
+                    >
+                      Lưu và tiếp tục →
+                    </button>
 
-                      return (
-                        <div key={index} className="bg-white rounded-lg p-4 border-2 border-purple-200 hover:border-purple-400 transition">
-                          <div className="flex items-start gap-4">
-                            <div className="flex-shrink-0 w-16 text-center">
-                              <div className="bg-purple-600 text-white rounded-lg px-3 py-1 font-bold">
-                                #{sequenceNum}
-                              </div>
-                              <div className="text-xs text-purple-600 mt-1">{typeLabel}</div>
-                            </div>
-
-                            <div className="flex-grow">
-                              <p className="text-gray-800 mb-2">
-                                {q.question || q.questionText}
-                              </p>
-                              {q.difficulty && (
-                                <span className={`inline-block text-xs px-2 py-1 rounded ${q.difficulty === 'easy' ? 'bg-green-100 text-green-700' :
-                                    q.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                                      'bg-red-100 text-red-700'
-                                  }`}>
-                                  {q.difficulty === 'easy' ? 'Dễ' : q.difficulty === 'medium' ? 'Trung bình' : 'Khó'}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex-shrink-0">
-                              <label className="text-sm text-gray-600 block mb-1">Điểm số:</label>
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                value={writingFormPoints[index] ?? ''}
-                                onChange={(e) => {
-                                  const value = e.target.value
-                                  if (value === '') {
-                                    handleWritingPointChange(index, '0')
-                                    return
-                                  }
-                                  const cleanValue = value.replace(',', '.')
-                                  if (/^\d*\.?\d*$/.test(cleanValue)) {
-                                    setWritingFormPoints(prev => ({
-                                      ...prev,
-                                      [index]: parseFloat(cleanValue) || 0
-                                    }))
-                                  }
-                                }}
-                                onBlur={(e) => {
-                                  const value = e.target.value.replace(',', '.')
-                                  const numValue = parseFloat(value)
-                                  if (isNaN(numValue) || numValue < 0) {
-                                    handleWritingPointChange(index, '0')
-                                  } else if (numValue > totalPoints) {
-                                    handleWritingPointChange(index, totalPoints.toString())
-                                  } else {
-                                    handleWritingPointChange(index, numValue.toString())
-                                  }
-                                }}
-                                className="w-24 px-3 py-2 border-2 border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-lg font-bold text-center"
-                                placeholder="0.00"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      )
-                    })}
+                    <button
+                      onClick={handleCancel}
+                      className="w-full py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-600 rounded-lg transition text-sm font-semibold flex items-center justify-center gap-2"
+                    >
+                      ❌ Hủy bỏ
+                    </button>
                   </div>
                 </div>
               </div>
-            )}
 
-            {/* Action Buttons */}
-            <div className="mt-8 flex gap-4 justify-center">
-              <button
-                onClick={handleAutoDistribute}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-lg hover:shadow-xl"
-              >
-                🔄 Tự động phân bố điểm
-              </button>
+              {/* Right Column: Question Points Configuration */}
+              <div className="lg:col-span-3 space-y-6">
+                {/* Multiple Choice Section */}
+                {multipleChoiceQuestions.length > 0 && (
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 p-5 rounded-xl shadow-sm">
+                    <h3 className="text-lg font-bold text-blue-800 mb-2 flex items-center gap-2">
+                      ✏️ Câu trắc nghiệm ({multipleChoiceQuestions.length} câu)
+                    </h3>
+                    <p className="text-xs text-blue-600 mb-4">
+                      Tất cả câu trắc nghiệm sẽ có cùng số điểm
+                    </p>
 
-              <button
-                onClick={handleSaveAndContinue}
-                disabled={!isValid}
-                className={`px-6 py-3 rounded-lg font-semibold transition shadow-lg ${isValid
-                    ? 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white'
-                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  }`}
-              >
-                Lưu và tiếp tục
-              </button>
+                    <div className="flex flex-wrap items-center gap-4 bg-white p-4 rounded-lg border border-blue-100 shadow-sm">
+                      <label className="text-blue-800 font-semibold text-sm">Điểm mỗi câu:</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={multipleChoicePoint}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          if (value === '') {
+                            setMultipleChoicePoint('0')
+                            return
+                          }
+                          const cleanValue = value.replace(',', '.')
+                          if (/^\d*\.?\d*$/.test(cleanValue)) {
+                            setMultipleChoicePoint(cleanValue)
+                          }
+                        }}
+                        onBlur={(e) => {
+                          const value = e.target.value.replace(',', '.')
+                          const numValue = parseFloat(value)
+                          if (isNaN(numValue) || numValue < 0) {
+                            setMultipleChoicePoint('0')
+                          } else if (numValue > totalPoints) {
+                            setMultipleChoicePoint(totalPoints.toString())
+                          } else {
+                            setMultipleChoicePoint(numValue.toFixed(2))
+                          }
+                        }}
+                        className="w-24 px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base font-bold text-center"
+                        placeholder="0.00"
+                      />
+                      <span className="text-sm text-gray-500">
+                        = {(multipleChoiceQuestions.length * parseFloat(multipleChoicePoint || '0')).toFixed(2)} điểm tổng
+                      </span>
+                    </div>
 
-              <button
-                onClick={handleCancel}
-                className="px-6 py-3 border-2 border-gray-300 bg-white rounded-lg hover:bg-gray-100 transition text-gray-700 font-semibold"
-              >
-                ❌ Hủy
-              </button>
+                    {/* Show sample questions */}
+                    <div className="mt-4 bg-white/70 rounded-lg p-4 border border-blue-100">
+                      <p className="text-xs font-semibold text-gray-600 mb-2">Ví dụ câu trắc nghiệm:</p>
+                      <div className="space-y-2">
+                        {multipleChoiceQuestions.slice(0, 2).map((q, idx) => (
+                          <div key={idx} className="text-xs text-gray-600 border-l border-blue-300 pl-2.5 truncate">
+                            <span className="font-semibold text-blue-700">Câu {idx + 1}:</span> {q.question || q.questionText}
+                          </div>
+                        ))}
+                        {multipleChoiceQuestions.length > 2 && (
+                          <p className="text-[10px] text-gray-400 italic">
+                            ...và {multipleChoiceQuestions.length - 2} câu trắc nghiệm khác
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Writing/Form Section */}
+                {writingFormQuestions.length > 0 && (
+                  <div className="bg-gradient-to-r from-purple-50 to-fuchsia-50 border border-purple-200 p-5 rounded-xl shadow-sm">
+                    <h3 className="text-lg font-bold text-purple-800 mb-2 flex items-center gap-2">
+                      ✍️ Câu tự luận / Điền khuyết ({writingFormQuestions.length} câu)
+                    </h3>
+                    <p className="text-xs text-purple-600 mb-4">
+                      Thiết lập điểm chi tiết cho từng câu hỏi tự luận
+                    </p>
+
+                    <div className="space-y-3">
+                      {questions.map((q, index) => {
+                        if (q.type?.toUpperCase() !== 'WRITING' && q.type?.toUpperCase() !== 'FORM') {
+                          return null
+                        }
+
+                        const typeLabel = q.type?.toUpperCase() === 'WRITING' ? 'Tự luận' : 'Điền khuyết'
+                        const sequenceNum = writingFormQuestions.findIndex(wfq =>
+                          wfq.question === q.question
+                        ) + 1
+
+                        return (
+                          <div key={index} className="bg-white rounded-lg p-3 border border-purple-100 hover:border-purple-300 transition shadow-sm">
+                            <div className="flex items-start gap-4">
+                              <div className="flex-shrink-0 w-16 text-center">
+                                <div className="bg-purple-600 text-white rounded-lg px-2 py-0.5 font-bold text-sm">
+                                  #{sequenceNum}
+                                </div>
+                                <div className="text-[10px] text-purple-600 mt-1 font-semibold">{typeLabel}</div>
+                              </div>
+
+                              <div className="flex-grow">
+                                <p className="text-sm text-gray-800 mb-2 line-clamp-3">
+                                  {q.question || q.questionText}
+                                </p>
+                                {q.difficulty && (
+                                  <span className={`inline-block text-[10px] px-2 py-0.5 rounded font-semibold ${
+                                    q.difficulty === 'easy' ? 'bg-green-50 text-green-700 border border-green-200' :
+                                    q.difficulty === 'medium' ? 'bg-yellow-50 text-yellow-700 border border-yellow-200' :
+                                    'bg-red-50 text-red-700 border border-red-200'
+                                  }`}>
+                                    {q.difficulty === 'easy' ? 'Dễ' : q.difficulty === 'medium' ? 'Trung bình' : 'Khó'}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex-shrink-0">
+                                <label className="text-xs text-gray-500 block mb-1">Điểm:</label>
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={writingFormPoints[index] ?? ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value
+                                    if (value === '') {
+                                      handleWritingPointChange(index, '0')
+                                      return
+                                    }
+                                    const cleanValue = value.replace(',', '.')
+                                    if (/^\d*\.?\d*$/.test(cleanValue)) {
+                                      setWritingFormPoints(prev => ({
+                                        ...prev,
+                                        [index]: parseFloat(cleanValue) || 0
+                                      }))
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    const value = e.target.value.replace(',', '.')
+                                    const numValue = parseFloat(value)
+                                    if (isNaN(numValue) || numValue < 0) {
+                                      handleWritingPointChange(index, '0')
+                                    } else if (numValue > totalPoints) {
+                                      handleWritingPointChange(index, totalPoints.toString())
+                                    } else {
+                                      handleWritingPointChange(index, numValue.toString())
+                                    }
+                                  }}
+                                  className="w-20 px-2.5 py-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-base font-bold text-center"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
             </div>
+
           </div>
         </div>
       </main>

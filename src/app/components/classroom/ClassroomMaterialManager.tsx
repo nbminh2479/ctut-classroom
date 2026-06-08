@@ -3,12 +3,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useAuth } from '../../contexts/authContext'
 import GlassModal from '../common/GlassModal'
-import { 
-  Upload, 
-  File, 
-  FileText, 
-  Image, 
-  X, 
+import {
+  Upload,
+  File,
+  FileText,
+  Image,
+  X,
   Download,
   Trash2,
   Eye,
@@ -52,9 +52,9 @@ interface ClassroomMaterialManagerProps {
   isTeacherView?: boolean
 }
 
-export default function ClassroomMaterialManager({ 
-  classroomId, 
-  materials, 
+export default function ClassroomMaterialManager({
+  classroomId,
+  materials,
   onMaterialsUpdate,
   isTeacherView = false
 }: ClassroomMaterialManagerProps) {
@@ -63,6 +63,24 @@ export default function ClassroomMaterialManager({
   const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({})
   const [uploadQueue, setUploadQueue] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // File upload state for immediate UI rendering
+  const [uploadingFiles, setUploadingFiles] = useState<{
+    [fileId: string]: {
+      fileName: string
+      fileSize: number
+      fileType: string
+      sectionId: string | null
+    }
+  }>({})
+  const [materialToFileId, setMaterialToFileId] = useState<{ [materialId: string]: string }>({})
+  const [uploadStage, setUploadStage] = useState<{ [key: string]: string }>({})
+
+  // Material rename state
+  const [editingMaterialId, setEditingMaterialId] = useState<string | null>(null)
+  const [editingMaterialTitle, setEditingMaterialTitle] = useState('')
+
+  const materialInputRef = useRef<HTMLInputElement>(null)
 
   // Section management states
   const [sections, setSections] = useState<ClassroomMaterialSection[]>([])
@@ -105,7 +123,13 @@ export default function ClassroomMaterialManager({
       sectionInputRef.current.focus()
     }
   }, [editingSectionId])
-  
+
+  useEffect(() => {
+    if (editingMaterialId && materialInputRef.current) {
+      materialInputRef.current.focus()
+    }
+  }, [editingMaterialId])
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -136,10 +160,10 @@ export default function ClassroomMaterialManager({
         fetchSections()
       } else {
         const err = await response.json()
-        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể tạo tiêu đề mục' })
+        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể tạo đề mục' })
       }
     } catch {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể tạo tiêu đề mục' })
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể tạo đề mục' })
     }
   }
 
@@ -157,23 +181,23 @@ export default function ClassroomMaterialManager({
         fetchSections()
       } else {
         const err = await response.json()
-        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể đổi tên tiêu đề mục' })
+        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể đổi tên đề mục' })
       }
     } catch {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể đổi tên tiêu đề mục' })
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể đổi tên đề mục' })
     }
   }
 
   const handleDeleteSection = (section: ClassroomMaterialSection) => {
     const materialsInSection = materials.filter(m => m.sectionId === section._id)
     const warningText = materialsInSection.length > 0
-      ? `Tiêu đề mục "${section.title}" chứa ${materialsInSection.length} tài liệu. Các tài liệu sẽ được chuyển về danh sách chưa phân loại.`
-      : `Bạn có chắc chắn muốn xóa tiêu đề mục "${section.title}"?`
+      ? `Đề mục "${section.title}" chứa ${materialsInSection.length} tài liệu. Việc xóa đề mục này sẽ XÓA TOÀN BỘ tài liệu bên trong và không thể khôi phục. Bạn có chắc chắn muốn xóa?`
+      : `Bạn có chắc chắn muốn xóa đề mục "${section.title}"?`
 
     setModal({
       isOpen: true,
       type: 'confirm',
-      title: 'Xác nhận xóa tiêu đề mục',
+      title: 'Xác nhận xóa đề mục',
       message: warningText,
       onConfirm: async () => {
         try {
@@ -181,15 +205,15 @@ export default function ClassroomMaterialManager({
             method: 'DELETE'
           })
           if (response.ok) {
-            setModal({ isOpen: true, type: 'success', title: 'Thành công', message: 'Đã xóa tiêu đề mục thành công!' })
+            setModal({ isOpen: true, type: 'success', title: 'Thành công', message: 'Đã xóa đề mục thành công!' })
             fetchSections()
             onMaterialsUpdate()
           } else {
             const err = await response.json()
-            setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể xóa tiêu đề mục' })
+            setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể xóa đề mục' })
           }
         } catch {
-          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể xóa tiêu đề mục' })
+          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể xóa đề mục' })
         }
       }
     })
@@ -206,7 +230,7 @@ export default function ClassroomMaterialManager({
 
   const handleFileSelect = async (files: FileList, sectionId: string | null = null) => {
     const filesArray = Array.from(files)
-    
+
     for (const file of filesArray) {
       // Validate file type
       const allowedTypes = [
@@ -217,7 +241,7 @@ export default function ClassroomMaterialManager({
         'image/png',
         'image/gif'
       ]
-      
+
       if (!allowedTypes.includes(file.type)) {
         setModal({
           isOpen: true,
@@ -238,9 +262,9 @@ export default function ClassroomMaterialManager({
         })
         continue
       }
-      
+
       await uploadFile(file, sectionId)
-      
+
       // Small delay between uploads
       if (filesArray.indexOf(file) < filesArray.length - 1) {
         await new Promise(resolve => setTimeout(resolve, 500))
@@ -250,8 +274,18 @@ export default function ClassroomMaterialManager({
 
   const uploadFile = async (file: File, sectionId: string | null = null) => {
     const fileId = Math.random().toString(36).substring(7)
-    
+
+    setUploadingFiles(prev => ({
+      ...prev,
+      [fileId]: {
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type,
+        sectionId
+      }
+    }))
     setUploadProgress(prev => ({ ...prev, [fileId]: 0 }))
+    setUploadStage(prev => ({ ...prev, [fileId]: 'Đang tải lên...' }))
     setUploadQueue(prev => [...prev, fileId])
     setIsUploading(true)
 
@@ -264,25 +298,52 @@ export default function ClassroomMaterialManager({
       if (sectionId) formData.append('sectionId', sectionId)
 
       const xhr = new XMLHttpRequest()
-      
+
       xhr.upload.addEventListener('progress', (e) => {
         if (e.lengthComputable) {
-          const percentComplete = (e.loaded / e.total) * 100
+          const percentComplete = (e.loaded / e.total) * 80
           setUploadProgress(prev => ({ ...prev, [fileId]: Math.round(percentComplete) }))
         }
       })
 
+      xhr.upload.addEventListener('load', () => {
+        setUploadProgress(prev => ({ ...prev, [fileId]: 80 }))
+        setUploadStage(prev => ({ ...prev, [fileId]: 'Đang lưu...' }))
+      })
+
       xhr.addEventListener('load', () => {
         if (xhr.status === 201) {
+          const data = JSON.parse(xhr.responseText)
           setUploadProgress(prev => ({ ...prev, [fileId]: 100 }))
+          setUploadStage(prev => ({ ...prev, [fileId]: 'Hoàn thành!' }))
+
+          if (data.material?._id) {
+            setMaterialToFileId(prev => ({ ...prev, [data.material._id]: fileId }))
+          }
+
           setTimeout(() => {
             setUploadProgress(prev => {
               const newProgress = { ...prev }
               delete newProgress[fileId]
               return newProgress
             })
-            setUploadQueue(prev => prev.filter(id => id !== fileId))
-          }, 1000)
+            setUploadStage(prev => {
+              const newStage = { ...prev }
+              delete newStage[fileId]
+              return newStage
+            })
+            setUploadingFiles(prev => {
+              const next = { ...prev }
+              delete next[fileId]
+              return next
+            })
+            setMaterialToFileId(prev => {
+              const next = { ...prev }
+              const key = Object.keys(next).find(k => next[k] === fileId)
+              if (key) delete next[key]
+              return next
+            })
+          }, 1500)
           onMaterialsUpdate()
         } else {
           const error = JSON.parse(xhr.responseText)
@@ -293,6 +354,9 @@ export default function ClassroomMaterialManager({
             message: `Lỗi upload ${file.name}: ${error.message}`
           })
           setUploadQueue(prev => prev.filter(id => id !== fileId))
+          setUploadProgress(prev => { const next = { ...prev }; delete next[fileId]; return next })
+          setUploadStage(prev => { const next = { ...prev }; delete next[fileId]; return next })
+          setUploadingFiles(prev => { const next = { ...prev }; delete next[fileId]; return next })
         }
       })
 
@@ -304,6 +368,9 @@ export default function ClassroomMaterialManager({
           message: `Lỗi upload ${file.name}`
         })
         setUploadQueue(prev => prev.filter(id => id !== fileId))
+        setUploadProgress(prev => { const next = { ...prev }; delete next[fileId]; return next })
+        setUploadStage(prev => { const next = { ...prev }; delete next[fileId]; return next })
+        setUploadingFiles(prev => { const next = { ...prev }; delete next[fileId]; return next })
       })
 
       xhr.open('POST', `/api/classroom/${classroomId}/materials`)
@@ -317,8 +384,32 @@ export default function ClassroomMaterialManager({
         message: `Lỗi upload ${file.name}`
       })
       setUploadQueue(prev => prev.filter(id => id !== fileId))
+      setUploadProgress(prev => { const next = { ...prev }; delete next[fileId]; return next })
+      setUploadStage(prev => { const next = { ...prev }; delete next[fileId]; return next })
+      setUploadingFiles(prev => { const next = { ...prev }; delete next[fileId]; return next })
     } finally {
       setIsUploading(uploadQueue.length > 1)
+    }
+  }
+
+  const handleRenameMaterial = async (materialId: string) => {
+    if (!editingMaterialTitle.trim()) return
+    try {
+      const response = await fetch(`/api/classroom/${classroomId}/materials?materialId=${materialId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: editingMaterialTitle.trim() })
+      })
+      if (response.ok) {
+        setEditingMaterialId(null)
+        setEditingMaterialTitle('')
+        onMaterialsUpdate()
+      } else {
+        const err = await response.json()
+        setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message || 'Không thể đổi tên tài liệu' })
+      }
+    } catch {
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: 'Không thể đổi tên tài liệu' })
     }
   }
 
@@ -393,59 +484,147 @@ export default function ClassroomMaterialManager({
     })
   }
 
-  const unsectionedMaterials = materials.filter(m => !m.sectionId)
+  // Create mock materials for uploading files to display immediately in the list
+  const getMockMaterials = useCallback(() => {
+    return Object.entries(uploadingFiles)
+      .filter(([fileId]) => {
+        const mappedMaterialId = Object.keys(materialToFileId).find(key => materialToFileId[key] === fileId)
+        if (mappedMaterialId && materials.some(m => m._id === mappedMaterialId)) {
+          return false
+        }
+        return true
+      })
+      .map(([fileId, fileInfo]) => {
+        const progress = uploadProgress[fileId] || 0
+        const stage = uploadStage[fileId] || 'Đang tải lên...'
+        return {
+          _id: fileId,
+          classroomId: classroomId,
+          title: fileInfo.fileName.split('.')[0],
+          description: '',
+          fileName: fileInfo.fileName,
+          originalFileName: fileInfo.fileName,
+          fileSize: fileInfo.fileSize,
+          fileType: fileInfo.fileType,
+          gridfsFileId: '',
+          uploadedBy: user?.id || '',
+          uploadedAt: new Date().toISOString(),
+          isActive: false,
+          downloadCount: 0,
+          sectionId: fileInfo.sectionId || undefined,
+          isUploading: true,
+          progress,
+          uploadStage: stage
+        } as any
+      })
+  }, [uploadingFiles, materialToFileId, materials, classroomId, user?.id, uploadProgress, uploadStage])
+
+  const unsectionedMaterials = [...materials, ...getMockMaterials()].filter(m => !m.sectionId)
   const getMaterialsBySection = (sectionId: string) =>
-    materials.filter(m => m.sectionId === sectionId)
+    [...materials, ...getMockMaterials()].filter(m => m.sectionId === sectionId)
 
   // =========== RENDER MATERIAL CARD ===========
 
-  const renderMaterialCard = (material: ClassroomMaterial) => (
-    <div key={material._id} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-sm transition-all group">
-      {/* File icon */}
-      <div className="flex-shrink-0">
-        {getFileIcon(material.fileType)}
-      </div>
+  const renderMaterialCard = (material: ClassroomMaterial) => {
+    const isTemp = (material as any).isUploading
+    const fileId = isTemp ? material._id : materialToFileId[material._id]
+    const progressVal = fileId ? uploadProgress[fileId] : undefined
+    const stage = fileId ? uploadStage[fileId] : undefined
 
-      {/* File info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="text-sm font-medium text-gray-900 truncate">{material.title}</p>
+    return (
+      <div key={material._id} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-sm transition-all group">
+        {/* File icon */}
+        <div className="flex-shrink-0">
+          {getFileIcon(material.fileType)}
         </div>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-xs text-gray-500">{formatFileSize(material.fileSize)}</span>
-          <span className="text-xs text-gray-400">·</span>
-          <span className="text-xs text-gray-500">{formatDate(material.uploadedAt)}</span>
-          {material.downloadCount !== undefined && (
+
+        {/* File info */}
+        <div className="flex-1 min-w-0">
+          {editingMaterialId === material._id && isTeacherView && !isTemp ? (
+            <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+              <input
+                ref={materialInputRef}
+                type="text"
+                value={editingMaterialTitle}
+                onChange={e => setEditingMaterialTitle(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') handleRenameMaterial(material._id)
+                  if (e.key === 'Escape') { setEditingMaterialId(null); setEditingMaterialTitle('') }
+                }}
+                className="flex-1 text-sm border border-blue-400 rounded px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              />
+              <button onClick={() => handleRenameMaterial(material._id)} className="text-blue-600 hover:text-blue-700 p-1 rounded" title="Lưu">
+                <Check className="w-4 h-4" />
+              </button>
+              <button onClick={() => { setEditingMaterialId(null); setEditingMaterialTitle('') }} className="text-gray-400 hover:text-gray-600 p-1 rounded" title="Hủy">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-medium text-gray-900 truncate">{material.title}</p>
+              {isTeacherView && !isTemp && (
+                <button
+                  onClick={() => { setEditingMaterialId(material._id); setEditingMaterialTitle(material.title) }}
+                  className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-600 p-0.5 rounded transition-all flex-shrink-0"
+                  title="Đổi tên tài liệu"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-xs text-gray-500">{formatFileSize(material.fileSize)}</span>
+            <span className="text-xs text-gray-400">·</span>
+            <span className="text-xs text-gray-500">{formatDate(material.uploadedAt)}</span>
+            {isTemp ? (
+              <>
+                <span className="text-xs text-gray-400">·</span>
+                <span className="text-xs font-medium text-blue-600 animate-pulse">
+                  {stage || 'Đang tải lên...'}{progressVal !== undefined ? ` (${progressVal}%)` : ''}
+                </span>
+              </>
+            ) : (
+              material.downloadCount !== undefined && (
+                <>
+                  <span className="text-xs text-gray-400">·</span>
+                  <span className="text-xs text-gray-500"></span>
+                </>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {isTemp ? (
+            <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mr-2" />
+          ) : (
             <>
-              <span className="text-xs text-gray-400">·</span>
-              <span className="text-xs text-gray-500">{material.downloadCount} lượt tải</span>
+              <a
+                href={`/api/classroom/${classroomId}/materials/${material._id}/download`}
+                className="flex items-center gap-1 text-green-600 hover:text-green-700 text-xs bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition-colors"
+                title="Tải xuống"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Tải xuống</span>
+              </a>
+              {isTeacherView && (
+                <button
+                  onClick={() => handleDelete(material._id, material.title)}
+                  className="text-red-500 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                  title="Xóa tài liệu"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </>
           )}
         </div>
       </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-1 flex-shrink-0">
-        <a
-          href={`/api/classroom/${classroomId}/materials/${material._id}/download`}
-          className="flex items-center gap-1 text-green-600 hover:text-green-700 text-xs bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition-colors"
-          title="Tải xuống"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Tải xuống</span>
-        </a>
-        {isTeacherView && (
-          <button
-            onClick={() => handleDelete(material._id, material.title)}
-            className="text-red-500 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
-            title="Xóa tài liệu"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-    </div>
-  )
+    )
+  }
 
   // =========== RENDER SECTION ===========
 
@@ -457,9 +636,17 @@ export default function ClassroomMaterialManager({
       <div key={section._id} className="border border-gray-200 rounded-xl overflow-hidden mb-4">
         {/* Section Header */}
         <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200">
-          <button
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => toggleSection(section._id)}
-            className="flex items-center gap-2 flex-1 text-left min-w-0"
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                toggleSection(section._id)
+                e.preventDefault()
+              }
+            }}
+            className="flex items-center gap-2 flex-1 text-left min-w-0 cursor-pointer select-none outline-none"
           >
             {isCollapsed
               ? <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />
@@ -493,7 +680,7 @@ export default function ClassroomMaterialManager({
                 <span className="ml-2 text-xs font-normal text-gray-500">({sectionMaterials.length} tài liệu)</span>
               </span>
             )}
-          </button>
+          </div>
 
           {isTeacherView && editingSectionId !== section._id && (
             <div className="flex items-center gap-1 flex-shrink-0">
@@ -513,7 +700,7 @@ export default function ClassroomMaterialManager({
               <button
                 onClick={() => { setEditingSectionId(section._id); setEditingSectionTitle(section.title) }}
                 className="text-gray-400 hover:text-green-600 p-1.5 rounded-lg hover:bg-green-50 transition-colors"
-                title="Đổi tên tiêu đề mục"
+                title="Đổi tên đề mục"
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -521,7 +708,7 @@ export default function ClassroomMaterialManager({
               <button
                 onClick={() => handleDeleteSection(section)}
                 className="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
-                title="Xóa tiêu đề mục"
+                title="Xóa đề mục"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -593,7 +780,7 @@ export default function ClassroomMaterialManager({
                 if (e.key === 'Enter') handleAddSection()
                 if (e.key === 'Escape') { setIsAddingSection(false); setNewSectionTitle('') }
               }}
-              placeholder="Nhập tên tiêu đề mục (ví dụ: Slide bài giảng, Tài liệu thực hành...)"
+              placeholder="Nhập tên đề mục (ví dụ: Slide bài giảng, Tài liệu thực hành...)"
               className="flex-1 border border-green-400 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
             />
             <button
@@ -613,26 +800,6 @@ export default function ClassroomMaterialManager({
             </button>
           </div>
         )}
-
-        {/* Upload Progress */}
-        {Object.keys(uploadProgress).length > 0 && (
-          <div className="mt-4 space-y-2">
-            {Object.entries(uploadProgress).map(([fileId, progress]) => (
-              <div key={fileId} className="bg-gray-100 rounded-lg p-3">
-                <div className="flex items-center justify-between text-sm mb-1">
-                  <span>Đang tải lên...</span>
-                  <span>{progress}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Content */}
@@ -640,7 +807,7 @@ export default function ClassroomMaterialManager({
         {materials.length === 0 && sections.length === 0 ? (
           <div className="text-center py-12">
             <FolderPlus className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500 text-sm">chưa có tài liệu nào được tải lên</p>
+            <p className="text-gray-500 text-sm">Chưa có tài liệu nào được tải lên</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -671,7 +838,7 @@ export default function ClassroomMaterialManager({
                   className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-gray-200 text-gray-400 hover:border-green-400 hover:text-green-500 px-4 py-3 rounded-xl transition-colors text-sm"
                 >
                   <FolderPlus className="w-4 h-4" />
-                  Thêm tiêu đề mục để phân loại tài liệu
+                  Thêm đề mục để phân loại tài liệu
                 </button>
               </div>
             )}

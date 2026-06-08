@@ -31,9 +31,18 @@ export async function GET(request: NextRequest) {
     // db.deviceSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
     // db.deviceSessions.createIndex({ userId: 1, deviceId: 1 })
 
+    // Định dạng lại userId một cách an toàn
+    let queryUserId: any = userId;
+    if (ObjectId.isValid(userId)) {
+      queryUserId = new ObjectId(userId);
+    }
+
     // Lấy session hiện tại
     const session = await sessionsCollection.findOne({
-      userId: new ObjectId(userId),
+      $or: [
+        { userId: queryUserId },
+        { userId: userId }
+      ],
       deviceId
     })
 

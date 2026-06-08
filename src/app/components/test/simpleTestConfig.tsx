@@ -173,33 +173,46 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-6 max-w-4xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <MdQuiz className="text-blue-600" size={28} />
-        <h2 className="text-2xl font-bold text-gray-800">
-          Tạo bài kiểm tra
-        </h2>
-      </div>
-
+    <div className="w-full mt-4 border-t border-gray-100 pt-6">
       {/* Thông tin cơ bản */}
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
               Tên bài kiểm tra *
             </label>
             <input
               type="text"
               value={config.title || ''}
               onChange={(e) => setConfig(prev => ({ ...prev, title: e.target.value }))}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
               placeholder="Nhập tên bài kiểm tra..."
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Thời gian làm bài (phút) *
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+              Lớp học
+            </label>
+            <select
+              value={assignedClassId}
+              onChange={(e) => setAssignedClassId(e.target.value)}
+              className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white"
+            >
+              <option value="">Không có</option>
+              {classrooms.map((cls: any) => (
+                <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                  {cls.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="md:col-span-1">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+              Thời gian (phút) *
             </label>
             <input
               type="number"
@@ -230,15 +243,13 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                   e.preventDefault()
                 }
               }}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
               placeholder="Nhập thời gian làm bài"
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+          <div className="md:col-span-1">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
               Số câu hỏi *
             </label>
             <input
@@ -250,19 +261,16 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                 const val = e.target.value;
                 setConfig(prev => ({ ...prev, totalQuestions: val === '' ? ('' as any) : (parseInt(val) || 0) }))
               }}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Tối đa: {questions.length.toLocaleString()} câu có sẵn
-              {questions.length >= 1000 && (
-                <span className="text-green-600 font-medium"> (Bộ câu hỏi lớn)</span>
-              )}
+            <p className="text-[11px] text-gray-400 mt-1">
+              Tối đa: {questions.length.toLocaleString()} câu
             </p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Mật khẩu bài kiểm tra *
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+              Mật khẩu *
             </label>
             <div className="relative">
               <MdLock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
@@ -270,49 +278,27 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                 type="text"
                 value={config.password || ''}
                 onChange={(e) => setConfig(prev => ({ ...prev, password: e.target.value }))}
-                className="w-full pl-10 border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full h-10 pl-9 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
                 placeholder="Nhập mật khẩu..."
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Học sinh cần nhập mật khẩu này để làm bài
+            <p className="text-[11px] text-gray-400 mt-1">
+              Học sinh cần nhập để làm bài
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Lớp học
-            </label>
-            <select
-              value={assignedClassId}
-              onChange={(e) => setAssignedClassId(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-            >
-              <option value="">Không có</option>
-              {classrooms.map((cls: any) => (
-                <option key={cls._id || cls.id} value={cls._id || cls.id}>
-                  {cls.name}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-gray-500 mt-1">
-              Chọn lớp học được áp dụng bài kiểm tra này
-            </p>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="md:col-span-4">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Mô tả</label>
+            <textarea
+              value={config.description || ''}
+              onChange={(e) => setConfig(prev => ({ ...prev, description: e.target.value }))}
+              rows={2}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Mô tả về bài kiểm tra..."
+            />
           </div>
-        </div>
-
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả</label>
-          <textarea
-            value={config.description || ''}
-            onChange={(e) => setConfig(prev => ({ ...prev, description: e.target.value }))}
-            rows={3}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
-            placeholder="Mô tả về bài kiểm tra..."
-          />
         </div>
 
         {/* Tùy chọn nâng cao */}
@@ -332,7 +318,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
             <div className="mt-4 space-y-4 p-4 bg-gray-50 rounded-lg">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                     <MdCalendarToday className="inline mr-1" size={14} />
                     Thời gian bắt đầu <span className="text-red-500">*</span>
                   </label>
@@ -344,10 +330,10 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                       ...prev,
                       startDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined
                     }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
                     min={formatDateTimeLocal(new Date())}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-[11px] text-gray-400 mt-1">
                     {config.startDate ? (
                       <>Bắt đầu: {new Date(config.startDate).toLocaleString('vi-VN', {
                         year: 'numeric',
@@ -364,7 +350,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                     <MdCalendarToday className="inline mr-1" size={14} />
                     Hạn làm bài <span className="text-red-500">*</span>
                   </label>
@@ -376,10 +362,10 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                       ...prev,
                       endDate: e.target.value ? parseDateTimeLocal(e.target.value) : undefined
                     }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
                     min={config.startDate ? formatDateTimeLocal(config.startDate) : formatDateTimeLocal(new Date())}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-[11px] text-gray-400 mt-1">
                     {config.endDate ? (
                       <>Kết thúc: {new Date(config.endDate).toLocaleString('vi-VN', {
                         year: 'numeric',
@@ -398,7 +384,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                     Số lần làm bài tối đa
                   </label>
                   <div className="space-y-2">
@@ -425,7 +411,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                         }
                       }}
                       placeholder="Nhập số lần làm bài (tối thiểu 1)"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
                       disabled={config.maxAttempts === -1}
                     />
                     <label className="flex items-center gap-2">
@@ -444,7 +430,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                     Điểm qua môn (thang 10)
                   </label>
                   <input
@@ -457,10 +443,10 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
                       ...prev,
                       passingScore: parseFloat(e.target.value) ? Math.round(parseFloat(e.target.value) * 10) : undefined
                     }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Ví dụ: 5.0"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Nhập điểm từ 0.0 đến 10.0</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Nhập điểm từ 0.0 đến 10.0</p>
                 </div>
               </div>
 

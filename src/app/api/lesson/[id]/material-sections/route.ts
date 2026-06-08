@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { deleteMaterialFromGridFS } from '@/lib/gridfs'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -170,11 +171,29 @@ export async function DELETE(
     const sectionsCollection = db.collection('material_sections')
     const materialsCollection = db.collection('lesson_materials')
 
-    // Remove sectionId from all materials in this section
-    await materialsCollection.updateMany(
-      { lessonId, sectionId },
-      { $unset: { sectionId: '' } }
-    )
+    // Find all materials in this section to delete them from GridFS and chunks
+    const materialsToDelete = await materialsCollection.find({ lessonId, sectionId }).toArray()
+    const chunksCollection = db.collection('text_chunks')
+    for (const material of materialsToDelete) {
+      // Delete text chunks
+      try {
+        await chunksCollection.deleteMany({ materialId: material._id.toString() })
+      } catch (chunkError) {
+        console.error('Error deleting chunks for material:', chunkError)
+      }
+
+      // Delete from GridFS
+      if (material.gridfsFileId) {
+        try {
+          await deleteMaterialFromGridFS(material.gridfsFileId)
+        } catch (gridfsError) {
+          console.error(`Error deleting file ${material.gridfsFileId} from GridFS:`, gridfsError)
+        }
+      }
+    }
+
+    // Delete the materials from database
+    await materialsCollection.deleteMany({ lessonId, sectionId })
 
     // Delete the section
     const result = await sectionsCollection.deleteOne({
