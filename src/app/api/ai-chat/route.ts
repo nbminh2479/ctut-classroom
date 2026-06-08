@@ -7,104 +7,20 @@ import { findSimilarChunks } from '@/lib/ragProcessor'
 // Vercel Serverless Function timeout configuration (max 60s for Hobby Tier)
 export const maxDuration = 60
 
-
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
 
-// Define structured response schema for chatbot response
-const chatbotResponseSchema = {
-  type: "object",
-  properties: {
-    answer: {
-      type: "string",
-      description: "Nội dung câu trả lời chi tiết cho học sinh dựa trên tài liệu bài học (RAG) hoặc kiến thức chung."
-    },
-    suggestedQuestions: {
-      type: "array",
-      items: {
-        type: "string",
-        description: "Câu hỏi gợi ý tiếp theo giúp học sinh tư duy sâu hoặc khám phá thêm về chủ đề bài học."
-      },
-      description: "Mảng gồm đúng 3 câu hỏi gợi ý tiếp theo liên quan đến chủ đề bài học."
-    }
-  },
-  required: ["answer", "suggestedQuestions"]
-}
-
-// Helper to generate content using fallback models if the primary model fails or times out
-async function generateContentWithFallback(
-  prompt: string,
-  fallbackModels: string[] = ['gemini-2.5-flash', 'gemini-3.5-flash'],
-  responseSchema?: any
-): Promise<{ answer: string; suggestedQuestions: string[] }> {
-  let lastError: any = null
-  const timeoutMs = 25000 // 25 seconds per attempt to accommodate cold starts and complex schema generation
-
-  for (const modelName of fallbackModels) {
-    try {
-      console.log(`[AI] Attempting to generate content using model: ${modelName}`)
-      
-      const generationConfig: any = {}
-      if (responseSchema) {
-        generationConfig.responseMimeType = 'application/json'
-        generationConfig.responseSchema = responseSchema
-      }
-
-      const model = genAI.getGenerativeModel({ model: modelName, generationConfig })
-      
-      // Wrap model.generateContent with timeout
-      const responsePromise = model.generateContent(prompt)
-      const result: any = await Promise.race([
-        responsePromise,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`TIMEOUT: Model ${modelName} did not respond within ${timeoutMs / 1000}s`)), timeoutMs)
-        )
-      ])
-
-      const rawText = result.response.text() || ''
-      
-      if (responseSchema) {
-        try {
-          const parsed = JSON.parse(rawText.trim())
-          if (parsed && typeof parsed === 'object') {
-            const answer = parsed.answer || ''
-            let suggestedQuestions = parsed.suggestedQuestions || []
-            if (!Array.isArray(suggestedQuestions)) {
-              suggestedQuestions = []
-            }
-            return { answer, suggestedQuestions }
-          }
-        } catch (jsonErr) {
-          console.warn(`[AI] Model ${modelName} returned invalid JSON structure:`, rawText.substring(0, 100), jsonErr)
-          throw new Error(`Invalid JSON format from model ${modelName}`)
-        }
-      } else {
-        return {
-          answer: rawText,
-          suggestedQuestions: []
-        }
-      }
-    } catch (err: any) {
-      console.warn(`[AI] Model ${modelName} failed or timed out. Error: ${err.message || err}`)
-      lastError = err
-    }
-  }
-
-  throw lastError || new Error('All models failed to generate content')
-}
-
 // Simple in-memory rate limiter and concurrency lock per student
 const activeRequests = new Set<string>() // Tracks senderId currently processing
+const lastRequestTime = new Map<string, number>() // Tracks last request timestamp per user
+const USER_COOLDOWN_MS = 3000 // 3 seconds cooldown between requests per user
 
 // Function to enhance query understanding by fixing common Vietnamese spelling mistakes
 function enhanceQueryUnderstanding(query: string): string {
-  // Common Vietnamese spelling corrections
   const corrections: { [key: string]: string } = {
-    // Common typos
     'tôi muôn': 'tôi muốn',
     'muôn': 'muốn',
     'minh': 'mình',
-    'thì': 'thì',
     'di': 'đi',
     'den': 'đến',
     'ma': 'mà',
@@ -122,7 +38,6 @@ function enhanceQueryUnderstanding(query: string): string {
     'hok': 'không',
     'hem': 'không',
     'ơi': 'ời',
-    // Subject specific terms
     'toan': 'toán',
     'van': 'văn',
     'su': 'sử',
@@ -130,7 +45,6 @@ function enhanceQueryUnderstanding(query: string): string {
     'sinh': 'sinh',
     'ly': 'lý',
     'hoa': 'hóa',
-    // Common context words
     'bai hoc': 'bài học',
     'giai thich': 'giải thích',
     'cau hoi': 'câu hỏi',
@@ -141,14 +55,62 @@ function enhanceQueryUnderstanding(query: string): string {
   }
 
   let enhancedQuery = query.toLowerCase()
-
-  // Apply corrections
   for (const [wrong, correct] of Object.entries(corrections)) {
     const regex = new RegExp(`\\b${wrong}\\b`, 'gi')
     enhancedQuery = enhancedQuery.replace(regex, correct)
   }
-
   return enhancedQuery
+}
+
+// Helper to parse 3 suggested questions from the end of markdown response
+function parseSuggestedQuestions(text: string): string[] {
+  const lines = text.split('\n')
+  const questions: string[] = []
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim()
+    if (line.startsWith('*') || line.startsWith('-') || /^\d+\./.test(line)) {
+      const q = line.replace(/^[*-\d.]\s*/, '').trim()
+      if (q && (q.endsWith('?') || q.length > 10)) {
+        questions.unshift(q)
+      }
+    }
+    if (questions.length >= 3) break
+  }
+  return questions.slice(0, 3)
+}
+
+// Helper to initiate streaming with fallback models + retry on 429
+async function startStreamWithFallback(
+  prompt: string,
+  models: string[]
+): Promise<{ resultStream: any; modelUsed: string }> {
+  let lastError: any = null
+  for (const modelName of models) {
+    // Try each model up to 2 times (with backoff on 429)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        console.log(`[AI Stream] Attempting model: ${modelName} (attempt ${attempt + 1})`)
+        const model = genAI.getGenerativeModel({ model: modelName })
+        const resultStream = await model.generateContentStream(prompt)
+        return { resultStream, modelUsed: modelName }
+      } catch (err: any) {
+        const errMsg = err.message || ''
+        const is429 = errMsg.includes('429') || errMsg.includes('Too Many Requests') || errMsg.includes('Quota exceeded') || errMsg.includes('Resource has been exhausted')
+        
+        if (is429 && attempt === 0) {
+          // First 429 → wait 5 seconds then retry same model
+          console.warn(`[AI Stream] Model ${modelName} hit 429, retrying in 5s...`)
+          await new Promise(r => setTimeout(r, 5000))
+          continue
+        }
+        
+        console.warn(`[AI Stream] Model ${modelName} failed: ${errMsg.substring(0, 150)}`)
+        lastError = err
+        break // Move to next model
+      }
+    }
+  }
+  throw lastError || new Error('All models failed to start content stream')
 }
 
 export async function POST(request: NextRequest) {
@@ -179,36 +141,43 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Acquire lock
+    // Per-user cooldown check (3 seconds between requests)
+    const lastTime = lastRequestTime.get(senderId)
+    if (lastTime && Date.now() - lastTime < USER_COOLDOWN_MS) {
+      const waitSec = Math.ceil((USER_COOLDOWN_MS - (Date.now() - lastTime)) / 1000)
+      return NextResponse.json(
+        { message: `⏱️ Vui lòng chờ ${waitSec} giây trước khi gửi câu hỏi tiếp theo.` },
+        { status: 429 }
+      )
+    }
+    lastRequestTime.set(senderId, Date.now())
+
     lockSenderId = senderId
     activeRequests.add(senderId)
 
     try {
-      // Enhance query understanding to handle spelling mistakes
       const enhancedQuery = enhanceQueryUnderstanding(query)
-      const displayQuery = query // Keep original for display
-
+      const displayQuery = query
       const startTime = Date.now()
-    const db = await connectDB()
+      const db = await connectDB()
 
-    // ============================================================
-    // RAG (Retrieval-Augmented Generation) — Vector Search
-    // ============================================================
+      // Step 1: Get materialIds for this lesson/classroom
+      const materialsCollection = db.collection('lesson_materials')
+      const materialFilter: any = { classroomId, isProcessed: true }
+      if (context === 'lesson' && lessonId) {
+        materialFilter.lessonId = lessonId
+      }
 
-    // Step 1: Get materialIds for this lesson/classroom
-    const materialsCollection = db.collection('lesson_materials')
-    const materialFilter: any = { classroomId, isProcessed: true }
-    if (context === 'lesson' && lessonId) {
-      materialFilter.lessonId = lessonId
-    }
+      const materials = await materialsCollection
+        .find(materialFilter, { projection: { _id: 1, title: 1, fileName: 1 } })
+        .toArray()
 
-    const materials = await materialsCollection
-      .find(materialFilter, { projection: { _id: 1, title: 1, fileName: 1 } })
-      .toArray()
+      // Define our models fallback list: Primary (2.5-flash), Back-up (3.5-flash, 2.5-pro)
+      const modelList = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-pro']
 
-    if (materials.length === 0) {
-      // No materials available — use general knowledge
-      const noMaterialPrompt = `
+      if (materials.length === 0) {
+        // No materials available — use general knowledge
+        const noMaterialPrompt = `
 Bạn là trợ lý AI hỗ trợ học tập. Hiện tại chưa có tài liệu bài học nào được tải lên lớp học.
 
 KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
@@ -225,61 +194,89 @@ Câu hỏi của học sinh:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-Hãy trả lời dưới định dạng JSON với cấu trúc:
-{
-  "answer": "Nội dung câu trả lời hữu ích tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn thân thiện. Độ dài khoảng 100-200 từ. Hãy nhắc giáo viên tải tài liệu học tập lên lớp.",
-  "suggestedQuestions": ["câu gợi ý 1", "câu gợi ý 2", "câu gợi ý 3"]
-}
+Định dạng câu trả lời:
+Hãy trả lời rõ ràng, dễ hiểu dưới định dạng Markdown. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện. Ngắn gọn và súc tích. Hãy nhắc giáo viên tải tài liệu học tập lên lớp.
+Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câu hỏi gợi ý để học sinh suy nghĩ thêm dưới dạng danh sách bullet markdown (bắt đầu bằng dấu * hoặc -).
 `
-      const { answer: aiMessage, suggestedQuestions } = await generateContentWithFallback(
-        noMaterialPrompt,
-        ['gemini-2.5-flash', 'gemini-3.5-flash'],
-        chatbotResponseSchema
-      )
+        const encoder = new TextEncoder()
+        const sseStream = new ReadableStream({
+          async start(controller) {
+            try {
+              const { resultStream, modelUsed } = await startStreamWithFallback(noMaterialPrompt, modelList)
+              console.log(`[AI Stream] Streaming started successfully using model: ${modelUsed}`)
 
-      return NextResponse.json({
-        message: aiMessage,
-        sources: [],
-        confidence: 0.6,
-        suggestedQuestions,
-        processingTime: Date.now() - startTime,
-        note: 'Câu trả lời dựa trên kiến thức chung do chưa có tài liệu bài học'
-      })
-    }
+              let fullText = ''
+              for await (const chunk of resultStream.stream) {
+                const chunkText = chunk.text()
+                if (chunkText) {
+                  fullText += chunkText
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: chunkText })}\n\n`))
+                }
+              }
 
-    // Step 2: RAG — Vector Search for relevant chunks
-    const materialIds = materials.map((m: any) => m._id.toString())
-    console.log(`[RAG] Searching ${materialIds.length} materials for query: "${enhancedQuery.substring(0, 50)}..."`)
-
-    const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 5)
-
-    // Step 3: Build context from retrieved chunks using standard similarity threshold (0.45)
-    let context_text: string
-    let confidence: number
-    const MIN_SIMILARITY_THRESHOLD = 0.50
-
-    const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
-
-    if (filteredChunks.length > 0) {
-      // Use RAG chunks as context
-      context_text = filteredChunks
-        .map((chunk: any, index: number) => {
-          const materialTitle = chunk.materialTitle || 'Tài liệu'
-          const similarity = (chunk.similarity * 100).toFixed(1)
-          return `[Đoạn ${index + 1} — từ "${materialTitle}" (độ liên quan: ${similarity}%)]\n${chunk.content}`
+              const suggestedQuestions = parseSuggestedQuestions(fullText)
+              const metadata = {
+                sources: [],
+                confidence: 0.6,
+                processingTime: Date.now() - startTime,
+                suggestedQuestions,
+                note: 'Câu trả lời dựa trên kiến thức chung do chưa có tài liệu bài học',
+                modelUsed
+              }
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ metadata })}\n\n`))
+              controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
+              controller.close()
+            } catch (streamError: any) {
+              console.error('[AI Stream] Error in no-material stream:', streamError)
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: streamError.message || 'Error generating content' })}\n\n`))
+              controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
+              controller.close()
+            } finally {
+              if (lockSenderId) activeRequests.delete(lockSenderId)
+            }
+          }
         })
-        .join('\n\n---\n\n')
-      confidence = Math.min(0.95, filteredChunks[0].similarity + 0.1)
-      console.log(`[RAG] Found ${filteredChunks.length} relevant chunks (threshold >= ${MIN_SIMILARITY_THRESHOLD}), top similarity: ${filteredChunks[0].similarity.toFixed(4)}`)
-    } else {
-      // No chunks found above threshold — fallback to general knowledge
-      context_text = 'Không tìm thấy đoạn tài liệu nào thực sự liên quan trong bài học (tất cả đều dưới ngưỡng tương đồng 0.45). Hãy trả lời lịch sự và thân thiện dựa trên kiến thức chung, đồng thời lưu ý cho học sinh là thông tin này không nằm trong tài liệu bài học.'
-      confidence = 0.6
-      console.log(`[RAG] No chunks matched the similarity threshold >= ${MIN_SIMILARITY_THRESHOLD}, using general knowledge fallback`)
-    }
 
-    // Step 4: Generate AI response using Gemini with RAG context
-    const prompt = `
+        return new Response(sseStream, {
+          headers: {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive',
+          }
+        })
+      }
+
+      // Step 2: RAG — Vector Search for relevant chunks
+      const materialIds = materials.map((m: any) => m._id.toString())
+      console.log(`[RAG] Searching ${materialIds.length} materials for query: "${enhancedQuery.substring(0, 50)}..."`)
+
+      const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 15)
+
+      // Step 3: Build context from retrieved chunks using standard similarity threshold (0.40)
+      let context_text: string
+      let confidence: number
+      const MIN_SIMILARITY_THRESHOLD = 0.40
+
+      const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
+
+      if (filteredChunks.length > 0) {
+        context_text = filteredChunks
+          .map((chunk: any, index: number) => {
+            const materialTitle = chunk.materialTitle || 'Tài liệu'
+            const similarity = (chunk.similarity * 100).toFixed(1)
+            return `[Đoạn ${index + 1} — từ "${materialTitle}" (độ liên quan: ${similarity}%)]\n${chunk.content}`
+          })
+          .join('\n\n---\n\n')
+        confidence = Math.min(0.95, filteredChunks[0].similarity + 0.1)
+        console.log(`[RAG] Found ${filteredChunks.length} relevant chunks (threshold >= ${MIN_SIMILARITY_THRESHOLD}), top similarity: ${filteredChunks[0].similarity.toFixed(4)}`)
+      } else {
+        context_text = 'Không tìm thấy đoạn tài liệu nào thực sự liên quan trong bài học. Hãy trả lời lịch sự và thân thiện dựa trên kiến thức chung, đồng thời lưu ý cho học sinh là thông tin này không nằm trong tài liệu bài học.'
+        confidence = 0.6
+        console.log(`[RAG] No chunks matched the similarity threshold >= ${MIN_SIMILARITY_THRESHOLD}, using general knowledge fallback`)
+      }
+
+      // Step 4: Generate AI response using Gemini with RAG context
+      const prompt = `
 Bạn là trợ lý AI hỗ trợ học tập, giúp học sinh hiểu bài và giải đáp thắc mắc.
 
 KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
@@ -294,7 +291,7 @@ KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 
 3. QUY TẮC SƯ PHẠM VỚI BÀI TẬP VÀ ĐỀ MỤC LIÊN QUAN ĐẾN BÀI TẬP:
    - Nếu câu hỏi của học sinh liên quan đến **bài tập, câu hỏi ôn tập, câu hỏi thảo luận, đề thi, bài thực hành** trong tài liệu (hoặc khi các đoạn tài liệu có chứa các đề mục như "Bài tập", "Câu hỏi ôn tập", "Exercise", "Assignment", "Homework"...):
-   - **TUYỆT ĐỐI KHÔNG cung cấp đáp án trực tiếp** hoặc giải hộ bài tập cho học sinh.
+   - TUYỆT ĐỐI KHÔNG cung cấp đáp án trực tiếp hoặc giải hộ bài tập cho học sinh.
    - Thay vào đó, bạn chỉ được phép: giải thích lý thuyết nền tảng liên quan, đưa ra gợi ý, chỉ ra hướng giải quyết từng bước (step-by-step guidance) hoặc đặt câu hỏi gợi mở để hướng dẫn học sinh tự suy nghĩ và giải bài tập.
 
 Nguyên tắc trả lời chung:
@@ -310,90 +307,104 @@ Câu hỏi của học sinh:
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
 Định dạng câu trả lời:
-Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
-{
-  "answer": "Nội dung câu trả lời tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện. Độ dài khoảng 100-300 từ. Kết thúc bằng một câu hỏi gợi mở để học sinh suy nghĩ thêm.",
-  "suggestedQuestions": ["Câu hỏi gợi ý 1 liên quan", "Câu hỏi gợi ý 2 liên quan", "Câu hỏi gợi ý 3 liên quan"]
-}
+Hãy trả lời dưới định dạng Markdown. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện, ngắn gọn và súc tích. Kết thúc bằng một câu hỏi gợi mở để học sinh suy nghĩ thêm.
+Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câu hỏi gợi ý để học sinh suy nghĩ thêm dưới dạng danh sách bullet markdown (bắt đầu bằng dấu * hoặc -).
 `
 
-    const { answer: aiMessage, suggestedQuestions } = await generateContentWithFallback(
-      prompt,
-      ['gemini-2.5-flash', 'gemini-3.5-flash'],
-      chatbotResponseSchema
-    )
+      const sources = filteredChunks.map((chunk: any) => ({
+        materialId: chunk.materialId,
+        materialTitle: chunk.materialTitle || 'Tài liệu',
+        excerpt: chunk.content.substring(0, 200) + '...',
+        relevanceScore: chunk.similarity
+      }))
 
-    // Create source references from filtered RAG chunks
-    const sources = filteredChunks.map((chunk: any) => ({
-      materialId: chunk.materialId,
-      materialTitle: chunk.materialTitle || 'Tài liệu',
-      excerpt: chunk.content.substring(0, 200) + '...',
-      relevanceScore: chunk.similarity
-    }))
+      const encoder = new TextEncoder()
+      const sseStream = new ReadableStream({
+        async start(controller) {
+          try {
+            const { resultStream, modelUsed } = await startStreamWithFallback(prompt, modelList)
+            console.log(`[AI Stream] RAG Streaming started successfully using model: ${modelUsed}`)
 
-    // Save chat messages to database
-    const chatCollection = db.collection('chat_messages')
+            let fullText = ''
+            for await (const chunk of resultStream.stream) {
+              const chunkText = chunk.text()
+              if (chunkText) {
+                fullText += chunkText
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: chunkText })}\n\n`))
+              }
+            }
 
-    const studentMessage = {
-      classroomId,
-      lessonId: lessonId || null,
-      senderId,
-      senderName: senderName || 'Student',
-      senderRole: 'student',
-      message: query,
-      timestamp: new Date().toISOString(),
-      createdAt: new Date(),
-      isAIResponse: false
-    }
+            const processingTime = Date.now() - startTime
+            const suggestedQuestions = parseSuggestedQuestions(fullText)
+            const metadata = {
+              sources,
+              confidence,
+              processingTime,
+              suggestedQuestions,
+              enhancedQuery: enhancedQuery !== query ? enhancedQuery : undefined,
+              ragChunksUsed: filteredChunks.length,
+              modelUsed
+            }
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ metadata })}\n\n`))
+            controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
 
-    // Xử lý câu trả lời của AI
-    const aiResponseDoc = {
-      classroomId,
-      lessonId: lessonId || null,
-      senderId: 'ai-assistant',
-      senderName: 'AI Assistant',
-      senderRole: 'ai',
-      originalSenderId: senderId, // Add this to track which user the AI is responding to
-      message: aiMessage,
-      timestamp: new Date().toISOString(),
-      createdAt: new Date(),
-      isAIResponse: true,
-      aiMetadata: {
-        originalQuery: query,
-        enhancedQuery: enhancedQuery,
-        sources,
-        confidence,
-        processingTime: Date.now() - startTime,
-        suggestedQuestions,
-        ragChunksUsed: filteredChunks.length
-      }
-    }
+            // Save chat history to DB asynchronously
+            const chatCollection = db.collection('chat_messages')
+            const studentMessage = {
+              classroomId,
+              lessonId: lessonId || null,
+              senderId,
+              senderName: senderName || 'Student',
+              senderRole: 'student',
+              message: query,
+              timestamp: new Date().toISOString(),
+              createdAt: new Date(),
+              isAIResponse: false
+            }
+            const aiResponseDoc = {
+              classroomId,
+              lessonId: lessonId || null,
+              senderId: 'ai-assistant',
+              senderName: 'AI Assistant',
+              senderRole: 'ai',
+              originalSenderId: senderId,
+              message: fullText,
+              timestamp: new Date().toISOString(),
+              createdAt: new Date(),
+              isAIResponse: true,
+              aiMetadata: metadata
+            }
+            chatCollection.insertMany([studentMessage, aiResponseDoc]).catch(err => {
+              console.error('[AI Chat] Error saving chat history:', err)
+            })
 
-    await chatCollection.insertMany([studentMessage, aiResponseDoc])
+            controller.close()
+          } catch (streamError: any) {
+            console.error('[AI Stream] Error in RAG stream:', streamError)
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: streamError.message || 'Error generating content' })}\n\n`))
+            controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
+            controller.close()
+          } finally {
+            if (lockSenderId) activeRequests.delete(lockSenderId)
+          }
+        }
+      })
 
-    const processingTime = Date.now() - startTime
-
-    return NextResponse.json({
-      message: aiMessage,
-      sources,
-      confidence,
-      suggestedQuestions,
-      processingTime,
-      enhancedQuery: enhancedQuery !== query ? enhancedQuery : undefined,
-      ragChunksUsed: filteredChunks.length
-    })
-
-    } finally {
-      if (lockSenderId) {
-        activeRequests.delete(lockSenderId)
-      }
+      return new Response(sseStream, {
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          'Connection': 'keep-alive',
+        }
+      })
+    } catch (innerError) {
+      if (lockSenderId) activeRequests.delete(lockSenderId)
+      throw innerError
     }
   } catch (error) {
     console.error('Error processing AI chat:', error)
-
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
 
-    // Check for timeout (our custom timeout)
     if (errorMessage.includes('TIMEOUT')) {
       return NextResponse.json({
         message: '⏱️ Máy chủ AI phản hồi quá chậm (quá 15 giây). Có thể do quá tải. Vui lòng thử lại sau 1 phút.',
@@ -405,7 +416,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 504 })
     }
 
-    // Check for rate limit (429)
     if (errorMessage.includes('429') || errorMessage.includes('Quota exceeded') || errorMessage.includes('Resource has been exhausted') || errorMessage.toLowerCase().includes('rate limit')) {
       return NextResponse.json({
         message: '⚠️ Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau vài phút.',
@@ -417,7 +427,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 429 })
     }
 
-    // Check for server overloaded (503)
     if (errorMessage.includes('503') || errorMessage.includes('overloaded') || errorMessage.includes('high demand') || errorMessage.includes('Service Unavailable')) {
       return NextResponse.json({
         message: '🔄 Máy chủ AI đang quá tải do lượng truy cập lớn. Đây là tình trạng tạm thời, vui lòng thử lại sau 1-2 phút.',
@@ -429,7 +438,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 503 })
     }
 
-    // Check for authentication/API key errors
     if (errorMessage.includes('API key') || errorMessage.includes('401') || errorMessage.includes('403') || errorMessage.includes('PERMISSION_DENIED')) {
       return NextResponse.json({
         message: '🔑 Lỗi xác thực API AI. Vui lòng liên hệ quản trị viên để kiểm tra cấu hình hệ thống.',
@@ -441,7 +449,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 500 })
     }
 
-    // Check for model not found
     if (errorMessage.includes('404') || errorMessage.includes('not found') || errorMessage.includes('model')) {
       return NextResponse.json({
         message: '⚙️ Model AI hiện không khả dụng. Vui lòng liên hệ quản trị viên.',
@@ -453,7 +460,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 500 })
     }
 
-    // Check for network/timeout errors
     if (errorMessage.includes('ECONNREFUSED') || errorMessage.includes('ETIMEDOUT') || errorMessage.includes('timeout') || errorMessage.includes('network')) {
       return NextResponse.json({
         message: '🌐 Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra kết nối mạng và thử lại.',
@@ -465,7 +471,6 @@ Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
       }, { status: 500 })
     }
 
-    // Generic fallback error
     return NextResponse.json({
       message: '❌ Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn. Vui lòng thử lại sau.',
       sources: [],
@@ -500,7 +505,6 @@ export async function GET(request: NextRequest) {
     if (lessonId) {
       filter.lessonId = lessonId
     }
-    // Only show messages from current user and AI responses to their questions
     if (userId) {
       filter.$or = [
         { senderId: userId },
@@ -510,7 +514,7 @@ export async function GET(request: NextRequest) {
 
     const messages = await chatCollection
       .find(filter)
-      .sort({ timestamp: 1 })  // Sort ascending (oldest first)
+      .sort({ timestamp: 1 })
       .limit(limit)
       .toArray()
 

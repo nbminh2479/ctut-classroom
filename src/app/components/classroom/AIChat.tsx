@@ -151,33 +151,84 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
       })
 
       if (response.ok) {
-        const data = await response.json()
-        
-        // Add AI response
-        const aiMessage: ChatMessage = {
-          _id: `ai-${Date.now()}`,
+        // SSE Streaming: Create an empty AI message first, then fill it progressively
+        const aiMessageId = `ai-${Date.now()}`
+        const initialAiMessage: ChatMessage = {
+          _id: aiMessageId,
           classroomId,
           lessonId,
           senderId: 'ai-assistant',
           senderName: 'AI Assistant',
           senderRole: 'ai',
-          message: data.message,
+          message: '',
           timestamp: new Date().toISOString(),
-          isAIResponse: true,
-          aiMetadata: {
-            query: message,
-            sources: data.sources || [],
-            confidence: data.confidence || 0,
-            processingTime: data.processingTime || 0,
-            suggestedQuestions: data.suggestedQuestions || []
-          }
+          isAIResponse: true
         }
 
         setMessages(prev => prev.map(msg => 
           msg._id === userMessage._id ? { ...userMessage, _id: `user-${Date.now()}` } : msg
-        ).concat(aiMessage).sort((a, b) => 
+        ).concat(initialAiMessage).sort((a, b) => 
           new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
         ))
+
+        // Read the SSE stream
+        const reader = response.body?.getReader()
+        if (!reader) throw new Error('Response body is null')
+        const decoder = new TextDecoder()
+
+        let aiText = ''
+        let buffer = ''
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n\n')
+
+          // Keep the last potentially incomplete chunk in buffer
+          buffer = lines.pop() || ''
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6)
+              if (dataStr === '[DONE]') continue
+
+              try {
+                const data = JSON.parse(dataStr)
+                if (data.text) {
+                  aiText += data.text
+                  // Update UI with partial text in real-time
+                  setMessages(prev => prev.map(msg =>
+                    msg._id === aiMessageId ? { ...msg, message: aiText } : msg
+                  ))
+                }
+                if (data.metadata) {
+                  // Final metadata block — update sources, confidence, suggestedQuestions
+                  setMessages(prev => prev.map(msg =>
+                    msg._id === aiMessageId ? {
+                      ...msg,
+                      aiMetadata: {
+                        query: message,
+                        sources: data.metadata.sources || [],
+                        confidence: data.metadata.confidence || 0,
+                        processingTime: data.metadata.processingTime || 0,
+                        suggestedQuestions: data.metadata.suggestedQuestions || []
+                      }
+                    } : msg
+                  ))
+                }
+                if (data.error) {
+                  setMessages(prev => prev.map(msg =>
+                    msg._id === aiMessageId ? { ...msg, message: aiText || ('❌ Lỗi: ' + data.error) } : msg
+                  ))
+                }
+              } catch (e) {
+                // Ignore JSON parse errors for partial data
+              }
+            }
+          }
+        }
       } else {
         const error = await response.json()
         
