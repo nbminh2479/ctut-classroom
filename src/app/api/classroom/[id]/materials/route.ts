@@ -49,6 +49,7 @@ export async function POST(
     const title = formData.get('title') as string
     const description = formData.get('description') as string
     const uploadedBy = formData.get('uploadedBy') as string
+    const sectionId = formData.get('sectionId') as string
 
     if (!file || !uploadedBy) {
       return NextResponse.json(
@@ -114,7 +115,8 @@ export async function POST(
       uploadedBy,
       uploadedAt: new Date().toISOString(),
       isActive: true,
-      downloadCount: 0
+      downloadCount: 0,
+      sectionId: sectionId || undefined
     }
 
     const result = await materialsCollection.insertOne(newMaterial)

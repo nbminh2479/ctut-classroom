@@ -334,8 +334,8 @@ Hãy trả lời:
     // Tối ưu tốc độ: Chạy song song việc sinh câu trả lời và sinh câu hỏi gợi ý
     // Timeout 15s để tránh treo "AI đang suy nghĩ..." khi server quá tải
     const [result, suggestedQuestions] = await Promise.all([
-      withTimeout(model.generateContent(prompt), 15000, 'Gemini API'),
-      withTimeout(generateSuggestedQuestions(enhancedQuery, context_text), 15000, 'Suggested questions')
+      withTimeout(model.generateContent(prompt), 30000, 'Gemini API'),
+      withTimeout(generateSuggestedQuestions(enhancedQuery, context_text), 30000, 'Suggested questions')
         .catch(() => ['Thử hỏi câu khác về bài học']) // Fallback nếu chỉ câu hỏi gợi ý bị timeout
     ])
 

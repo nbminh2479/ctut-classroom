@@ -64,6 +64,15 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
     scrollToBottom()
   }, [messages])
 
+  // Auto-resize input textarea height based on content
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto'
+      const newHeight = Math.min(inputRef.current.scrollHeight, 150)
+      inputRef.current.style.height = `${newHeight}px`
+    }
+  }, [inputMessage])
+
   const fetchChatHistory = async () => {
     try {
       const params = new URLSearchParams({ classroomId })
@@ -446,12 +455,13 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
             placeholder="Nhập câu hỏi của bạn..."
             className="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
             rows={1}
+            style={{ minHeight: '38px' }}
             disabled={isLoading}
           />
           <button
             onClick={() => handleSendMessage()}
             disabled={!inputMessage.trim() || isLoading}
-            className="bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-blue-600 text-white h-[38px] w-[38px] flex items-center justify-center rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed self-end"
           >
             <Send className="w-5 h-5" />
           </button>
