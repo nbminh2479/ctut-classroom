@@ -43,13 +43,13 @@ async function extractFromPDF(filePath: string): Promise<ExtractionResult> {
 
     // Skip pdf-parse completely and go straight to OCR for PDF files
     // pdf-parse has internal hardcoded paths that cause issues
-    
+
     console.log('Using OCR directly for PDF extraction...')
-    
+
     // Use enhanced OCR extractor
     const { processWithOCR } = require('./enhancedPDFExtractor')
     const ocrResult = await processWithOCR(filePath)
-    
+
     return {
       text: ocrResult.text || `PDF file processed: ${path.basename(filePath)}`,
       metadata: {
@@ -98,7 +98,7 @@ async function extractFromWord(filePath: string): Promise<ExtractionResult> {
 
     try {
       const result = await mammoth.extractRawText({ path: filePath })
-      
+
       return {
         text: result.value || `Word processed but no text extracted from ${filePath}`,
         metadata: {

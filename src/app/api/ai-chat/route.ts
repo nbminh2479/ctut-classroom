@@ -321,10 +321,22 @@ Hãy trả lời:
 
     const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
 
+    // Timeout helper: Abort if Gemini API hangs for too long (e.g. during 503 overload)
+    const withTimeout = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+      return Promise.race([
+        promise,
+        new Promise<T>((_, reject) =>
+          setTimeout(() => reject(new Error(`TIMEOUT: ${label} không phản hồi sau ${ms / 1000}s`)), ms)
+        )
+      ])
+    }
+
     // Tối ưu tốc độ: Chạy song song việc sinh câu trả lời và sinh câu hỏi gợi ý
+    // Timeout 15s để tránh treo "AI đang suy nghĩ..." khi server quá tải
     const [result, suggestedQuestions] = await Promise.all([
-      model.generateContent(prompt),
-      generateSuggestedQuestions(enhancedQuery, context_text)
+      withTimeout(model.generateContent(prompt), 15000, 'Gemini API'),
+      withTimeout(generateSuggestedQuestions(enhancedQuery, context_text), 15000, 'Suggested questions')
+        .catch(() => ['Thử hỏi câu khác về bài học']) // Fallback nếu chỉ câu hỏi gợi ý bị timeout
     ])
 
     const aiMessage = result.response.text() || ''
@@ -389,10 +401,24 @@ Hãy trả lời:
   } catch (error) {
     console.error('Error processing AI chat:', error)
 
-    // Check for rate limit (429)
-    if (error instanceof Error && (error.message.includes('429') || error.message.includes('Quota exceeded') || error.message.includes('Resource has been exhausted') || error.message.toLowerCase().includes('rate limit'))) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+
+    // Check for timeout (our custom timeout)
+    if (errorMessage.includes('TIMEOUT')) {
       return NextResponse.json({
-        message: 'Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau vài phút.',
+        message: '⏱️ Máy chủ AI phản hồi quá chậm (quá 15 giây). Có thể do quá tải. Vui lòng thử lại sau 1 phút.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: ['Thử gửi lại câu hỏi sau 1 phút'],
+        processingTime: 0,
+        error: 'TIMEOUT'
+      }, { status: 504 })
+    }
+
+    // Check for rate limit (429)
+    if (errorMessage.includes('429') || errorMessage.includes('Quota exceeded') || errorMessage.includes('Resource has been exhausted') || errorMessage.toLowerCase().includes('rate limit')) {
+      return NextResponse.json({
+        message: '⚠️ Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau vài phút.',
         sources: [],
         confidence: 0,
         suggestedQuestions: [],
@@ -401,13 +427,62 @@ Hãy trả lời:
       }, { status: 429 })
     }
 
+    // Check for server overloaded (503)
+    if (errorMessage.includes('503') || errorMessage.includes('overloaded') || errorMessage.includes('high demand') || errorMessage.includes('Service Unavailable')) {
+      return NextResponse.json({
+        message: '🔄 Máy chủ AI đang quá tải do lượng truy cập lớn. Đây là tình trạng tạm thời, vui lòng thử lại sau 1-2 phút.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: ['Thử gửi lại câu hỏi sau 1 phút'],
+        processingTime: 0,
+        error: 'SERVER_OVERLOADED'
+      }, { status: 503 })
+    }
+
+    // Check for authentication/API key errors
+    if (errorMessage.includes('API key') || errorMessage.includes('401') || errorMessage.includes('403') || errorMessage.includes('PERMISSION_DENIED')) {
+      return NextResponse.json({
+        message: '🔑 Lỗi xác thực API AI. Vui lòng liên hệ quản trị viên để kiểm tra cấu hình hệ thống.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: [],
+        processingTime: 0,
+        error: 'AUTH_ERROR'
+      }, { status: 500 })
+    }
+
+    // Check for model not found
+    if (errorMessage.includes('404') || errorMessage.includes('not found') || errorMessage.includes('model')) {
+      return NextResponse.json({
+        message: '⚙️ Model AI hiện không khả dụng. Vui lòng liên hệ quản trị viên.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: [],
+        processingTime: 0,
+        error: 'MODEL_ERROR'
+      }, { status: 500 })
+    }
+
+    // Check for network/timeout errors
+    if (errorMessage.includes('ECONNREFUSED') || errorMessage.includes('ETIMEDOUT') || errorMessage.includes('timeout') || errorMessage.includes('network')) {
+      return NextResponse.json({
+        message: '🌐 Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra kết nối mạng và thử lại.',
+        sources: [],
+        confidence: 0,
+        suggestedQuestions: ['Thử gửi lại câu hỏi'],
+        processingTime: 0,
+        error: 'NETWORK_ERROR'
+      }, { status: 500 })
+    }
+
+    // Generic fallback error
     return NextResponse.json({
-      message: 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn. Vui lòng thử lại sau.',
+      message: '❌ Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn. Vui lòng thử lại sau.',
       sources: [],
       confidence: 0,
       suggestedQuestions: ['Vui lòng thử đặt câu hỏi khác', 'Kiểm tra kết nối mạng và thử lại'],
       processingTime: 0,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: errorMessage
     }, { status: 500 })
   }
 }

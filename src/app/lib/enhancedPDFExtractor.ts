@@ -20,7 +20,7 @@ interface OCRResult {
 export async function processWithOCR(filePath: string): Promise<OCRResult> {
   try {
     const fileExtension = path.extname(filePath).toLowerCase()
-    
+
     if (['.jpg', '.jpeg', '.png'].includes(fileExtension)) {
       return await processImageWithOCR(filePath)
     } else if (fileExtension === '.pdf') {
@@ -91,7 +91,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     const pdfBuffer = fs.readFileSync(filePath)
     const pdfDoc = await PDFDocument.load(pdfBuffer)
     const pageCount = pdfDoc.getPageCount()
-    
+
     let allText = ''
     const ocrPages: number[] = []
 
@@ -99,7 +99,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     try {
       const PDFParser = require('pdf-parse')
       const data = await PDFParser(pdfBuffer)
-      
+
       if (data.text.length > 100) {
         return {
           text: data.text,
@@ -119,7 +119,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
     // If text extraction fails or returns too little text, use OCR
     // This is a placeholder - in production you'd convert PDF pages to images
     // and process each image with OCR
-    
+
     return {
       text: 'OCR processing for PDF not fully implemented yet. Please use image files for OCR.',
       metadata: {
@@ -142,7 +142,7 @@ async function processWordWithOCR(filePath: string): Promise<OCRResult> {
     // For Word documents, first try normal text extraction
     const mammoth = require('mammoth')
     const result = await mammoth.extractRawText({ path: filePath })
-    
+
     if (result.value.length > 100) {
       return {
         text: result.value,

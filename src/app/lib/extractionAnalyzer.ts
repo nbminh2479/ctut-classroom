@@ -38,7 +38,7 @@ async function extractFromPDF(filePath: string): Promise<ExtractionResult> {
     const PDFParser = require('pdf-parse')
     const dataBuffer = fs.readFileSync(filePath)
     const data = await PDFParser(dataBuffer)
-    
+
     return {
       text: data.text,
       metadata: {
@@ -59,7 +59,7 @@ async function extractFromWord(filePath: string): Promise<ExtractionResult> {
     // Use mammoth for DOCX extraction
     const mammoth = require('mammoth')
     const result = await mammoth.extractRawText({ path: filePath })
-    
+
     return {
       text: result.value,
       metadata: {

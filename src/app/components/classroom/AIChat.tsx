@@ -172,11 +172,8 @@ export default function AIChat({ classroomId, lessonId, className = '' }: AIChat
       } else {
         const error = await response.json()
         
-        // Handle 429 Rate Limit specifically
-        const isRateLimit = response.status === 429 || error.error === 'RATE_LIMIT';
-        const displayMessage = isRateLimit 
-          ? 'Đạt giới hạn gửi truy vấn đến chatbot. Vui lòng thử lại sau ít phút.'
-          : (error.message || 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn.');
+        // Handle specific error types from API - display the message directly
+        const displayMessage = error.message || 'Xin lỗi, có lỗi xảy ra khi xử lý câu hỏi của bạn.';
 
         // Show error message
         const errorMessage: ChatMessage = {
