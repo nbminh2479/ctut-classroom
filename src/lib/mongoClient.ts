@@ -8,8 +8,8 @@ if (!process.env.MONGODB_URI) {
 
 const uri = process.env.MONGODB_URI
 const options = {
-  maxPoolSize: 10, // Maximum 10 connections in pool
-  minPoolSize: 2,  // Maintain at least 2 connections
+  maxPoolSize: 2, // Limit connections for Vercel Serverless environment
+  minPoolSize: 0,  // Do not maintain idle connections
   maxIdleTimeMS: 30000, // Close idle connections after 30s
   serverSelectionTimeoutMS: 5000, // Timeout after 5s if server not found
   socketTimeoutMS: 45000, // Close sockets after 45s of inactivity

@@ -79,7 +79,7 @@ async function processImageWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini image OCR (attempt ${retryCount + 1}/${maxRetries})...`)
 
-        const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
         const result = await model.generateContent([
           prompt,
           {
@@ -166,7 +166,7 @@ async function processPDFWithOCR(filePath: string): Promise<OCRResult> {
       try {
         console.log(`Attempting Gemini API call (attempt ${retryCount + 1}/${maxRetries})...`)
 
-        const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
         const result = await model.generateContent([
           {
             inlineData: {

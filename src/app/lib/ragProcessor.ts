@@ -170,7 +170,7 @@ export async function generateEmbeddings(chunks: TextChunk[]): Promise<TextChunk
         })
       )
 
-      // Add embeddings to chunks
+      // Add embeddings to chunks.
       batch.forEach((chunk, index) => {
         chunksWithEmbeddings.push({
           ...chunk,
@@ -197,60 +197,153 @@ export async function findSimilarChunks(
   materialIds: string[],
   limit: number = 5
 ): Promise<{
-  chunks: Array<TextChunk & { similarity: number }>
+  chunks: Array<TextChunk & { similarity: number; materialTitle?: string }>
   queryEmbedding: number[]
 }> {
   try {
-    // Generate embedding for query
+    if (materialIds.length === 0) {
+      return { chunks: [], queryEmbedding: [] }
+    }
+
+    // Generate embedding for query using Gemini
     const model = genAI.getGenerativeModel({ model: 'gemini-embedding-2' })
     const queryResult = await model.embedContent(query)
     const queryEmbedding = queryResult.embedding.values || []
 
     if (queryEmbedding.length === 0) {
+      console.warn('Failed to generate query embedding')
       return { chunks: [], queryEmbedding: [] }
     }
 
-    // This is a placeholder for vector similarity search
-    // In production, you'd use a vector database like Pinecone, Weaviate, or MongoDB Atlas Vector Search
-    
-    // For now, we'll do a simple text-based search as fallback
-    const { connectDB } = await import('@/lib/mongodb')
+    const { connectDB } = await import('./mongodb')
     const db = await connectDB()
     const chunksCollection = db.collection('text_chunks')
 
-    const chunks = await chunksCollection
+    // --- Strategy 1: MongoDB Atlas Vector Search ---
+    try {
+      const vectorResults = await chunksCollection.aggregate([
+        {
+          $vectorSearch: {
+            index: 'vector_index',
+            path: 'embedding',
+            queryVector: queryEmbedding,
+            numCandidates: Math.max(limit * 10, 50),
+            limit: limit,
+            filter: {
+              materialId: { $in: materialIds }
+            }
+          }
+        },
+        {
+          $project: {
+            _id: 1,
+            materialId: 1,
+            chunkIndex: 1,
+            content: 1,
+            tokenCount: 1,
+            metadata: 1,
+            score: { $meta: 'vectorSearchScore' }
+          }
+        }
+      ]).toArray()
+
+      if (vectorResults.length > 0) {
+        console.log(`[RAG] Atlas Vector Search returned ${vectorResults.length} chunks`)
+
+        // Lookup material titles
+        const materialsCollection = db.collection('lesson_materials')
+        const materialDocs = await materialsCollection.find(
+          { _id: { $in: materialIds.map(id => new ObjectId(id)) } },
+          { projection: { title: 1 } }
+        ).toArray()
+        const titleMap = new Map(materialDocs.map(m => [m._id.toString(), m.title]))
+
+        return {
+          chunks: vectorResults.map((r: any) => ({
+            ...r,
+            similarity: r.score || 0,
+            materialTitle: titleMap.get(r.materialId) || 'Tài liệu'
+          })),
+          queryEmbedding
+        }
+      }
+    } catch (atlasError: any) {
+      // Atlas Vector Search not available (no index created, or M0 limitations)
+      console.log(`[RAG] Atlas Vector Search unavailable, using in-memory fallback. Reason: ${atlasError.message?.substring(0, 100)}`)
+    }
+
+    // --- Strategy 2: In-memory Cosine Similarity Fallback ---
+    console.log(`[RAG] Using in-memory cosine similarity for ${materialIds.length} materials`)
+
+    const allChunks = await chunksCollection
       .find({
         materialId: { $in: materialIds },
-        content: { $regex: query, $options: 'i' }
+        embedding: { $exists: true, $not: { $size: 0 } }
       })
-      .limit(limit)
       .toArray()
 
-    const chunksWithSimilarity = chunks.map((chunk: any) => ({
+    if (allChunks.length === 0) {
+      console.warn('[RAG] No chunks with embeddings found')
+      return { chunks: [], queryEmbedding }
+    }
+
+    // Calculate cosine similarity for each chunk
+    const scoredChunks = allChunks
+      .map((chunk: any) => ({
+        ...chunk,
+        similarity: cosineSimilarity(queryEmbedding, chunk.embedding)
+      }))
+      .sort((a: any, b: any) => b.similarity - a.similarity)
+      .slice(0, limit)
+
+    // Lookup material titles
+    const materialsCollection = db.collection('lesson_materials')
+    const materialDocs = await materialsCollection.find(
+      { _id: { $in: materialIds.map(id => new ObjectId(id)) } },
+      { projection: { title: 1 } }
+    ).toArray()
+    const titleMap = new Map(materialDocs.map(m => [m._id.toString(), m.title]))
+
+    const chunksWithTitles = scoredChunks.map((chunk: any) => ({
       ...chunk,
-      similarity: calculateTextSimilarity(query, chunk.content)
+      materialTitle: titleMap.get(chunk.materialId) || 'Tài liệu'
     }))
 
-    // Sort by similarity
-    chunksWithSimilarity.sort((a: any, b: any) => b.similarity - a.similarity)
+    console.log(`[RAG] In-memory search: ${allChunks.length} chunks scanned, top similarity: ${scoredChunks[0]?.similarity?.toFixed(4)}`)
 
     return {
-      chunks: chunksWithSimilarity,
+      chunks: chunksWithTitles,
       queryEmbedding
     }
   } catch (error) {
-    console.error('Error finding similar chunks:', error)
+    console.error('[RAG] Error in findSimilarChunks:', error)
     return { chunks: [], queryEmbedding: [] }
   }
 }
 
-function calculateTextSimilarity(query: string, text: string): number {
-  // Simple text similarity based on common words
-  const queryWords = query.toLowerCase().split(/\s+/)
-  const textWords = text.toLowerCase().split(/\s+/)
-  
-  const commonWords = queryWords.filter(word => textWords.includes(word))
-  return commonWords.length / Math.max(queryWords.length, textWords.length)
+/**
+ * Cosine Similarity: đo độ tương đồng giữa 2 vector embedding
+ * Kết quả từ 0 (không liên quan) đến 1 (hoàn toàn giống nhau)
+ */
+function cosineSimilarity(vecA: number[], vecB: number[]): number {
+  if (!vecA || !vecB || vecA.length === 0 || vecB.length === 0 || vecA.length !== vecB.length) {
+    return 0
+  }
+
+  let dotProduct = 0
+  let normA = 0
+  let normB = 0
+
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i]
+    normA += vecA[i] * vecA[i]
+    normB += vecB[i] * vecB[i]
+  }
+
+  const denominator = Math.sqrt(normA) * Math.sqrt(normB)
+  if (denominator === 0) return 0
+
+  return dotProduct / denominator
 }
 
 export async function optimizeChunks(chunks: TextChunk[]): Promise<TextChunk[]> {
@@ -264,19 +357,28 @@ export async function optimizeChunks(chunks: TextChunk[]): Promise<TextChunk[]> 
       const currentChunk = validChunks[i]
       const nextChunk = validChunks[i + 1]
 
-      if (nextChunk && calculateTextSimilarity(currentChunk.content, nextChunk.content) > 0.8) {
-        // Merge chunks
-        const mergedChunk: TextChunk = {
-          ...currentChunk,
-          content: currentChunk.content + ' ' + nextChunk.content,
-          tokenCount: currentChunk.tokenCount + nextChunk.tokenCount,
-          metadata: {
-            ...currentChunk.metadata,
-            endPosition: nextChunk.metadata.endPosition
+      if (nextChunk) {
+        // Use token overlap ratio for similarity check
+        const currentWords = new Set(currentChunk.content.toLowerCase().split(/\s+/))
+        const nextWords = nextChunk.content.toLowerCase().split(/\s+/)
+        const overlap = nextWords.filter(w => currentWords.has(w)).length / Math.max(currentWords.size, nextWords.length)
+
+        if (overlap > 0.8) {
+          // Merge chunks
+          const mergedChunk: TextChunk = {
+            ...currentChunk,
+            content: currentChunk.content + ' ' + nextChunk.content,
+            tokenCount: currentChunk.tokenCount + nextChunk.tokenCount,
+            metadata: {
+              ...currentChunk.metadata,
+              endPosition: nextChunk.metadata.endPosition
+            }
           }
+          optimizedChunks.push(mergedChunk)
+          i++ // Skip next chunk as it's been merged
+        } else {
+          optimizedChunks.push(currentChunk)
         }
-        optimizedChunks.push(mergedChunk)
-        i++ // Skip next chunk as it's been merged
       } else {
         optimizedChunks.push(currentChunk)
       }
@@ -288,3 +390,4 @@ export async function optimizeChunks(chunks: TextChunk[]): Promise<TextChunk[]> 
     return chunks
   }
 }
+

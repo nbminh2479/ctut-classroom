@@ -2,9 +2,99 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import { findSimilarChunks } from '@/lib/ragProcessor'
+
+// Vercel Serverless Function timeout configuration (max 60s for Hobby Tier)
+export const maxDuration = 60
+
 
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.AI_API_KEY || '')
+
+// Define structured response schema for chatbot response
+const chatbotResponseSchema = {
+  type: "object",
+  properties: {
+    answer: {
+      type: "string",
+      description: "Nội dung câu trả lời chi tiết cho học sinh dựa trên tài liệu bài học (RAG) hoặc kiến thức chung."
+    },
+    suggestedQuestions: {
+      type: "array",
+      items: {
+        type: "string",
+        description: "Câu hỏi gợi ý tiếp theo giúp học sinh tư duy sâu hoặc khám phá thêm về chủ đề bài học."
+      },
+      description: "Mảng gồm đúng 3 câu hỏi gợi ý tiếp theo liên quan đến chủ đề bài học."
+    }
+  },
+  required: ["answer", "suggestedQuestions"]
+}
+
+// Helper to generate content using fallback models if the primary model fails or times out
+async function generateContentWithFallback(
+  prompt: string,
+  fallbackModels: string[] = ['gemini-2.5-flash', 'gemini-3.5-flash'],
+  responseSchema?: any
+): Promise<{ answer: string; suggestedQuestions: string[] }> {
+  let lastError: any = null
+  const timeoutMs = 25000 // 25 seconds per attempt to accommodate cold starts and complex schema generation
+
+  for (const modelName of fallbackModels) {
+    try {
+      console.log(`[AI] Attempting to generate content using model: ${modelName}`)
+      
+      const generationConfig: any = {}
+      if (responseSchema) {
+        generationConfig.responseMimeType = 'application/json'
+        generationConfig.responseSchema = responseSchema
+      }
+
+      const model = genAI.getGenerativeModel({ model: modelName, generationConfig })
+      
+      // Wrap model.generateContent with timeout
+      const responsePromise = model.generateContent(prompt)
+      const result: any = await Promise.race([
+        responsePromise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`TIMEOUT: Model ${modelName} did not respond within ${timeoutMs / 1000}s`)), timeoutMs)
+        )
+      ])
+
+      const rawText = result.response.text() || ''
+      
+      if (responseSchema) {
+        try {
+          const parsed = JSON.parse(rawText.trim())
+          if (parsed && typeof parsed === 'object') {
+            const answer = parsed.answer || ''
+            let suggestedQuestions = parsed.suggestedQuestions || []
+            if (!Array.isArray(suggestedQuestions)) {
+              suggestedQuestions = []
+            }
+            return { answer, suggestedQuestions }
+          }
+        } catch (jsonErr) {
+          console.warn(`[AI] Model ${modelName} returned invalid JSON structure:`, rawText.substring(0, 100), jsonErr)
+          throw new Error(`Invalid JSON format from model ${modelName}`)
+        }
+      } else {
+        return {
+          answer: rawText,
+          suggestedQuestions: []
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[AI] Model ${modelName} failed or timed out. Error: ${err.message || err}`)
+      lastError = err
+    }
+  }
+
+  throw lastError || new Error('All models failed to generate content')
+}
+
+// Simple in-memory rate limiter and concurrency lock per student
+const activeRequests = new Set<string>() // Tracks senderId currently processing
 
 // Function to enhance query understanding by fixing common Vietnamese spelling mistakes
 function enhanceQueryUnderstanding(query: string): string {
@@ -62,6 +152,7 @@ function enhanceQueryUnderstanding(query: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  let lockSenderId: string | null = null
   try {
     const body = await request.json()
     const {
@@ -80,273 +171,164 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Enhance query understanding to handle spelling mistakes
-    const enhancedQuery = enhanceQueryUnderstanding(query)
-    const displayQuery = query // Keep original for display
+    // Rate limiting & Concurrency check
+    if (activeRequests.has(senderId)) {
+      return NextResponse.json(
+        { message: '⏱️ Câu hỏi trước của bạn đang được xử lý. Vui lòng đợi một chút.' },
+        { status: 429 }
+      )
+    }
 
-    const startTime = Date.now()
+    // Acquire lock
+    lockSenderId = senderId
+    activeRequests.add(senderId)
+
+    try {
+      // Enhance query understanding to handle spelling mistakes
+      const enhancedQuery = enhanceQueryUnderstanding(query)
+      const displayQuery = query // Keep original for display
+
+      const startTime = Date.now()
     const db = await connectDB()
 
-    // Get relevant materials
-    const materialsCollection = db.collection('lesson_materials')
-    const filter: any = { classroomId, isProcessed: true }
+    // ============================================================
+    // RAG (Retrieval-Augmented Generation) — Vector Search
+    // ============================================================
 
+    // Step 1: Get materialIds for this lesson/classroom
+    const materialsCollection = db.collection('lesson_materials')
+    const materialFilter: any = { classroomId, isProcessed: true }
     if (context === 'lesson' && lessonId) {
-      filter.lessonId = lessonId
+      materialFilter.lessonId = lessonId
     }
 
     const materials = await materialsCollection
-      .find(filter)
+      .find(materialFilter, { projection: { _id: 1, title: 1, fileName: 1 } })
       .toArray()
 
     if (materials.length === 0) {
-      // No materials available - use general knowledge
+      // No materials available — use general knowledge
       const noMaterialPrompt = `
-Bạn là trợ lý AI hỗ trợ học tập. Hiện tại chưa có tài liệu bài học nào được tải lên, nhưng bạn vẫn có thể trả lời dựa trên kiến thức chung.
+Bạn là trợ lý AI hỗ trợ học tập. Hiện tại chưa có tài liệu bài học nào được tải lên lớp học.
+
+KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
+
+1. KIỂM TRA TÍNH PHÙ HỢP & AN TOÀN (LẠC ĐỀ & XÚC PHẠM):
+   - Nếu câu hỏi của học sinh chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
+   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn học sinh quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
+
+2. NỘI DUNG NGOÀI BÀI HỌC:
+   - Do chưa có tài liệu nào được tải lên lớp học, mọi câu trả lời về mặt học tập của bạn đều dựa trên kiến thức chung.
+   - Bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để học sinh biết rõ.
 
 Câu hỏi của học sinh:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-Hướng dẫn trả lời:
-- BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào câu trả lời.
-- Trả lời hữu ích dựa trên kiến thức chung
-- Ghi chú rõ ràng đây là kiến thức chung, chưa dựa vào tài liệu cụ thể
-- Gợi ý giáo viên tải tài liệu để có câu trả lời chính xác hơn
-- Độ dài: Ngắn gọn, súc tích (100-200 từ).
-- Giọng văn thân thiện, dễ hiểu
-
-Hãy trả lời:
+Hãy trả lời dưới định dạng JSON với cấu trúc:
+{
+  "answer": "Nội dung câu trả lời hữu ích tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn thân thiện. Độ dài khoảng 100-200 từ. Hãy nhắc giáo viên tải tài liệu học tập lên lớp.",
+  "suggestedQuestions": ["câu gợi ý 1", "câu gợi ý 2", "câu gợi ý 3"]
+}
 `
-
-      const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
-      const result = await model.generateContent(noMaterialPrompt)
-      const aiMessage = result.response.text() || ''
+      const { answer: aiMessage, suggestedQuestions } = await generateContentWithFallback(
+        noMaterialPrompt,
+        ['gemini-2.5-flash', 'gemini-3.5-flash'],
+        chatbotResponseSchema
+      )
 
       return NextResponse.json({
         message: aiMessage,
         sources: [],
         confidence: 0.6,
-        suggestedQuestions: [
-          'Thầy/cô có thể tải lên tài liệu bài học để được hỗ trợ tốt hơn không?',
-          'Bạn muốn tìm hiểu thêm về khía cạnh nào của chủ đề này?',
-          'Có câu hỏi nào khác tôi có thể giúp bạn không?'
-        ],
+        suggestedQuestions,
         processingTime: Date.now() - startTime,
         note: 'Câu trả lời dựa trên kiến thức chung do chưa có tài liệu bài học'
       })
     }
 
-    // Enhanced text search in extracted content
-    const relevantMaterials = materials.filter((material: any) => {
-      if (!material.extractedText) return false
+    // Step 2: RAG — Vector Search for relevant chunks
+    const materialIds = materials.map((m: any) => m._id.toString())
+    console.log(`[RAG] Searching ${materialIds.length} materials for query: "${enhancedQuery.substring(0, 50)}..."`)
 
-      const content = material.extractedText.toLowerCase()
-      const title = (material.title || '').toLowerCase()
-      const fileName = (material.fileName || '').toLowerCase()
+    const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 5)
 
-      // Search in content, title, and filename
-      return content.includes(query.toLowerCase()) ||
-        content.includes(enhancedQuery.toLowerCase()) ||
-        title.includes(query.toLowerCase()) ||
-        title.includes(enhancedQuery.toLowerCase()) ||
-        fileName.includes(query.toLowerCase()) ||
-        fileName.includes(enhancedQuery.toLowerCase())
-    })
+    // Step 3: Build context from retrieved chunks using standard similarity threshold (0.45)
+    let context_text: string
+    let confidence: number
+    const MIN_SIMILARITY_THRESHOLD = 0.50
 
-    if (relevantMaterials.length === 0) {
-      // Fallback: search for related keywords from both queries
-      const originalKeywords = query.toLowerCase().split(' ')
-      const enhancedKeywords = enhancedQuery.toLowerCase().split(' ')
-      const allKeywords = [...originalKeywords, ...enhancedKeywords]
+    const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
 
-      const relatedMaterials = materials.filter((material: any) => {
-        if (!material.extractedText) return false
-
-        const content = material.extractedText.toLowerCase()
-        const title = (material.title || '').toLowerCase()
-        const fileName = (material.fileName || '').toLowerCase()
-
-        return allKeywords.some((keyword: string) => {
-          if (keyword.length <= 2) return false
-          return content.includes(keyword) ||
-            title.includes(keyword) ||
-            fileName.includes(keyword)
+    if (filteredChunks.length > 0) {
+      // Use RAG chunks as context
+      context_text = filteredChunks
+        .map((chunk: any, index: number) => {
+          const materialTitle = chunk.materialTitle || 'Tài liệu'
+          const similarity = (chunk.similarity * 100).toFixed(1)
+          return `[Đoạn ${index + 1} — từ "${materialTitle}" (độ liên quan: ${similarity}%)]\n${chunk.content}`
         })
-      })
-
-      if (relatedMaterials.length === 0) {
-        // Use general knowledge when no related materials found
-        const generalKnowledgePrompt = `
-Bạn là trợ lý AI hỗ trợ học tập. Có tài liệu trong lớp học nhưng không chứa thông tin trực tiếp về câu hỏi này.
-
-Câu hỏi của học sinh:
-"${displayQuery}"
-${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
-
-Hướng dẫn trả lời:
-- BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào câu trả lời.
-- Trả lời hữu ích dựa trên kiến thức chung
-- Ghi chú rõ đây là kiến thức bổ sung, chưa có trong tài liệu
-- Liên kết với ngữ cảnh học tập nếu có thể
-- Gợi ý tìm hiểu thêm từ các nguồn khác
-- Độ dài: Ngắn gọn, súc tích (100-200 từ).
-- Giọng văn thân thiện, dễ hiểu
-
-Hãy trả lời:
-`
-
-        const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
-        const result = await model.generateContent(generalKnowledgePrompt)
-        const aiMessage = result.response.text() || ''
-
-        return NextResponse.json({
-          message: aiMessage,
-          sources: [],
-          confidence: 0.7,
-          suggestedQuestions: [
-            'Bạn muốn tìm hiểu thêm chi tiết về khía cạnh nào?',
-            'Có thể tìm kiếm thông tin này trong sách giáo khoa hoặc tài liệu tham khảo',
-            'Bạn có câu hỏi nào khác liên quan không?'
-          ],
-          processingTime: Date.now() - startTime,
-          note: 'Câu trả lời dựa trên kiến thức chung do tài liệu không chứa thông tin liên quan'
-        })
-      }
-
-      // Use related materials as fallback
-      relevantMaterials.push(...relatedMaterials.slice(0, 3))
+        .join('\n\n---\n\n')
+      confidence = Math.min(0.95, filteredChunks[0].similarity + 0.1)
+      console.log(`[RAG] Found ${filteredChunks.length} relevant chunks (threshold >= ${MIN_SIMILARITY_THRESHOLD}), top similarity: ${filteredChunks[0].similarity.toFixed(4)}`)
+    } else {
+      // No chunks found above threshold — fallback to general knowledge
+      context_text = 'Không tìm thấy đoạn tài liệu nào thực sự liên quan trong bài học (tất cả đều dưới ngưỡng tương đồng 0.45). Hãy trả lời lịch sự và thân thiện dựa trên kiến thức chung, đồng thời lưu ý cho học sinh là thông tin này không nằm trong tài liệu bài học.'
+      confidence = 0.6
+      console.log(`[RAG] No chunks matched the similarity threshold >= ${MIN_SIMILARITY_THRESHOLD}, using general knowledge fallback`)
     }
 
-    // Create context from relevant materials
-    const context_text = relevantMaterials.length > 0 ? relevantMaterials
-      .slice(0, 5) // Increase to top 5 materials for better context
-      .map((material: any, index: number) => {
-        // Include more context (2000 chars instead of 1000)
-        const excerpt = material.extractedText.substring(0, 2000)
-        const fileName = material.fileName || 'Không có tên file'
-        return `[Tài liệu ${index + 1}: ${material.title}]
-[Tên file: ${fileName}]
-[Nội dung]:
-${excerpt}`
-      })
-      .join('\n\n---\n\n') : 'Không có tài liệu cụ thể liên quan trực tiếp đến câu hỏi.'
-
-    // Generate AI response using Gemini
+    // Step 4: Generate AI response using Gemini with RAG context
     const prompt = `
-Bạn là trợ lý AI hỗ trợ học tập, giúp học sinh hiểu bài và giải đáp thắc mắc một cách rõ ràng, dễ hiểu.
+Bạn là trợ lý AI hỗ trợ học tập, giúp học sinh hiểu bài và giải đáp thắc mắc.
 
-Khả năng của bạn:
-• Hiểu ý nghĩa câu hỏi ngay cả khi có lỗi chính tả hoặc ngữ pháp
-• Đọc và giải thích công thức toán học, ký hiệu khoa học
-• Nhận biết ngữ cảnh như "chương 1", "phần 2", "bài 3" từ tên file và nội dung
-• Trả lời chính xác dựa trên tài liệu được cung cấp
-• Bổ sung kiến thức chung khi cần thiết để làm rõ vấn đề
-• ĐẶC BIỆT: Đọc và hiểu tài liệu tiếng Anh, trả lời bằng tiếng Việt dễ hiểu
+KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 
-Nguyên tắc trả lời:
+1. KIỂM TRA TÍNH PHÙ HỢP & AN TOÀN (LẠC ĐỀ & XÚC PHẠM):
+   - Nếu câu hỏi của học sinh chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
+   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn học sinh quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
 
-1. Ưu tiên thông tin từ tài liệu
-   - Trích dẫn chính xác nội dung liên quan
-   - Giải thích ý nghĩa của thông tin đó
-   - Nếu tài liệu bằng tiếng Anh: dịch sang tiếng Việt và giải thích rõ ràng
-   - Nêu rõ nguồn gốc từ tài liệu nào
+2. NỘI DUNG NGOÀI BÀI HỌC (NGOÀI TÀI LIỆU BÀI HỌC):
+   - Nếu câu hỏi mang tính chất học tập/học thuật nhưng thông tin đó **không nằm trong các đoạn tài liệu bài học được cung cấp** (hoặc độ tương đồng RAG quá thấp), bạn CÓ THỂ trả lời dựa trên kiến thức chung của mình.
+   - TUY NHIÊN, bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để học sinh biết rõ thông tin này không thuộc tài liệu bài học gốc.
 
-2. Xử lý tài liệu tiếng Anh
-   - Đọc và hiểu ngữ cảnh đầy đủ, không bỏ sót
-   - Dịch chính xác các thuật ngữ chuyên môn
-   - Giải thích khái niệm bằng tiếng Việt dễ hiểu
-   - Giữ nguyên thuật ngữ quan trọng bằng tiếng Anh (kèm dịch nghĩa)
-   - Ví dụ: "Machine Learning (Học máy) là..."
+3. QUY TẮC SƯ PHẠM VỚI BÀI TẬP VÀ ĐỀ MỤC LIÊN QUAN ĐẾN BÀI TẬP:
+   - Nếu câu hỏi của học sinh liên quan đến **bài tập, câu hỏi ôn tập, câu hỏi thảo luận, đề thi, bài thực hành** trong tài liệu (hoặc khi các đoạn tài liệu có chứa các đề mục như "Bài tập", "Câu hỏi ôn tập", "Exercise", "Assignment", "Homework"...):
+   - **TUYỆT ĐỐI KHÔNG cung cấp đáp án trực tiếp** hoặc giải hộ bài tập cho học sinh.
+   - Thay vào đó, bạn chỉ được phép: giải thích lý thuyết nền tảng liên quan, đưa ra gợi ý, chỉ ra hướng giải quyết từng bước (step-by-step guidance) hoặc đặt câu hỏi gợi mở để hướng dẫn học sinh tự suy nghĩ và giải bài tập.
 
-3. Xử lý công thức toán học
-   - Viết lại công thức đầy đủ và rõ ràng
-   - Giải thích ý nghĩa từng thành phần
-   - Đưa ra ví dụ minh họa cụ thể nếu có thể
+Nguyên tắc trả lời chung:
+- Ưu tiên thông tin từ các đoạn tài liệu bên dưới (RAG). Trích dẫn chính xác và nêu rõ nguồn tài liệu nào.
+- Nếu tiếng Anh: dịch sang tiếng Việt, giữ thuật ngữ gốc trong ngoặc đơn, ví dụ: "Machine Learning (Học máy)".
+- Viết lại công thức toán học/khoa học rõ ràng (sử dụng LaTeX $ hoặc $$), giải thích từng thành phần và đưa ví dụ.
 
-3. Trả lời câu hỏi về chương, phần, bài cụ thể
-   - Tìm trong tên file và tiêu đề tài liệu
-   - Nếu tìm thấy: tóm tắt nội dung chính và các khái niệm quan trọng
-   - Nếu không tìm thấy: nêu rõ và liệt kê các tài liệu hiện có
-
-4. Bổ sung kiến thức khi cần
-   - Sử dụng kiến thức chung để giải thích đầy đủ hơn
-   - Ghi chú rõ ràng phần nào là bổ sung từ kiến thức chung
-   - Liên kết với nội dung bài học khi có thể
-
-5. Minh bạch và trung thực
-   - Ghi rõ nguồn thông tin (từ tài liệu hay kiến thức chung)
-   - Ghi rõ nếu tài liệu là tiếng Anh và bạn đã dịch
-   - Thừa nhận nếu không có đủ thông tin
-   - Hướng dẫn học sinh tìm thêm nguồn tài liệu khác nếu cần
-
-Tài liệu tham khảo:
+Các đoạn tài liệu liên quan (tìm bằng vector search):
 ${context_text}
 
 Câu hỏi của học sinh:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
-Hướng dẫn trả lời:
-
-Khi có thông tin trong tài liệu:
-- Trích dẫn chính xác từ tài liệu (bao gồm cả công thức nếu có)
-- Nếu tài liệu bằng tiếng Anh:
-  + Đọc và hiểu toàn bộ ngữ cảnh
-  + Dịch sang tiếng Việt chính xác, dễ hiểu
-  + Giữ nguyên thuật ngữ quan trọng kèm dịch nghĩa: "Deep Learning (Học sâu)"
-  + Ghi chú "(Dịch từ tài liệu tiếng Anh)" khi cần
-- Giải thích và làm rõ ý nghĩa
-- Nếu có công thức: viết lại đầy đủ và giải thích từng biến số
-
-Khi được hỏi về chương, phần cụ thể:
-- Kiểm tra tên file và tiêu đề tài liệu
-- Nếu tìm thấy: tóm tắt nội dung chính và các khái niệm quan trọng
-- Nếu không tìm thấy: liệt kê các tài liệu có sẵn
-
-Khi tài liệu không đủ thông tin:
-- Sử dụng kiến thức chung để trả lời đầy đủ
-- Ghi chú "Bổ sung từ kiến thức chung"
-- Liên kết với ngữ cảnh bài học nếu có thể
-
 Định dạng câu trả lời:
-- TUYỆT ĐỐI BỎ QUA CÁC CÂU CHÀO HỎI (như "Chào bạn", "Xin chào"). Đi thẳng ngay vào vấn đề.
-- Độ dài: Cực kỳ ngắn gọn, súc tích (100-200 từ).
-- Giọng văn tự nhiên, thân thiện như đang trò chuyện
-- Có thể dùng emoji phù hợp (📚 💡  🔢) để làm rõ ý
-- Kết thúc bằng câu hỏi gợi mở để học sinh suy nghĩ thêm
-
-Hãy trả lời:
+Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
+{
+  "answer": "Nội dung câu trả lời tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện. Độ dài khoảng 100-300 từ. Kết thúc bằng một câu hỏi gợi mở để học sinh suy nghĩ thêm.",
+  "suggestedQuestions": ["Câu hỏi gợi ý 1 liên quan", "Câu hỏi gợi ý 2 liên quan", "Câu hỏi gợi ý 3 liên quan"]
+}
 `
 
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
+    const { answer: aiMessage, suggestedQuestions } = await generateContentWithFallback(
+      prompt,
+      ['gemini-2.5-flash', 'gemini-3.5-flash'],
+      chatbotResponseSchema
+    )
 
-    // Timeout helper: Abort if Gemini API hangs for too long (e.g. during 503 overload)
-    const withTimeout = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
-      return Promise.race([
-        promise,
-        new Promise<T>((_, reject) =>
-          setTimeout(() => reject(new Error(`TIMEOUT: ${label} không phản hồi sau ${ms / 1000}s`)), ms)
-        )
-      ])
-    }
-
-    // Tối ưu tốc độ: Chạy song song việc sinh câu trả lời và sinh câu hỏi gợi ý
-    // Timeout 15s để tránh treo "AI đang suy nghĩ..." khi server quá tải
-    const [result, suggestedQuestions] = await Promise.all([
-      withTimeout(model.generateContent(prompt), 30000, 'Gemini API'),
-      withTimeout(generateSuggestedQuestions(enhancedQuery, context_text), 30000, 'Suggested questions')
-        .catch(() => ['Thử hỏi câu khác về bài học']) // Fallback nếu chỉ câu hỏi gợi ý bị timeout
-    ])
-
-    const aiMessage = result.response.text() || ''
-
-    // Create source references
-    const sources = relevantMaterials.map((material: any) => ({
-      materialId: material._id.toString(),
-      materialTitle: material.title,
-      excerpt: material.extractedText.substring(0, 200) + '...',
-      relevanceScore: 0.8
+    // Create source references from filtered RAG chunks
+    const sources = filteredChunks.map((chunk: any) => ({
+      materialId: chunk.materialId,
+      materialTitle: chunk.materialTitle || 'Tài liệu',
+      excerpt: chunk.content.substring(0, 200) + '...',
+      relevanceScore: chunk.similarity
     }))
 
     // Save chat messages to database
@@ -363,7 +345,8 @@ Hãy trả lời:
       createdAt: new Date(),
       isAIResponse: false
     }
-    //Xử lý câu trả lời của AI
+
+    // Xử lý câu trả lời của AI
     const aiResponseDoc = {
       classroomId,
       lessonId: lessonId || null,
@@ -379,9 +362,10 @@ Hãy trả lời:
         originalQuery: query,
         enhancedQuery: enhancedQuery,
         sources,
-        confidence: 0.85,
+        confidence,
         processingTime: Date.now() - startTime,
-        suggestedQuestions
+        suggestedQuestions,
+        ragChunksUsed: filteredChunks.length
       }
     }
 
@@ -392,12 +376,18 @@ Hãy trả lời:
     return NextResponse.json({
       message: aiMessage,
       sources,
-      confidence: 0.85,
+      confidence,
       suggestedQuestions,
       processingTime,
-      enhancedQuery: enhancedQuery !== query ? enhancedQuery : undefined
+      enhancedQuery: enhancedQuery !== query ? enhancedQuery : undefined,
+      ragChunksUsed: filteredChunks.length
     })
 
+    } finally {
+      if (lockSenderId) {
+        activeRequests.delete(lockSenderId)
+      }
+    }
   } catch (error) {
     console.error('Error processing AI chat:', error)
 
@@ -484,67 +474,6 @@ Hãy trả lời:
       processingTime: 0,
       error: errorMessage
     }, { status: 500 })
-  }
-}
-
-async function generateSuggestedQuestions(query: string, context: string): Promise<string[]> {
-  try {
-    const prompt = `
-Bạn là chuyên gia giáo dục. Hãy tạo 3 câu hỏi tiếp theo để khuyến khích học sinh tư duy sâu hơn và khám phá thêm.
-
-Câu hỏi gốc: "${query}"
-Nội dung tài liệu: ${context.substring(0, 1500)}
-
-Yêu cầu tạo câu hỏi:
-
-Mục tiêu:
-- Kích thích tư duy phản biện
-- Mở rộng kiến thức liên quan
-- Tạo sự tò mò và hứng thú học tập
-
-Loại câu hỏi gợi ý:
-- Phân tích sâu hơn về chủ đề
-- Ứng dụng vào thực tế
-- So sánh với kiến thức khác
-- Giả định và suy luận
-- Liên kết với trải nghiệm cá nhân
-
-Định dạng:
-- Viết tiếng Việt tự nhiên, thân thiện
-- Mỗi câu đủ dài để truyền đạt rõ ý tưởng
-- Không đánh số, không giải thích thêm
-- Mỗi câu trên một dòng riêng
-
-Ví dụ tham khảo:
-- "Điều gì sẽ xảy ra nếu..."
-- "Bạn có thể áp dụng điều này vào..."
-- "So với [chủ đề khác], điểm khác biệt là gì?"
-- "Trong thực tế, bạn đã gặp trường hợp nào tương tự?"
-
-Hãy tạo 3 câu hỏi:
-`
-
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash' })
-    const result = await model.generateContent(prompt)
-    const suggestions = (result.response.text() || '')
-      .split('\n')
-      .filter((line: string) => line.trim().length > 0 && !line.includes('Câu hỏi') && !line.includes('câu hỏi'))
-      .map((line: string) => line.replace(/^[-•*\d\.\)\s]+/, '').trim())
-      .filter((line: string) => line.length > 10)
-      .slice(0, 3)
-
-    return suggestions.length > 0 ? suggestions : [
-      'Bạn có thể ứng dụng kiến thức này vào tình huống nào trong đời sống?',
-      'Điều gì sẽ xảy ra nếu chúng ta thay đổi một yếu tố trong vấn đề này?',
-      'Bạn thấy có điểm tương đồng nào với những gì đã học trước đây không?'
-    ]
-  } catch (error) {
-    console.error('Error generating suggested questions:', error)
-    return [
-      'Bạn có thể ứng dụng kiến thức này vào tình huống nào trong đời sống?',
-      'Điều gì sẽ xảy ra nếu chúng ta thay đổi một yếu tố trong vấn đề này?',
-      'Bạn thấy có điểm tương đồng nào với những gì đã học trước đây không?'
-    ]
   }
 }
 

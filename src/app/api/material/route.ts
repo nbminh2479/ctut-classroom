@@ -361,12 +361,14 @@ async function processFileInBackground(materialId: string, filePath: string, fil
     metadata.processingTime = processingTime
 
     // Update material with results
+    // NOTE: Không lưu extractedText nữa — chatbot dùng text_chunks (embedding/RAG) thay thế
     await materialsCollection.updateOne(
       { _id: new ObjectId(materialId) },
       {
         $set: {
-          extractedText,
+          extractedText: '', // Không lưu text thô — dùng text_chunks thay thế
           chunks: chunksWithEmbeddings.map(chunk => chunk._id.toString()),
+          chunksCount: chunksWithEmbeddings.length,
           isProcessed: true,
           processingStatus: 'completed',
           metadata,
