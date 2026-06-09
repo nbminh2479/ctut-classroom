@@ -1178,6 +1178,9 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                         <img 
                                           src={question.image} 
                                           alt={`Câu ${questionNumber}`}
+                                          loading="lazy"
+                                          decoding="async"
+                                          fetchPriority="low"
                                           className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
                                           style={{ 
                                             maxHeight: '120px',
@@ -1582,6 +1585,9 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                           <img 
                                             src={isEditing.image || question.image} 
                                             alt="Question image"
+                                            loading="lazy"
+                                            decoding="async"
+                                            fetchPriority="low"
                                             className="max-w-xs h-auto border border-gray-300 rounded-lg"
                                           />
                                           <button
@@ -1782,6 +1788,9 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                       <img 
                                         src={question.image} 
                                         alt="Question image"
+                                        loading="lazy"
+                                        decoding="async"
+                                        fetchPriority="low"
                                         className="max-w-xs h-auto border border-gray-300 rounded-lg"
                                         onError={(e) => {
                                           e.currentTarget.style.display = 'none'

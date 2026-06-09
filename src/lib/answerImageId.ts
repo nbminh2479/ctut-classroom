@@ -70,7 +70,7 @@ export function convertIdFormatToImgTag(
     const imageSrc = imageMap[imageId]
     if (!imageSrc) return match // Keep marker if no image found
     
-    return `<img src="${imageSrc}" alt="Answer Image" data-image-id="${imageId}" style="max-width:200px;max-height:200px;display:block;margin-top:8px;" />`
+    return `<img src="${imageSrc}" alt="Answer Image" data-image-id="${imageId}" loading="lazy" decoding="async" style="max-width:200px;max-height:200px;display:block;margin-top:8px;" />`
   })
 }
 

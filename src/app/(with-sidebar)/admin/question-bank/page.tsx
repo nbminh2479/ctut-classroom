@@ -1063,13 +1063,16 @@ export default function AdminQuestionBankPage() {
                                         {/* Image - exactly like questionBankManager */}
                                         {question.image && (
                                           <div className="mb-3 flex justify-center">
-                                            <img
-                                              src={question.image}
-                                              alt={`Câu ${questionNumber}`}
-                                              className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
-                                              style={{
-                                                maxHeight: '120px',
-                                                width: 'auto'
+                                        <img 
+                                          src={question.image} 
+                                          alt={`Câu ${questionNumber}`}
+                                          loading="lazy"
+                                          decoding="async"
+                                          fetchPriority="low"
+                                          className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
+                                          style={{ 
+                                            maxHeight: '120px',
+                                            width: 'auto' 
                                               }}
                                             />
                                           </div>

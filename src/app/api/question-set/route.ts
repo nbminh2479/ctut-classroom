@@ -156,8 +156,12 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const findOptions = metadataOnly
+      ? { projection: { questions: 0 } }
+      : undefined
+
     // Get question sets
-    const questionSets = await questionSetsCollection.find(filter).toArray()
+    const questionSets = await questionSetsCollection.find(filter, findOptions).toArray()
 
     // Populate teacher information
     const questionSetsWithTeacher = await Promise.all(
@@ -171,7 +175,7 @@ export async function GET(request: NextRequest) {
           // For list view, don't include questions at all - just metadata
           // Only include questions if specifically requested, and process them for display
           questions: metadataOnly ? [] : processQuestionsForDisplay(set.questions || []),
-          totalQuestions: set.questions?.length || 0,
+          totalQuestions: set.totalQuestions || (Array.isArray(set.questions) ? set.questions.length : 0),
           teacherName: teacher?.fullName || 'Unknown Teacher'
         }
       })

@@ -45,6 +45,27 @@ interface AdminStats {
   }
 }
 
+interface SystemStatusItem {
+  key: string
+  label: string
+  status: 'healthy' | 'warning' | 'missing' | 'error'
+  detail: string
+  value?: string
+}
+
+interface SystemStatusResponse {
+  success: boolean
+  checkedAt: string
+  services: SystemStatusItem[]
+  summary: {
+    total: number
+    healthy: number
+    warning: number
+    missing: number
+    error: number
+  }
+}
+
 interface AcademicPeriod {
   _id: string
   academicYear: string
@@ -60,6 +81,9 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [systemStatus, setSystemStatus] = useState<SystemStatusResponse | null>(null)
+  const [systemStatusLoading, setSystemStatusLoading] = useState(true)
+  const [systemStatusError, setSystemStatusError] = useState<string | null>(null)
 
   // Fetch admin statistics
   const fetchStats = async () => {
@@ -83,9 +107,31 @@ export default function AdminDashboardPage() {
     }
   }
 
+  const fetchSystemStatus = async () => {
+    try {
+      setSystemStatusLoading(true)
+      setSystemStatusError(null)
+
+      const response = await fetch('/api/admin/system-status')
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch system status')
+      }
+
+      const data = await response.json()
+      setSystemStatus(data)
+    } catch (error) {
+      console.error('Error fetching system status:', error)
+      setSystemStatusError('Không thể tải trạng thái hệ thống')
+    } finally {
+      setSystemStatusLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (user && user.role === 'admin') {
       fetchStats()
+      fetchSystemStatus()
     }
   }, [user])
 
@@ -127,6 +173,20 @@ export default function AdminDashboardPage() {
       description: 'Theo dõi lớp học, giáo viên phụ trách và sĩ số',
       href: '/admin/classrooms',
       color: 'bg-purple-500'
+    },
+    {
+      icon: <MdAssignment size={24} />,
+      title: 'Năm học & học kỳ',
+      description: 'Quản lý chu kỳ vận hành và học kỳ hiện tại',
+      href: '/admin#academic-periods',
+      color: 'bg-orange-500'
+    },
+    {
+      icon: <MdWarning size={24} />,
+      title: 'Trạng thái hệ thống',
+      description: 'Kiểm tra hạ tầng, API và các biến môi trường',
+      href: '/admin#system-status',
+      color: 'bg-red-500'
     }
   ]
 
@@ -272,7 +332,7 @@ export default function AdminDashboardPage() {
                 Học liệu LMS
               </h2>
               <div className="space-y-3 text-sm">
-                <div className="flex justify-between"><span className="text-gray-600">Bài học đã xuất bản</span><span className="font-bold">{stats.content.publishedLessons}/{stats.content.lessons}</span></div>
+               
                 <div className="flex justify-between"><span className="text-gray-600">Tài liệu học tập</span><span className="font-bold">{stats.content.materials}</span></div>
                 <div className="flex justify-between"><span className="text-gray-600">Video bài học</span><span className="font-bold">{stats.content.videos}</span></div>
               </div>
@@ -305,46 +365,94 @@ export default function AdminDashboardPage() {
         )}
 
         {/* System Status */}
-        <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">Trạng thái hệ thống</h2>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700">Database</span>
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${stats ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                <span className={`text-sm ${stats ? 'text-green-600' : 'text-red-600'}`}>
-                  {stats ? 'Hoạt động' : 'Lỗi kết nối'}
-                </span>
-              </div>
+        <div id="system-status" className="bg-white rounded-xl shadow-sm p-6 mb-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold text-gray-800">Trạng thái hệ thống</h2>
+            <button
+              onClick={fetchSystemStatus}
+              disabled={systemStatusLoading}
+              className="flex items-center gap-2 px-3 py-2 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200 disabled:opacity-50 transition"
+              title="Làm mới trạng thái"
+            >
+              <MdDashboard size={16} className={systemStatusLoading ? 'animate-spin' : ''} />
+              {systemStatusLoading ? 'Đang tải...' : 'Làm mới'}
+            </button>
+          </div>
+          {systemStatusLoading ? (
+            <div className="flex justify-center items-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+              <span className="ml-2 text-gray-600">Đang kiểm tra dịch vụ...</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700">API Server</span>
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="text-green-600 text-sm">Hoạt động</span>
-              </div>
+          ) : systemStatusError ? (
+            <div className="text-center py-8">
+              <p className="text-red-600">{systemStatusError}</p>
+              <button
+                onClick={fetchSystemStatus}
+                className="mt-2 text-blue-600 hover:text-blue-800 text-sm"
+              >
+                Thử lại
+              </button>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700">Thống kê</span>
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${loading ? 'bg-yellow-500' : error ? 'bg-red-500' : 'bg-green-500'}`}></div>
-                <span className={`text-sm ${loading ? 'text-yellow-600' : error ? 'text-red-600' : 'text-green-600'}`}>
-                  {loading ? 'Đang tải...' : error ? 'Lỗi' : 'Cập nhật'}
-                </span>
-              </div>
-            </div>
-            {stats && (
-              <div className="flex items-center justify-between">
-                <span className="text-gray-700">Dữ liệu</span>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                  <span className="text-blue-600 text-sm">
-                    {stats.users.total} users, {stats.classrooms.total} classrooms, {stats.content.tests} tests
-                  </span>
+          ) : systemStatus ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-5">
+                <div className="rounded-xl bg-green-50 p-4 border border-green-200">
+                  <div className="text-sm text-green-700">Ổn định</div>
+                  <div className="text-2xl font-bold text-green-600">{systemStatus.summary.healthy}</div>
+                </div>
+                <div className="rounded-xl bg-yellow-50 p-4 border border-yellow-200">
+                  <div className="text-sm text-yellow-700">Cảnh báo</div>
+                  <div className="text-2xl font-bold text-yellow-600">{systemStatus.summary.warning}</div>
+                </div>
+                <div className="rounded-xl bg-red-50 p-4 border border-red-200">
+                  <div className="text-sm text-red-700">Thiếu cấu hình</div>
+                  <div className="text-2xl font-bold text-red-600">{systemStatus.summary.missing}</div>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-4 border border-slate-200">
+                  <div className="text-sm text-slate-700">Lỗi</div>
+                  <div className="text-2xl font-bold text-slate-600">{systemStatus.summary.error}</div>
                 </div>
               </div>
-            )}
-          </div>
+
+              <div className="space-y-3">
+                {systemStatus.services.map((service) => {
+                  const statusClasses = {
+                    healthy: 'bg-green-100 text-green-700 border-green-200',
+                    warning: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+                    missing: 'bg-red-100 text-red-700 border-red-200',
+                    error: 'bg-slate-100 text-slate-700 border-slate-200'
+                  }
+
+                  return (
+                    <div key={service.key} className={`rounded-xl border p-4 ${statusClasses[service.status]}`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                          <div className="font-semibold">{service.label}</div>
+                          <div className="text-sm opacity-80">{service.detail}</div>
+                        </div>
+                        <div className="text-sm font-medium uppercase tracking-wide">
+                          {service.status}
+                        </div>
+                      </div>
+                      {service.value && (
+                        <div className="mt-2 text-xs font-mono opacity-80 break-all">
+                          {service.value}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="mt-4 text-xs text-gray-500">
+                Cập nhật lúc {new Date(systemStatus.checkedAt).toLocaleString('vi-VN')}
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-8 text-gray-500">
+              Không có dữ liệu trạng thái
+            </div>
+          )}
         </div>
 
         {/* Admin Guidelines */}
@@ -356,7 +464,8 @@ export default function AdminDashboardPage() {
             <p>1. <strong>Quản lý tài khoản:</strong> Theo dõi và quản lý tài khoản người dùng</p>
             <p>2. <strong>Ngân hàng câu hỏi:</strong> Kiểm duyệt và quản lý các bộ câu hỏi</p>
             <p>3. <strong>Lớp học và học liệu:</strong> Theo dõi lớp, bài học, tài liệu, video và thông báo</p>
-            <p>4. <strong>Vận hành kiểm tra:</strong> Ưu tiên xử lý bài cần chấm tay, phiên đang làm và tài khoản bất thường</p>
+            <p>4. <strong>Năm học và hệ thống:</strong> Quản lý chu kỳ vận hành, theo dõi API và cấu hình môi trường</p>
+            <p>5. <strong>Vận hành kiểm tra:</strong> Ưu tiên xử lý bài cần chấm tay, phiên đang làm và tài khoản bất thường</p>
           </div>
         </div>
 
@@ -533,7 +642,7 @@ function AcademicPeriodsManager() {
   }
 
   return (
-    <div className="bg-blue-50 rounded-xl p-6 border border-blue-200">
+    <div id="academic-periods" className="bg-blue-50 rounded-xl p-6 border border-blue-200">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-blue-800 flex items-center gap-2">
           <MdBook size={20} />
