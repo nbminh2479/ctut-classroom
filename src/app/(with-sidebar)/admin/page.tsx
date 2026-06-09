@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '@/app/contexts/authContext'
-import { MdDashboard, MdPeople, MdBook, MdExitToApp, MdAdminPanelSettings, MdAssignment, MdStorage } from 'react-icons/md'
+import { MdDashboard, MdPeople, MdBook, MdExitToApp, MdAdminPanelSettings, MdAssignment, MdClass, MdLibraryBooks, MdPlayCircle, MdWarning } from 'react-icons/md'
 import Link from 'next/link'
 import LogoutModal from '@/app/components/auth/logoutModal'
 import GlassModal from '@/app/components/common/GlassModal'
@@ -21,14 +21,27 @@ interface AdminStats {
     teachers: number
     students: number
     total: number
+    inactive: number
   }
   content: {
     tests: number
     questionSets: number
+    lessons: number
+    publishedLessons: number
+    materials: number
+    videos: number
+    announcements: number
+  }
+  classrooms: {
+    total: number
+    active: number
   }
   activity: {
     totalAttempts: number
+    recentAttempts: number
+    activeSessions: number
     activeTests: number
+    testsNeedReview: number
   }
 }
 
@@ -107,6 +120,13 @@ export default function AdminDashboardPage() {
       description: 'Quản lý tất cả bộ câu hỏi trong hệ thống',
       href: '/admin/question-bank',
       color: 'bg-green-500'
+    },
+    {
+      icon: <MdClass size={24} />,
+      title: 'Quản lý lớp học',
+      description: 'Theo dõi lớp học, giáo viên phụ trách và sĩ số',
+      href: '/admin/classrooms',
+      color: 'bg-purple-500'
     }
   ]
 
@@ -136,7 +156,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Menu Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {adminMenuItems.map((item, index) => (
             <Link
               key={index}
@@ -205,6 +225,22 @@ export default function AdminDashboardPage() {
                 <div className="text-3xl font-bold text-orange-600">{stats.content.questionSets}</div>
                 <div className="text-gray-600 text-sm">Bộ câu hỏi</div>
               </div>
+              <div className="text-center">
+                <div className="text-3xl font-bold text-indigo-600">{stats.classrooms.total}</div>
+                <div className="text-gray-600 text-sm">Lớp học</div>
+              </div>
+              <div className="text-center">
+                <div className="text-3xl font-bold text-teal-600">{stats.content.lessons}</div>
+                <div className="text-gray-600 text-sm">Bài học</div>
+              </div>
+              <div className="text-center">
+                <div className="text-3xl font-bold text-rose-600">{stats.activity.totalAttempts}</div>
+                <div className="text-gray-600 text-sm">Lượt làm bài</div>
+              </div>
+              <div className="text-center">
+                <div className="text-3xl font-bold text-red-600">{stats.users.inactive}</div>
+                <div className="text-gray-600 text-sm">Tài khoản cần xử lý</div>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -227,6 +263,46 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </div>
+
+        {stats && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <MdLibraryBooks className="text-teal-600" />
+                Học liệu LMS
+              </h2>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between"><span className="text-gray-600">Bài học đã xuất bản</span><span className="font-bold">{stats.content.publishedLessons}/{stats.content.lessons}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Tài liệu học tập</span><span className="font-bold">{stats.content.materials}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Video bài học</span><span className="font-bold">{stats.content.videos}</span></div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <MdPlayCircle className="text-blue-600" />
+                Hoạt động học tập
+              </h2>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between"><span className="text-gray-600">Lớp đang hoạt động</span><span className="font-bold">{stats.classrooms.active}/{stats.classrooms.total}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Bài kiểm tra đang mở</span><span className="font-bold">{stats.activity.activeTests}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Phiên làm bài đang chạy</span><span className="font-bold">{stats.activity.activeSessions}</span></div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <MdWarning className="text-orange-600" />
+                Việc cần xử lý
+              </h2>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between"><span className="text-gray-600">Tài khoản tạm khóa/chưa kích hoạt</span><span className="font-bold text-red-600">{stats.users.inactive}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Bài cần chấm tay</span><span className="font-bold text-orange-600">{stats.activity.testsNeedReview}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Lượt làm 7 ngày gần đây</span><span className="font-bold text-green-600">{stats.activity.recentAttempts}</span></div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* System Status */}
         <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
@@ -263,7 +339,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                   <span className="text-blue-600 text-sm">
-                    {stats.users.total} users, {stats.content.tests} tests
+                    {stats.users.total} users, {stats.classrooms.total} classrooms, {stats.content.tests} tests
                   </span>
                 </div>
               </div>
@@ -279,6 +355,8 @@ export default function AdminDashboardPage() {
           <div className="text-red-700 text-sm space-y-2">
             <p>1. <strong>Quản lý tài khoản:</strong> Theo dõi và quản lý tài khoản người dùng</p>
             <p>2. <strong>Ngân hàng câu hỏi:</strong> Kiểm duyệt và quản lý các bộ câu hỏi</p>
+            <p>3. <strong>Lớp học và học liệu:</strong> Theo dõi lớp, bài học, tài liệu, video và thông báo</p>
+            <p>4. <strong>Vận hành kiểm tra:</strong> Ưu tiên xử lý bài cần chấm tay, phiên đang làm và tài khoản bất thường</p>
           </div>
         </div>
 

@@ -79,6 +79,41 @@ function parseSuggestedQuestions(text: string): string[] {
   return questions.slice(0, 3)
 }
 
+async function buildRecentConversationContext(
+  db: any,
+  classroomId: string,
+  lessonId: string | null,
+  senderId: string
+): Promise<string> {
+  const filter: any = {
+    classroomId,
+    $or: [
+      { senderId },
+      { senderRole: 'ai', originalSenderId: senderId }
+    ]
+  }
+
+  if (lessonId) {
+    filter.lessonId = lessonId
+  }
+
+  const messages = await db.collection('chat_messages')
+    .find(filter, { projection: { senderRole: 1, message: 1, timestamp: 1 } })
+    .sort({ timestamp: -1 })
+    .limit(8)
+    .toArray()
+
+  if (messages.length === 0) return ''
+
+  return messages
+    .reverse()
+    .map((message: any) => {
+      const role = message.senderRole === 'ai' ? 'AI' : 'Học sinh'
+      return `${role}: ${String(message.message || '').slice(0, 1200)}`
+    })
+    .join('\n')
+}
+
 // Helper to initiate streaming with fallback models + retry on 429
 async function startStreamWithFallback(
   prompt: string,
@@ -172,6 +207,13 @@ export async function POST(request: NextRequest) {
         .find(materialFilter, { projection: { _id: 1, title: 1, fileName: 1 } })
         .toArray()
 
+      const recentConversationContext = await buildRecentConversationContext(
+        db,
+        classroomId,
+        lessonId || null,
+        senderId
+      )
+
       // Define our models fallback list: Primary (2.5-flash), Back-up (3.5-flash, 2.5-pro)
       const modelList = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-pro']
 
@@ -193,6 +235,9 @@ KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 Câu hỏi của học sinh:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
+
+Lịch sử hội thoại gần đây của học sinh này:
+${recentConversationContext || 'Chưa có ngữ cảnh trước đó.'}
 
 Định dạng câu trả lời:
 Hãy trả lời rõ ràng, dễ hiểu dưới định dạng Markdown. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện. Ngắn gọn và súc tích. Hãy nhắc giáo viên tải tài liệu học tập lên lớp.
@@ -305,6 +350,9 @@ ${context_text}
 Câu hỏi của học sinh:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
+
+Lịch sử hội thoại gần đây của học sinh này:
+${recentConversationContext || 'Chưa có ngữ cảnh trước đó.'}
 
 Định dạng câu trả lời:
 Hãy trả lời dưới định dạng Markdown. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện, ngắn gọn và súc tích. Kết thúc bằng một câu hỏi gợi mở để học sinh suy nghĩ thêm.

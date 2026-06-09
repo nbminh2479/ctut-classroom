@@ -4,42 +4,86 @@ import { connectDB } from '@/lib/mongodb'
 export async function GET(request: NextRequest) {
   try {
     const db = await connectDB()
-    
-    // Đếm số lượng giáo viên
-    const teacherCount = await db.collection('user').countDocuments({ role: 'teacher' })
-    
-    // Đếm số lượng học sinh
-    const studentCount = await db.collection('user').countDocuments({ role: 'student' })
-    
-    // Đếm số lượng bài kiểm tra
-    const testCount = await db.collection('test').countDocuments()
-    
-    // Đếm số lượng bộ câu hỏi
-    const questionSetCount = await db.collection('questionSet').countDocuments()
-    
-    // Đếm số lượng lần làm bài (attempts)
-    const attemptCount = await db.collection('testAttempt').countDocuments({ status: 'completed' })
-    
-    // Lấy thống kê chi tiết hơn
+    const now = new Date()
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+
+    const [
+      teacherCount,
+      studentCount,
+      inactiveUsers,
+      testCount,
+      questionSetCount,
+      classroomCount,
+      activeClassroomCount,
+      lessonCount,
+      publishedLessonCount,
+      materialCount,
+      videoCount,
+      announcementCount,
+      attemptCount,
+      recentAttemptCount,
+      activeSessionCount,
+      testsNeedReview,
+      activeTests
+    ] = await Promise.all([
+      db.collection('user').countDocuments({ role: 'teacher' }),
+      db.collection('user').countDocuments({ role: 'student' }),
+      db.collection('user').countDocuments({
+        role: { $ne: 'admin' },
+        $or: [{ isActive: false }, { isActive: { $exists: false } }, { isActive: null }]
+      }),
+      db.collection('test').countDocuments(),
+      db.collection('questionSet').countDocuments(),
+      db.collection('classrooms').countDocuments(),
+      db.collection('classrooms').countDocuments({ isActive: true }),
+      db.collection('lessons').countDocuments(),
+      db.collection('lessons').countDocuments({ isPublished: true }),
+      db.collection('lesson_materials').countDocuments(),
+      db.collection('lesson_videos').countDocuments(),
+      db.collection('announcements').countDocuments(),
+      db.collection('testAttempt').countDocuments({
+        $or: [{ status: 'completed' }, { isSubmitted: true }, { score: { $exists: true } }]
+      }),
+      db.collection('testAttempt').countDocuments({
+        $or: [{ submitTime: { $gte: sevenDaysAgo } }, { updatedAt: { $gte: sevenDaysAgo } }, { createdAt: { $gte: sevenDaysAgo } }]
+      }),
+      db.collection('test_restore').countDocuments({ status: { $in: ['ACTIVE', 'PAUSED'] } }),
+      db.collection('testAttempt').countDocuments({ needsManualGrading: true }),
+      db.collection('test').countDocuments({
+        $or: [
+          { endDate: { $exists: false } },
+          { endDate: null },
+          { endDate: { $gt: now } }
+        ]
+      })
+    ])
+
     const stats = {
       users: {
         teachers: teacherCount,
         students: studentCount,
-        total: teacherCount + studentCount
+        total: teacherCount + studentCount,
+        inactive: inactiveUsers
       },
       content: {
         tests: testCount,
-        questionSets: questionSetCount
+        questionSets: questionSetCount,
+        lessons: lessonCount,
+        publishedLessons: publishedLessonCount,
+        materials: materialCount,
+        videos: videoCount,
+        announcements: announcementCount
+      },
+      classrooms: {
+        total: classroomCount,
+        active: activeClassroomCount
       },
       activity: {
         totalAttempts: attemptCount,
-        activeTests: await db.collection('test').countDocuments({ 
-          $or: [
-            { endDate: { $exists: false } },
-            { endDate: null },
-            { endDate: { $gt: new Date() } }
-          ]
-        })
+        recentAttempts: recentAttemptCount,
+        activeSessions: activeSessionCount,
+        activeTests,
+        testsNeedReview
       }
     }
     

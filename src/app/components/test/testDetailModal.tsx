@@ -17,6 +17,18 @@ interface TestAttempt {
   violations: string[]
   ipAddress?: string
   userAgent?: string
+  answerReview?: AnswerReviewItem[]
+}
+
+interface AnswerReviewItem {
+  questionIndex: number
+  questionText: string
+  questionType: string
+  options: any[]
+  studentAnswer: any
+  correctAnswer: any
+  isCorrect?: boolean
+  partialScore?: number
 }
 
 // Component riêng cho mỗi học sinh để tránh hook violation
@@ -34,6 +46,7 @@ interface StudentCardProps {
 
 function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusColor, getStatusText }: StudentCardProps) {
   const [showAllAttempts, setShowAllAttempts] = useState(false)
+  const [expandedAnswers, setExpandedAnswers] = useState<{ [attemptId: string]: boolean }>({})
 
   const scores = student.attempts
     .filter(a => a.score !== undefined)
@@ -51,6 +64,88 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
   // Check if has essay questions and scores not published
   const hasEssay = (latestAttempt as any)?.hasEssayQuestions
   const scoresPublished = (latestAttempt as any)?.scoresPublished
+
+  const formatAnswerValue = (value: any): string => {
+    if (value === null || value === undefined || value === '') return 'Chưa trả lời'
+    if (Array.isArray(value)) return value.map(item => formatAnswerValue(item)).join(', ')
+    if (typeof value === 'object') {
+      if ('text' in value) return formatAnswerValue(value.text)
+      if ('selectedAnswer' in value) return formatAnswerValue(value.selectedAnswer)
+      return Object.values(value).map(item => formatAnswerValue(item)).join(', ')
+    }
+    return String(value).replace(/<img[^>]*>/g, '[Hình ảnh]')
+  }
+
+  const renderAnswerReview = (attempt: TestAttempt) => {
+    const answerReview = attempt.answerReview || []
+
+    return (
+      <div className="mt-4">
+        <button
+          onClick={() => setExpandedAnswers(prev => ({ ...prev, [attempt.id]: !prev[attempt.id] }))}
+          className="px-3 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold"
+        >
+          {expandedAnswers[attempt.id] ? 'Ẩn câu trả lời' : `Xem câu trả lời (${answerReview.length || testTotalQuestions} câu)`}
+        </button>
+
+        {expandedAnswers[attempt.id] && (
+          <div className="mt-3 space-y-3">
+            {answerReview.length === 0 ? (
+              <div className="bg-white border border-gray-200 rounded-lg p-3 text-sm text-gray-500">
+                Chưa có dữ liệu câu hỏi và đáp án cho lần làm này.
+              </div>
+            ) : (
+              answerReview.map((item) => {
+                const studentAnswer = formatAnswerValue(item.studentAnswer)
+                const correctAnswer = formatAnswerValue(item.correctAnswer)
+                const statusClass = item.isCorrect === true
+                  ? 'bg-green-50 border-green-200 text-green-700'
+                  : item.isCorrect === false
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : 'bg-gray-50 border-gray-200 text-gray-600'
+
+                return (
+                  <div key={item.questionIndex} className="bg-white border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="flex-1">
+                        <div className="text-xs font-semibold text-blue-700 mb-1">
+                          Câu {item.questionIndex + 1} · {item.questionType}
+                        </div>
+                        <div
+                          className="text-sm font-medium text-gray-800 leading-relaxed"
+                          dangerouslySetInnerHTML={{ __html: item.questionText || '' }}
+                        />
+                      </div>
+                      <span className={`px-2 py-1 rounded-full border text-xs font-semibold whitespace-nowrap ${statusClass}`}>
+                        {item.isCorrect === true ? 'Đúng' : item.isCorrect === false ? 'Sai' : 'Chưa chấm'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                      <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                        <div className="text-xs font-semibold text-blue-700 mb-1">Học sinh chọn</div>
+                        <div className="text-gray-800 whitespace-pre-wrap">{studentAnswer}</div>
+                      </div>
+                      <div className="bg-green-50 border border-green-100 rounded-lg p-3">
+                        <div className="text-xs font-semibold text-green-700 mb-1">Đáp án đúng</div>
+                        <div className="text-gray-800 whitespace-pre-wrap">{correctAnswer}</div>
+                      </div>
+                    </div>
+
+                    {item.options && item.options.length > 0 && (
+                      <div className="mt-3 text-xs text-gray-500">
+                        Các lựa chọn: {item.options.map(option => formatAnswerValue(option)).join(' | ')}
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="bg-white border-2 border-gray-200 rounded-xl overflow-hidden">
@@ -151,6 +246,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
             </div>
           </div>
         </div>
+        {renderAnswerReview(latestAttempt)}
       </div>
 
       {/* Previous Attempts - Collapsible */}
@@ -198,6 +294,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                     )}
                   </div>
                 </div>
+                {renderAnswerReview(attempt)}
               </div>
             )
           })}

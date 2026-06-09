@@ -107,6 +107,40 @@ export async function GET(
 
     
 
+    const getAttemptAnswer = (attempt: any, index: number) => {
+      const answers = attempt.answers || {}
+
+      if (Array.isArray(answers)) {
+        const answerEntry = answers[index]
+        if (answerEntry && typeof answerEntry === 'object' && 'selectedAnswer' in answerEntry) {
+          return answerEntry.originalAnswer ?? answerEntry.selectedAnswer
+        }
+        return answerEntry
+      }
+
+      return answers[index] ?? answers[String(index)]
+    }
+
+    const buildAnswerReview = (attempt: any) => {
+      const questions = attempt.shuffledQuestions || attempt.questions || []
+      const detailedResults = Array.isArray(attempt.detailedResults) ? attempt.detailedResults : []
+
+      return questions.map((question: any, index: number) => {
+        const result = detailedResults.find((item: any) => item.questionIndex === index)
+
+        return {
+          questionIndex: index,
+          questionText: question.questionText || question.question || `Câu ${index + 1}`,
+          questionType: question.type || question.questionType || '1A',
+          options: question.answers || question.answer || [],
+          studentAnswer: getAttemptAnswer(attempt, index) ?? null,
+          correctAnswer: question.correctAnswer ?? null,
+          isCorrect: typeof result?.isCorrect === 'boolean' ? result.isCorrect : undefined,
+          partialScore: typeof result?.partialScore === 'number' ? result.partialScore : undefined
+        }
+      })
+    }
+
     // Lấy TẤT CẢ attempts (không nhóm theo student)
     console.log('Returning all attempts for each student')
 
@@ -126,7 +160,8 @@ export async function GET(
       ipAddress: attempt.ipAddress,
       userAgent: attempt.userAgent,
       hasEssayQuestions: attempt.hasEssayQuestions || false,
-      scoresPublished: test.scoresPublished || false
+      scoresPublished: test.scoresPublished || false,
+      answerReview: buildAnswerReview(attempt)
     }))
 
     // Đếm số học sinh duy nhất (để thống kê chính xác)
