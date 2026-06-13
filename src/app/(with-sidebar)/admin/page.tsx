@@ -268,7 +268,7 @@ export default function AdminDashboardPage() {
               </button>
             </div>
           ) : stats ? (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               <div className="text-center">
                 <div className="text-3xl font-bold text-blue-600">{stats.users.teachers}</div>
                 <div className="text-gray-600 text-sm">Tổng số giáo viên</div>
@@ -303,7 +303,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               <div className="text-center">
                 <div className="text-3xl font-bold text-blue-600">0</div>
                 <div className="text-gray-600 text-sm">Tổng số giáo viên</div>
@@ -395,7 +395,7 @@ export default function AdminDashboardPage() {
             </div>
           ) : systemStatus ? (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
                 <div className="rounded-xl bg-green-50 p-4 border border-green-200">
                   <div className="text-sm text-green-700">Ổn định</div>
                   <div className="text-2xl font-bold text-green-600">{systemStatus.summary.healthy}</div>

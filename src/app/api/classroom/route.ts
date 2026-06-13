@@ -16,17 +16,51 @@ export async function GET(request: NextRequest) {
       query = { teacherId }
     }
 
+    const includeStats = searchParams.get('includeStats') === 'true'
+
     const classrooms = await classroomsCollection
       .find(query)
       .sort({ createdAt: -1 })
       .toArray()
 
-    return NextResponse.json({
-      classrooms: classrooms.map(classroom => ({
-        ...classroom,
-        _id: classroom._id.toString(),
-        students: classroom.students || [] // Ensure students array exists
+    let resultClassrooms = classrooms.map(classroom => ({
+      ...classroom,
+      _id: classroom._id.toString(),
+      students: classroom.students || [] // Ensure students array exists
+    }))
+
+    if (includeStats) {
+      const lessonsCollection = db.collection('lessons')
+      const testsCollection = db.collection('tests')
+
+      resultClassrooms = await Promise.all(resultClassrooms.map(async (classroom) => {
+        try {
+          // Both string and ObjectId formats are checked just in case
+          const lessonCount = await lessonsCollection.countDocuments({
+            $or: [{ classroomId: classroom._id }, { classroomId: new ObjectId(classroom._id) }]
+          })
+          const testCount = await testsCollection.countDocuments({
+            $or: [{ classroomId: classroom._id }, { classroomId: new ObjectId(classroom._id) }]
+          })
+          return {
+            ...classroom,
+            lessonCount,
+            testCount,
+            studentCount: classroom.students?.length || 0
+          }
+        } catch (err) {
+          return {
+            ...classroom,
+            lessonCount: 0,
+            testCount: 0,
+            studentCount: classroom.students?.length || 0
+          }
+        }
       }))
+    }
+
+    return NextResponse.json({
+      classrooms: resultClassrooms
     })
   } catch (error) {
     console.error('Error fetching classrooms:', error)

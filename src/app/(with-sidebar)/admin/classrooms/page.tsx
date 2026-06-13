@@ -41,7 +41,7 @@ export default function AdminClassroomsPage() {
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
-  const [classroomsPerPage] = useState(9)
+  const [classroomsPerPage] = useState(6)
 
   // Modal states
   const [showDetailModal, setShowDetailModal] = useState(false)
@@ -69,7 +69,7 @@ export default function AdminClassroomsPage() {
       setLoading(true)
       setError(null)
 
-      const response = await fetch('/api/classroom')
+      const response = await fetch('/api/classroom?includeStats=true')
 
       if (!response.ok) {
         throw new Error('Failed to fetch classrooms')
@@ -79,46 +79,7 @@ export default function AdminClassroomsPage() {
       // API returns { classrooms: [...] }
       const classroomsList = data.classrooms || data
 
-      // Get additional stats for each classroom
-      const classroomsWithStats = await Promise.all(
-        (Array.isArray(classroomsList) ? classroomsList : []).map(async (classroom: any) => {
-          // Count students
-          const studentCount = classroom.students?.length || 0
-
-          // Count lessons
-          let lessonCount = 0
-          try {
-            const lessonsRes = await fetch(`/api/lesson?classroomId=${classroom._id}`)
-            if (lessonsRes.ok) {
-              const lessonsData = await lessonsRes.json()
-              lessonCount = Array.isArray(lessonsData) ? lessonsData.length : 0
-            }
-          } catch (err) {
-            console.error('Error fetching lessons:', err)
-          }
-
-          // Count tests
-          let testCount = 0
-          try {
-            const testsRes = await fetch(`/api/test?classroomId=${classroom._id}`)
-            if (testsRes.ok) {
-              const testsData = await testsRes.json()
-              testCount = Array.isArray(testsData) ? testsData.length : 0
-            }
-          } catch (err) {
-            console.error('Error fetching tests:', err)
-          }
-
-          return {
-            ...classroom,
-            studentCount,
-            lessonCount,
-            testCount
-          }
-        })
-      )
-
-      setClassrooms(classroomsWithStats)
+      setClassrooms(Array.isArray(classroomsList) ? classroomsList : [])
     } catch (error) {
       console.error('Error fetching classrooms:', error)
       setError('Không thể tải danh sách lớp học')
@@ -381,7 +342,7 @@ export default function AdminClassroomsPage() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
             <div className="text-2xl font-bold text-blue-600">
               {classrooms.length}

@@ -55,7 +55,7 @@ export default function AdminQuestionBankPage() {
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
-  const [setsPerPage] = useState(8) // 8 bộ câu hỏi mỗi trang
+  const [setsPerPage] = useState(6) // 6 bộ câu hỏi mỗi trang
 
   // Modal states
   const [showQuestionSetModal, setShowQuestionSetModal] = useState(false)
@@ -679,7 +679,7 @@ export default function AdminQuestionBankPage() {
         </div>
 
         {/* Stats Summary */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 md:gap-4">
           <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
             <div className="text-2xl font-bold text-blue-600">
               {questionSets.length}
