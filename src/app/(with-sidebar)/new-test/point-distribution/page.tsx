@@ -10,7 +10,7 @@ function PointDistributionContent() {
   const searchParams = useSearchParams()
   const [questions, setQuestions] = useState<Question[]>([])
   const [multipleChoicePoint, setMultipleChoicePoint] = useState<string>('0.25')
-  const [writingFormPoints, setWritingFormPoints] = useState<{ [key: number]: number }>({})
+  const [writingFormPoints, setWritingFormPoints] = useState<{ [key: number]: string }>({})
   const [totalPoints, setTotalPoints] = useState(10)
   const [currentTotal, setCurrentTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
@@ -23,10 +23,10 @@ function PointDistributionContent() {
       setQuestions(parsed)
 
       // Initialize writing/form points
-      const initialWritingPoints: { [key: number]: number } = {}
+      const initialWritingPoints: { [key: number]: string } = {}
       parsed.forEach((q: Question, index: number) => {
         if (q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM') {
-          initialWritingPoints[index] = 1.0
+          initialWritingPoints[index] = '1.00'
         }
       })
       setWritingFormPoints(initialWritingPoints)
@@ -48,8 +48,10 @@ function PointDistributionContent() {
   // Calculate current total whenever points change
   useEffect(() => {
     const mcTotal = multipleChoiceQuestions.length * parseFloat(multipleChoicePoint || '0')
-    const wfTotal = Object.values(writingFormPoints).reduce((sum, p) => sum + p, 0)
-    setCurrentTotal(mcTotal + wfTotal)
+    const wfTotal = Object.values(writingFormPoints).reduce((sum, p) => sum + parseFloat(p || '0'), 0)
+    // Avoid floating point errors
+    const total = Math.round((mcTotal + wfTotal) * 100) / 100
+    setCurrentTotal(total)
   }, [multipleChoicePoint, writingFormPoints, multipleChoiceQuestions.length])
 
   // Auto-distribute points
@@ -66,17 +68,28 @@ function PointDistributionContent() {
     } else {
       // Has writing questions - MC gets smaller points, Writing gets larger
       const mcPointsTotal = Math.min(totalPoints * 0.6, mcCount * 0.25)
-      const wfPointsTotal = totalPoints - mcPointsTotal
+      const pointPerMC = mcCount > 0 ? (mcPointsTotal / mcCount) : 0
+      
+      const roundedPointPerMC = Math.round(pointPerMC * 100) / 100
+      setMultipleChoicePoint(roundedPointPerMC.toFixed(2))
 
-      const pointPerMC = mcCount > 0 ? mcPointsTotal / mcCount : 0
-      const pointPerWF = wfCount > 0 ? wfPointsTotal / wfCount : 0
+      const remainingForWF = totalPoints - (roundedPointPerMC * mcCount)
+      const pointPerWF = wfCount > 0 ? (remainingForWF / wfCount) : 0
+      const roundedPointPerWF = Math.floor(pointPerWF * 100) / 100
+      
+      let leftover = remainingForWF - (roundedPointPerWF * wfCount)
+      leftover = Math.round(leftover * 100) / 100
 
-      setMultipleChoicePoint(pointPerMC.toFixed(2))
-
-      const newWFPoints: { [key: number]: number } = {}
+      const newWFPoints: { [key: number]: string } = {}
+      let wfProcessed = 0
       questions.forEach((q, index) => {
         if (q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM') {
-          newWFPoints[index] = parseFloat(pointPerWF.toFixed(2))
+          wfProcessed++
+          let pts = roundedPointPerWF
+          if (wfProcessed === wfCount) {
+             pts += leftover
+          }
+          newWFPoints[index] = pts.toFixed(2)
         }
       })
       setWritingFormPoints(newWFPoints)
@@ -84,10 +97,9 @@ function PointDistributionContent() {
   }
 
   const handleWritingPointChange = (index: number, value: string) => {
-    const numValue = parseFloat(value) || 0
     setWritingFormPoints(prev => ({
       ...prev,
-      [index]: parseFloat(numValue.toFixed(2))
+      [index]: value
     }))
   }
 
@@ -102,9 +114,9 @@ function PointDistributionContent() {
     // Assign points to questions
     const questionsWithPoints = questions.map((q, index) => {
       if (q.type?.toUpperCase() === 'WRITING' || q.type?.toUpperCase() === 'FORM') {
-        return { ...q, points: writingFormPoints[index] || 0 }
+        return { ...q, points: parseFloat(writingFormPoints[index] || '0') }
       } else {
-        return { ...q, points: parseFloat(multipleChoicePoint) }
+        return { ...q, points: parseFloat(multipleChoicePoint || '0') }
       }
     })
 
@@ -258,7 +270,7 @@ function PointDistributionContent() {
                         onChange={(e) => {
                           const value = e.target.value
                           if (value === '') {
-                            setMultipleChoicePoint('0')
+                            setMultipleChoicePoint('')
                             return
                           }
                           const cleanValue = value.replace(',', '.')
@@ -359,15 +371,12 @@ function PointDistributionContent() {
                                   onChange={(e) => {
                                     const value = e.target.value
                                     if (value === '') {
-                                      handleWritingPointChange(index, '0')
+                                      handleWritingPointChange(index, '')
                                       return
                                     }
                                     const cleanValue = value.replace(',', '.')
                                     if (/^\d*\.?\d*$/.test(cleanValue)) {
-                                      setWritingFormPoints(prev => ({
-                                        ...prev,
-                                        [index]: parseFloat(cleanValue) || 0
-                                      }))
+                                      handleWritingPointChange(index, cleanValue)
                                     }
                                   }}
                                   onBlur={(e) => {

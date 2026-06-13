@@ -10,7 +10,6 @@ export function middleware(request: NextRequest) {
     '/profile', 
     '/test-management', 
     '/question-set', 
-    '/take-test', 
     '/test-history',
     '/create-test',
     '/admin',
@@ -35,7 +34,7 @@ export function middleware(request: NextRequest) {
   )
 
   // Routes chỉ dành cho học sinh
-  const studentOnlyRoutes = ['/take-test', '/test-history', '/exam-schedule']
+  const studentOnlyRoutes = ['/test-history', '/exam-schedule']
   const isStudentOnlyRoute = studentOnlyRoutes.some(route => 
     request.nextUrl.pathname.startsWith(route)
   )
@@ -106,7 +105,6 @@ export const config = {
     '/test-management/:path*',
     '/question-set/:path*',
     '/create-test/:path*',
-    '/take-test/:path*',
     '/test-history/:path*',
     '/admin/:path*',
     '/online-classroom/:path*',

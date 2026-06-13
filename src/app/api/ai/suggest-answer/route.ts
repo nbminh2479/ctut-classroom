@@ -233,13 +233,26 @@ export async function POST(request: NextRequest) {
         }
       } catch (parseError) {
         console.error('Failed to parse AI response:', content)
+        
+        let fallbackReason = content;
+        if (!content || content.trim() === '' || content === '{}') {
+          fallbackReason = `Sai - Học sinh chưa nhập đáp án hợp lệ hoặc AI không thể xử lý. Đáp án mẫu là: ${answerList}`;
+        } else if (content.length > 300) {
+          fallbackReason = content.substring(0, 300) + '...';
+        }
+
         // Fallback response
         aiResponse = {
           matchPercentage: 0,
-          reason: 'Không thể phân tích đáp án',
+          reason: fallbackReason,
           suggestion: 'none',
           suggestedScore: '0%'
         }
+      }
+
+      // Đảm bảo aiResponse luôn có thuộc tính reason
+      if (!aiResponse.reason) {
+        aiResponse.reason = `Sai - Không có phân tích cụ thể. Đáp án mẫu là: ${answerList}`;
       }
     } catch (fetchError) {
       console.error('Error calling Gemini API:', fetchError)

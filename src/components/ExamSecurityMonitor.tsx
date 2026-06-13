@@ -507,26 +507,23 @@ export default function ExamSecurityMonitor({
       if (e.key === 'PrintScreen' || e.keyCode === 44) {
         e.preventDefault()
         console.log('📸 Screenshot attempt detected (Print Screen)')
-        setShowScreenshotWarning(true)
-
-        // Auto-close warning after 3 seconds
-        setTimeout(() => {
-          setShowScreenshotWarning(false)
-        }, 3000)
-
+        handleScreenshotViolation()
         return false
       }
 
-      // Windows Snipping Tool shortcuts
+      // Windows Snipping Tool shortcuts (Win+Shift+S)
       if ((e.key === 's' || e.key === 'S') && e.shiftKey && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         console.log('📸 Screenshot attempt detected (Win+Shift+S)')
-        setShowScreenshotWarning(true)
+        handleScreenshotViolation()
+        return false
+      }
 
-        setTimeout(() => {
-          setShowScreenshotWarning(false)
-        }, 3000)
-
+      // MacOS Screenshot shortcuts (Cmd+Shift+3,4,5)
+      if (e.metaKey && e.shiftKey && (e.key === '3' || e.key === '4' || e.key === '5')) {
+        e.preventDefault()
+        console.log('📸 Screenshot attempt detected (Mac)')
+        handleScreenshotViolation()
         return false
       }
     }
@@ -534,6 +531,8 @@ export default function ExamSecurityMonitor({
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'PrintScreen' || e.keyCode === 44) {
         e.preventDefault()
+        console.log('📸 Screenshot attempt detected (Print Screen - KeyUp)')
+        handleScreenshotViolation()
         return false
       }
     }

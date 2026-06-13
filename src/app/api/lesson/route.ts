@@ -25,27 +25,35 @@ export async function GET(request: NextRequest) {
       .sort({ order: 1, createdAt: 1 })
       .toArray()
 
-    // Fetch materials for each lesson
-    const lessonsWithMaterials = await Promise.all(
-      lessons.map(async (lesson) => {
-        const materials = await materialsCollection
-          .find({ 
-            lessonId: lesson._id.toString(),
-            isProcessed: true 
-          })
-          .sort({ uploadedAt: -1 })
-          .toArray()
-
-        return {
-          ...lesson,
-          _id: lesson._id.toString(),
-          materials: materials.map(material => ({
-            ...material,
-            _id: material._id.toString()
-          }))
-        }
+    // Fetch materials for all lessons at once efficiently
+    const lessonIds = lessons.map(l => l._id.toString())
+    
+    const allMaterials = await materialsCollection
+      .find({ 
+        lessonId: { $in: lessonIds },
+        isProcessed: true 
       })
-    )
+      .sort({ uploadedAt: -1 })
+      .toArray()
+      
+    // Group materials by lessonId
+    const materialsByLesson = allMaterials.reduce((acc: any, material) => {
+      const lid = material.lessonId
+      if (!acc[lid]) acc[lid] = []
+      acc[lid].push({
+        ...material,
+        _id: material._id.toString()
+      })
+      return acc
+    }, {})
+
+    const lessonsWithMaterials = lessons.map((lesson) => {
+      return {
+        ...lesson,
+        _id: lesson._id.toString(),
+        materials: materialsByLesson[lesson._id.toString()] || []
+      }
+    })
 
     return NextResponse.json({
       lessons: lessonsWithMaterials

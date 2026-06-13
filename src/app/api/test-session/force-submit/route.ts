@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
     shuffledQuestions.forEach((question: any, index: number) => {
       const questionType = question.type?.toUpperCase() || '1A'
 
-      if (questionType === 'WRITING') {
+      if (questionType === 'WRITING' || questionType === 'FORM') {
         hasEssayQuestions = true
       } else {
         totalAutoGradable++

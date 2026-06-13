@@ -163,23 +163,31 @@ export async function GET(request: NextRequest) {
     // Get question sets
     const questionSets = await questionSetsCollection.find(filter, findOptions).toArray()
 
-    // Populate teacher information
-    const questionSetsWithTeacher = await Promise.all(
-      questionSets.map(async (set) => {
-        const teacher = await usersCollection.findOne({
-          _id: new ObjectId(set.teacherId)
-        })
-
-        return {
-          ...set,
-          // For list view, don't include questions at all - just metadata
-          // Only include questions if specifically requested, and process them for display
-          questions: metadataOnly ? [] : processQuestionsForDisplay(set.questions || []),
-          totalQuestions: set.totalQuestions || (Array.isArray(set.questions) ? set.questions.length : 0),
-          teacherName: teacher?.fullName || 'Unknown Teacher'
-        }
+    // Fetch all unique teacher IDs efficiently
+    const teacherIds = [...new Set(questionSets.map(set => set.teacherId))]
+      .filter(id => id)
+      .map(id => {
+        try { return new ObjectId(id) } catch(e) { return null }
       })
-    )
+      .filter(id => id !== null)
+
+    const teachers = await usersCollection.find({ _id: { $in: teacherIds } }).toArray()
+    const teacherMap = teachers.reduce((acc: any, t) => {
+       acc[t._id.toString()] = t.fullName
+       return acc
+    }, {})
+
+    // Populate teacher information without N+1 queries
+    const questionSetsWithTeacher = questionSets.map((set) => {
+      return {
+        ...set,
+        // For list view, don't include questions at all - just metadata
+        // Only include questions if specifically requested, and process them for display
+        questions: metadataOnly ? [] : processQuestionsForDisplay(set.questions || []),
+        totalQuestions: set.totalQuestions || (Array.isArray(set.questions) ? set.questions.length : 0),
+        teacherName: teacherMap[set.teacherId] || 'Unknown Teacher'
+      }
+    })
 
     return NextResponse.json(questionSetsWithTeacher, { status: 200 })
 

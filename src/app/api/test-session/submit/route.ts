@@ -392,9 +392,10 @@ export async function POST(request: NextRequest) {
     const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100 * 100) / 100 : 0
 
     // 🔍 Check if test has essay questions
-    const hasEssayQuestions = session.shuffledQuestions.some((q: any) =>
-      (q.type || '1A').toUpperCase() === 'WRITING'
-    )
+    const hasEssayQuestions = session.shuffledQuestions.some((q: any) => {
+      const type = (q.type || '1A').toUpperCase()
+      return type === 'WRITING' || type === 'FORM'
+    })
 
     // 5. Tính thời gian làm bài
     // *** FIX: Tính dựa trên thời gian thực tế từ startTime đến currentTime ***
