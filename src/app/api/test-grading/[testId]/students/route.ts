@@ -161,6 +161,7 @@ export async function GET(
         attemptId: attempt._id.toString(),
         studentName,
         totalAnswered,
+        totalQuestions: questionsList.length,
         autoScore: autoScore.toFixed(2),
         totalScore: totalScore.toFixed(2),
         timeSpent: attempt.timeSpent || 0,

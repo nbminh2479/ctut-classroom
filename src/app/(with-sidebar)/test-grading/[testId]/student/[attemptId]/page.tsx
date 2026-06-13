@@ -31,6 +31,8 @@ interface StudentSubmission {
   totalQuestions: number
   autoGradedScore: number
   manualGradedScore: number
+  totalRawScore?: number
+  maxRawScore?: number
   totalScore: number
   timeSpent?: number
   questions: QuestionAnswer[]
@@ -139,7 +141,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
 
       if (response.ok) {
         const result = await response.json()
-        setModalMessage(`Đã lưu điểm thành công! Tổng điểm: ${result.totalScore?.toFixed(2) || calculateTotalScore().toFixed(2)}/10`)
+        setModalMessage(`Đã lưu điểm thành công! Tổng điểm chính thức: ${result.totalScore?.toFixed(2) || calculateTotalScore().toFixed(2)}/10`)
         setShowSuccessModal(true)
         // Auto redirect after modal closes
         setTimeout(() => {
@@ -160,16 +162,18 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   const calculateTotalScore = () => {
     if (!submission) return 0
 
-    let total = submission.autoGradedScore
+    let totalRaw = submission.autoGradedScore || 0
+    const maxRawScore = submission.maxRawScore || 10 // Fallback to 10 if not available
 
     submission.questions.forEach(q => {
       if (q.questionType.toUpperCase() === 'WRITING' || q.questionType.toUpperCase() === 'FORM') {
         const score = scores[q.questionIndex]
-        total += (typeof score === 'number' ? score : parseFloat(score) || 0)
+        totalRaw += (typeof score === 'number' ? score : parseFloat(score) || 0)
       }
     })
 
-    return total
+    const rawPercentage = totalRaw / maxRawScore
+    return Math.round(rawPercentage * 10 * 100) / 100
   }
 
   // Helper function to extract and display images from text
@@ -774,18 +778,23 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
 
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <div className="bg-blue-50 rounded-lg p-3">
-                    <p className="text-xs text-blue-600">Trắc nghiệm</p>
-                    <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(3)}đ</p>
+                    <p className="text-xs text-blue-600">Trắc nghiệm (Gốc)</p>
+                    <p className="text-xl font-bold text-blue-700">{submission.autoGradedScore.toFixed(2)}đ</p>
                   </div>
                   <div className="bg-orange-50 rounded-lg p-3">
-                    <p className="text-xs text-orange-600">Tự luận</p>
+                    <p className="text-xs text-orange-600">Tự luận (Gốc)</p>
                     <p className="text-xl font-bold text-orange-700">
-                      {Object.values(scores).reduce((a: number, b) => a + (typeof b === 'number' ? b : parseFloat(b as string) || 0), 0).toFixed(3)}đ
+                      {Object.values(scores).reduce((a: number, b) => a + (typeof b === 'number' ? b : parseFloat(b as string) || 0), 0).toFixed(2)}đ
                     </p>
                   </div>
-                  <div className="bg-green-50 rounded-lg p-3">
-                    <p className="text-xs text-green-600">Tổng điểm</p>
-                    <p className="text-xl font-bold text-green-700">{calculateTotalScore().toFixed(3)}đ</p>
+                  <div className="bg-green-50 rounded-lg p-3 relative group">
+                    <p className="text-xs text-green-600">Hệ số 10 (Chính thức)</p>
+                    <p className="text-xl font-bold text-green-700">{calculateTotalScore().toFixed(2)}/10</p>
+                    {submission.maxRawScore && (
+                      <div className="absolute top-1 right-2 text-xs text-green-600/70 font-semibold" title="Tổng điểm gốc của đề">
+                        Max: {submission.maxRawScore}đ
+                      </div>
+                    )}
                   </div>
                   <div className="bg-purple-50 rounded-lg p-3">
                     <p className="text-xs text-purple-600">Câu tự luận</p>

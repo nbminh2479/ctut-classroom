@@ -103,11 +103,11 @@ function PointDistributionContent() {
     }))
   }
 
-  const isValid = currentTotal === totalPoints
+  const isValid = currentTotal > 0
 
   const handleSaveAndContinue = () => {
     if (!isValid) {
-      alert(`Tổng điểm hiện tại (${currentTotal.toFixed(2)}) không bằng ${totalPoints} điểm. Vui lòng điều chỉnh.`)
+      alert(`Tổng điểm hiện tại phải lớn hơn 0. Vui lòng phân bổ điểm.`)
       return
     }
 
@@ -160,10 +160,10 @@ function PointDistributionContent() {
               </div>
               <div className="text-center">
                 <h1 className="text-2xl font-bold text-blue-800 flex items-center justify-center gap-2">
-                  📊 Phân bố điểm số
+                  📊 Phân bố điểm số (Tùy chọn)
                 </h1>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Thiết lập điểm số cho từng loại câu hỏi (Tổng điểm: {totalPoints} điểm)
+                  Thiết lập trọng số điểm cho từng câu. Hệ thống sẽ tự động quy đổi về thang điểm 10 khi chấm.
                 </p>
               </div>
             </div>
@@ -180,23 +180,23 @@ function PointDistributionContent() {
                   
                   <div className={`rounded-xl p-4 text-center mb-4 border ${
                     isValid 
-                      ? 'bg-green-50 border-green-200 text-green-800' 
+                      ? 'bg-blue-50 border-blue-200 text-blue-800' 
                       : 'bg-red-50 border-red-200 text-red-800'
                   }`}>
                     <div className="text-xs uppercase tracking-wider font-semibold opacity-75">
                       Tổng điểm phân bố
                     </div>
                     <div className="text-3xl font-extrabold my-1">
-                      {currentTotal.toFixed(2)} / {totalPoints}
+                      {currentTotal.toFixed(2)}
                     </div>
                     <div className="text-xs flex items-center justify-center gap-1 mt-1 font-semibold">
                       {isValid ? (
                         <>
-                          <span className="text-green-600">✓</span> Điểm số đã hợp lệ
+                          <span className="text-blue-600">ℹ️</span> Sẽ tự quy đổi về hệ 10
                         </>
                       ) : (
                         <>
-                          <span className="text-red-600">⚠️</span> Chưa đủ {totalPoints} điểm
+                          <span className="text-red-600">⚠️</span> Tổng điểm phải lớn hơn 0
                         </>
                       )}
                     </div>
@@ -232,7 +232,7 @@ function PointDistributionContent() {
                       disabled={!isValid}
                       className={`w-full py-2.5 rounded-lg font-semibold transition text-sm flex items-center justify-center gap-2 shadow-sm ${
                         isValid
-                          ? 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white'
+                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white'
                           : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                       }`}
                     >

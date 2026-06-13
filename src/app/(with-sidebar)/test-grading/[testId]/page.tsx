@@ -8,6 +8,7 @@ interface StudentAttempt {
   attemptId: string
   studentName: string
   totalAnswered: number
+  totalQuestions?: number
   autoScore: string
   totalScore: string
   timeSpent: number
@@ -383,7 +384,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                       </span>
                     </td>
                     <td className="px-6 py-4 text-center text-sm">
-                      <span className="font-medium">{attempt.totalAnswered}/{testInfo?.totalQuestions || 0} câu</span>
+                      <span className="font-medium">{attempt.totalAnswered}/{attempt.totalQuestions || testInfo?.totalQuestions || 0} câu</span>
                     </td>
                     <td className="px-6 py-4 text-center">
                       {attempt.isGraded ? (

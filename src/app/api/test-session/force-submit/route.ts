@@ -99,18 +99,25 @@ export async function POST(request: NextRequest) {
 
     // Calculate score (only for auto-gradable questions)
     let correctCount = 0
-    let totalAutoGradable = 0
+    let maxRawScore = 0
+    let achievedRawScore = 0
     let hasEssayQuestions = false
+    let totalQuestions = shuffledQuestions.length
+
+    const defaultPointsPerQuestion = totalQuestions > 0 ? 10 / totalQuestions : 0
 
     shuffledQuestions.forEach((question: any, index: number) => {
       const questionType = question.type?.toUpperCase() || '1A'
+      const questionPoints = question.points !== undefined ? question.points : defaultPointsPerQuestion
+      maxRawScore += questionPoints
 
       if (questionType === 'WRITING' || questionType === 'FORM') {
         hasEssayQuestions = true
       } else {
-        totalAutoGradable++
         const studentAnswer = selectedAnswers[index]
         const correctAnswer = question.correctAnswer
+        
+        let isCorrect = false
 
         if (questionType === '2A') {
           // Multiple choice - compare arrays
@@ -118,21 +125,25 @@ export async function POST(request: NextRequest) {
             const sorted1 = [...studentAnswer].sort()
             const sorted2 = [...correctAnswer].sort()
             if (JSON.stringify(sorted1) === JSON.stringify(sorted2)) {
-              correctCount++
+              isCorrect = true
             }
           }
         } else {
           // Single choice or fill-in
           if (studentAnswer === correctAnswer) {
-            correctCount++
+            isCorrect = true
           }
+        }
+        
+        if (isCorrect) {
+          correctCount++
+          achievedRawScore += questionPoints
         }
       }
     })
 
-    const autoScore = totalAutoGradable > 0
-      ? Math.round((correctCount / totalAutoGradable) * 100)
-      : 0
+    const rawPercentage = maxRawScore > 0 ? achievedRawScore / maxRawScore : 0
+    const autoScore = Math.round(rawPercentage * 10 * 100) / 100
 
     // Create test attempt record
     const attemptData = {

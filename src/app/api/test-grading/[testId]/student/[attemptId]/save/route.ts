@@ -114,8 +114,16 @@ export async function POST(
       return sum + (grade.manualScore || 0)
     }, 0)
 
-    // Total score
-    const totalScore = autoGradedScore + manualGradedScore
+    // *** DYNAMIC SCALING ***
+    let maxRawScore = 0
+    questionsList.forEach((question: any) => {
+      const defaultPointsPerQuestion = questionsList.length > 0 ? 10 / questionsList.length : 0
+      maxRawScore += question.points !== undefined ? question.points : defaultPointsPerQuestion
+    })
+
+    const totalRawScore = autoGradedScore + manualGradedScore
+    const rawPercentage = maxRawScore > 0 ? totalRawScore / maxRawScore : 0
+    const totalScore = Math.round(rawPercentage * 10 * 100) / 100
 
     // Check if all essay questions have been graded
     const essayQuestions = questionsList.filter((q: any) => {
@@ -141,9 +149,11 @@ export async function POST(
     const updateFields: any = {
       manualGrades: grades,
       detailedResults: detailedResults,
-      autoGradedScore,
-      manualGradedScore,
-      totalScore,
+      autoGradedScore, // Note: This is now the RAW auto score
+      manualGradedScore, // Note: This is now the RAW manual score
+      maxRawScore,
+      totalRawScore,
+      totalScore, // This is the scaled score on 10-point scale
       score: totalScore,
       isGraded: true,
       gradedAt: new Date(),
@@ -157,6 +167,8 @@ export async function POST(
     attemptsUpdateFields[`attempts.${attemptIndex}.detailedResults`] = detailedResults
     attemptsUpdateFields[`attempts.${attemptIndex}.autoGradedScore`] = autoGradedScore
     attemptsUpdateFields[`attempts.${attemptIndex}.manualGradedScore`] = manualGradedScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.maxRawScore`] = maxRawScore
+    attemptsUpdateFields[`attempts.${attemptIndex}.totalRawScore`] = totalRawScore
     attemptsUpdateFields[`attempts.${attemptIndex}.totalScore`] = totalScore
     attemptsUpdateFields[`attempts.${attemptIndex}.score`] = totalScore
     attemptsUpdateFields[`attempts.${attemptIndex}.isGraded`] = true

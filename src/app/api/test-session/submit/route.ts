@@ -287,6 +287,13 @@ export async function POST(request: NextRequest) {
     let totalQuestions = session.shuffledQuestions.length
     const detailedResults: any[] = []
 
+    // *** DYNAMIC SCALING: Tính tổng điểm gốc ***
+    let maxRawScore = 0
+    let achievedRawScore = 0
+
+    // Tính default points trong trường hợp câu hỏi không có cấu hình điểm
+    const defaultPointsPerQuestion = totalQuestions > 0 ? 10 / totalQuestions : 0
+
     console.log('📊 Starting grading process:')
     console.log('  - Total questions:', totalQuestions)
     console.log('  - Processed answers count:', Object.keys(processedFinalAnswers).length)
@@ -296,8 +303,12 @@ export async function POST(request: NextRequest) {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const questionType = (question.type || '1A').toUpperCase()
+      
+      // Lấy điểm gốc của câu hỏi
+      const questionPoints = question.points !== undefined ? question.points : defaultPointsPerQuestion
+      maxRawScore += questionPoints
 
-      console.log(`\n📝 Question ${index} (Type: ${questionType}):`)
+      console.log(`\n📝 Question ${index} (Type: ${questionType}, Points: ${questionPoints}):`)
       console.log('  - Student answer:', studentAnswer)
       console.log('  - Correct answer:', correctAnswer)
 
@@ -312,37 +323,27 @@ export async function POST(request: NextRequest) {
 
         console.log('  - 2A Result:', { isCorrect, partialScore })
 
-        // Add to total score (0, 0.5, or 1)
         correctCount += partialScore
+        achievedRawScore += partialScore * questionPoints
       }
       // Handle WRITING questions (object with text and files)
       else if (questionType === 'WRITING') {
         // WRITING questions need manual grading by teacher
-        // Don't count towards auto score - just mark as answered
         if (studentAnswer && typeof studentAnswer === 'object') {
-          // Check if has text content or files
-          const hasText = studentAnswer.text && studentAnswer.text.trim().length > 0
-          const hasFiles = studentAnswer.files && studentAnswer.files.length > 0
-          // Mark as "answered" if has either text or files (but don't count as correct)
-          isCorrect = false // Always false for WRITING - needs manual grading
-          partialScore = 0 // Don't give auto score for WRITING
+          isCorrect = false 
+          partialScore = 0 
         } else if (typeof studentAnswer === 'string' && studentAnswer.trim().length > 0) {
-          // If it's a string (old format), still needs manual grading
           isCorrect = false
           partialScore = 0
         }
-        // Don't add to correctCount - WRITING questions need manual grading
       }
       // Handle FORM questions (can be object or string)
       else if (questionType === 'FORM') {
-        // Extract text from object if needed
         let studentAnswerText = studentAnswer
         if (studentAnswer && typeof studentAnswer === 'object' && !Array.isArray(studentAnswer)) {
-          // If object, try to get text or concatenate values
           studentAnswerText = Object.values(studentAnswer).join(' ').trim()
         }
 
-        // Compare with correct answer
         if (typeof studentAnswerText === 'string' && typeof correctAnswer === 'string') {
           isCorrect = compareAnswers(studentAnswerText, correctAnswer)
         } else {
@@ -352,16 +353,16 @@ export async function POST(request: NextRequest) {
         partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
+          achievedRawScore += questionPoints
         }
       }
       // Handle 1A (single choice) - standard string comparison
       else {
         if (typeof studentAnswer === 'string' && typeof correctAnswer === 'string') {
-          // Use compareAnswersWithImageMap to handle image-based answers
           isCorrect = compareAnswersWithImageMap(
             studentAnswer,
             correctAnswer,
-            question.imageMap // Pass imageMap from question
+            question.imageMap 
           )
         } else {
           isCorrect = false
@@ -372,24 +373,28 @@ export async function POST(request: NextRequest) {
         partialScore = isCorrect ? 1 : 0
         if (isCorrect) {
           correctCount++
+          achievedRawScore += questionPoints
         }
       }
 
-      // *** TỐI ƯU: Chỉ lưu thông tin cần thiết trong detailedResults ***
       detailedResults.push({
         questionIndex: index,
         isCorrect: isCorrect,
         partialScore: partialScore,
-        questionType: questionType
+        questionType: questionType,
+        points: questionPoints // Save raw points for reference
       })
     })
 
     console.log('\n Grading completed:')
     console.log('  - Correct count:', correctCount)
     console.log('  - Total questions:', totalQuestions)
+    console.log(`  - Raw Score: ${achievedRawScore}/${maxRawScore}`)
 
-    const score = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 10 * 100) / 100 : 0
-    const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100 * 100) / 100 : 0
+    // Tính điểm theo tỷ lệ % dựa trên điểm gốc và quy đổi về thang 10
+    const rawPercentage = maxRawScore > 0 ? achievedRawScore / maxRawScore : 0
+    const score = Math.round(rawPercentage * 10 * 100) / 100
+    const percentage = Math.round(rawPercentage * 100 * 100) / 100
 
     // 🔍 Check if test has essay questions
     const hasEssayQuestions = session.shuffledQuestions.some((q: any) => {

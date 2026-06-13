@@ -148,15 +148,25 @@ export async function GET(
       })
       .reduce((sum: number, q: any) => sum + q.manualScore, 0)
 
-    const totalScore = autoGradedScore + manualGradedScore
+    // Calculate maxRawScore
+    let maxRawScore = 0
+    questions.forEach((q: any) => {
+      maxRawScore += q.questionPoints
+    })
+
+    const totalRawScore = autoGradedScore + manualGradedScore
+    const rawPercentage = maxRawScore > 0 ? totalRawScore / maxRawScore : 0
+    const totalScore = Math.round(rawPercentage * 10 * 100) / 100
 
     return NextResponse.json({
       studentName,
       testTitle: test.testName || 'Bài kiểm tra',
       totalQuestions: questions.length,
-      autoGradedScore,
-      manualGradedScore,
-      totalScore,
+      autoGradedScore, // RAW
+      manualGradedScore, // RAW
+      totalRawScore, // RAW
+      maxRawScore, // RAW
+      totalScore, // SCALED to 10
       timeSpent: attempt.timeSpent || 0,
       questions,
       violations: Array.isArray(attempt.violations) ? attempt.violations : (attempt.violations ? [attempt.violations] : []),
