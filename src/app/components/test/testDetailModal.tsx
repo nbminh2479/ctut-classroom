@@ -83,7 +83,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
       <div className="mt-4">
         <button
           onClick={() => setExpandedAnswers(prev => ({ ...prev, [attempt.id]: !prev[attempt.id] }))}
-          className="px-3 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold"
+          className="w-full sm:w-auto px-4 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold flex items-center justify-center"
         >
           {expandedAnswers[attempt.id] ? 'Ẩn câu trả lời' : `Xem câu trả lời (${answerReview.length || testTotalQuestions} câu)`}
         </button>
@@ -121,7 +121,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                       <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
                         <div className="text-xs font-semibold text-blue-700 mb-1">Học sinh chọn</div>
                         <div className="text-gray-800 whitespace-pre-wrap">{studentAnswer}</div>
@@ -151,30 +151,30 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
     <div className="bg-white border-2 border-gray-200 rounded-xl overflow-hidden">
       {/* Header - Student Info */}
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 border-b border-gray-200">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex-1">
             <h4 className="font-bold text-gray-800 text-lg">{student.studentName}</h4>
             <p className="text-sm text-gray-600">ID: {student.studentId}</p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-4 w-full lg:w-auto">
             {/* Số lần làm */}
-            <div className="text-center bg-white px-4 py-2 rounded-lg border border-blue-200">
-              <div className="text-xs text-gray-600">Số lần làm</div>
-              <div className="text-xl font-bold text-blue-600">{student.attempts.length}</div>
+            <div className="text-center bg-white p-2 sm:px-4 sm:py-2 rounded-lg border border-blue-200 flex-1 sm:flex-initial">
+              <div className="text-[10px] sm:text-xs text-gray-600">Số lần làm</div>
+              <div className="text-base sm:text-xl font-bold text-blue-600">{student.attempts.length}</div>
             </div>
 
             {/* Điểm cao nhất */}
-            <div className="text-center bg-white px-4 py-2 rounded-lg border border-green-200">
-              <div className="text-xs text-gray-600">Điểm cao nhất</div>
-              <div className="text-xl font-bold text-green-600">
+            <div className="text-center bg-white p-2 sm:px-4 sm:py-2 rounded-lg border border-green-200 flex-1 sm:flex-initial">
+              <div className="text-[10px] sm:text-xs text-gray-600">Điểm cao nhất</div>
+              <div className="text-base sm:text-xl font-bold text-green-600 truncate">
                 {hasEssay && !scoresPublished ? 'Chưa chấm' : `${highestScore.toFixed(1)}/10`}
               </div>
             </div>
 
             {/* Điểm trung bình */}
-            <div className="text-center bg-white px-4 py-2 rounded-lg border border-orange-200">
-              <div className="text-xs text-gray-600">Điểm TB</div>
-              <div className="text-xl font-bold text-orange-600">
+            <div className="text-center bg-white p-2 sm:px-4 sm:py-2 rounded-lg border border-orange-200 flex-1 sm:flex-initial">
+              <div className="text-[10px] sm:text-xs text-gray-600">Điểm TB</div>
+              <div className="text-base sm:text-xl font-bold text-orange-600 truncate">
                 {hasEssay && !scoresPublished ? 'Chưa chấm' : `${averageScore.toFixed(1)}/10`}
               </div>
             </div>
@@ -184,8 +184,8 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
 
       {/* Latest Attempt - Always Show */}
       <div className="p-4 bg-blue-50 border-b border-blue-100">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 bg-blue-500 text-white rounded-full text-xs font-bold">
               Lần #{student.attempts.length} (Gần nhất)
             </span>
@@ -198,7 +198,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
           {student.attempts.length > 1 && (
             <button
               onClick={() => setShowAllAttempts(!showAllAttempts)}
-              className="px-4 py-2 bg-white border-2 border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold flex items-center gap-2"
+              className="w-full sm:w-auto px-4 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 transition text-sm font-semibold flex items-center justify-center gap-2"
             >
               {showAllAttempts ? (
                 <>
@@ -215,31 +215,31 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
           )}
         </div>
 
-        <div className="grid grid-cols-4 gap-4">
-          <div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-white/50 p-3 rounded-lg sm:bg-transparent sm:p-0">
             <div className="text-xs text-gray-600 mb-1">Điểm</div>
-            <div className="text-lg font-bold text-gray-800">
+            <div className="text-base sm:text-lg font-bold text-gray-800">
               {hasEssay && !scoresPublished
                 ? 'Chưa chấm'
                 : latestAttempt.score !== undefined ? `${latestAttempt.score}/10` : '-'
               }
             </div>
           </div>
-          <div>
+          <div className="bg-white/50 p-3 rounded-lg sm:bg-transparent sm:p-0">
             <div className="text-xs text-gray-600 mb-1">Đúng/Tổng</div>
-            <div className="text-lg font-bold text-gray-800">
+            <div className="text-base sm:text-lg font-bold text-gray-800">
               {latestAttempt.correctAnswers || 0}/{latestAttempt.totalQuestions || testTotalQuestions}
             </div>
           </div>
-          <div>
+          <div className="bg-white/50 p-3 rounded-lg sm:bg-transparent sm:p-0">
             <div className="text-xs text-gray-600 mb-1">Thời gian làm</div>
-            <div className="text-sm font-medium text-gray-700">
+            <div className="text-xs sm:text-sm font-medium text-gray-700 break-words">
               {formatDateTime(latestAttempt.startTime)}
             </div>
           </div>
-          <div>
+          <div className="bg-white/50 p-3 rounded-lg sm:bg-transparent sm:p-0">
             <div className="text-xs text-gray-600 mb-1">Cảnh báo</div>
-            <div className={`text-lg font-bold flex items-center gap-1 ${latestAttempt.warningCount > 0 ? 'text-red-600' : 'text-green-600'
+            <div className={`text-base sm:text-lg font-bold flex items-center gap-1 ${latestAttempt.warningCount > 0 ? 'text-red-600' : 'text-green-600'
               }`}>
               {latestAttempt.warningCount > 0 && <MdWarning size={18} />}
               {latestAttempt.warningCount || 0}
@@ -257,8 +257,8 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
             const attemptNumber = index + 1
 
             return (
-              <div key={attempt.id} className="bg-white p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center justify-between">
+              <div key={attempt.id} className="bg-white p-4 rounded-lg border border-gray-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 sm:border-0 sm:pb-0">
                   <div className="flex items-center gap-3">
                     <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold">
                       Lần #{attemptNumber}
@@ -267,7 +267,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                       {getStatusText(attempt.status)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-6 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm">
                     <div>
                       <span className="text-gray-600">Điểm: </span>
                       <span className="font-bold text-gray-800">
@@ -283,13 +283,13 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
                         {attempt.correctAnswers || 0}/{attempt.totalQuestions || testTotalQuestions}
                       </span>
                     </div>
-                    <div className="text-gray-600">
+                    <div className="text-gray-500 sm:text-gray-600">
                       {formatDateTime(attempt.startTime)}
                     </div>
                     {attempt.warningCount > 0 && (
                       <div className="text-red-600 font-medium flex items-center gap-1">
                         <MdWarning size={16} />
-                        {attempt.warningCount}
+                        <span>{attempt.warningCount}</span>
                       </div>
                     )}
                   </div>
@@ -611,7 +611,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
     <div className="fixed inset-0 backdrop-blur-md bg-black/20 flex items-center justify-center z-50 p-4">
       <div className="bg-white/95 backdrop-blur-sm border border-white/20 rounded-2xl shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-4 sm:p-6">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-2xl font-bold">{testDetail.test.title}</h2>
@@ -638,8 +638,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-gray-200">
-          <nav className="flex">
+        <div className="border-b border-gray-200 overflow-x-auto scrollbar-thin">
+          <nav className="flex min-w-max">
             <button
               onClick={() => setActiveTab('overview')}
               className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'overview'
@@ -696,7 +696,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[60vh]">
+        <div className="p-4 sm:p-6 overflow-y-auto max-h-[60vh]">
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Stats Cards */}

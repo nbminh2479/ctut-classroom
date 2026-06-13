@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Build and Temp folders
+.next/
+dist/
+build/
+.vscode/
+
+# Auto-generated and Cache files
+package-lock.json
+tsconfig.tsbuildinfo
+*.log
+
+# Temporary and Upload folders
+temp/
+_temp_images/
+temp-tokens/
+temp-tokens.json
+uploads/
+
+# Static Assets (Images, fonts, etc)
+public/
+
