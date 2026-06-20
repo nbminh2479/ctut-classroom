@@ -1067,9 +1067,9 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                         <ul className="text-sm text-red-700 space-y-2">
                           {attempt.violations.map((violation: any, index) => {
                             const rawType = typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định';
-                            const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' : 
-                                                   rawType === 'SCREENSHOT' ? 'Chụp màn hình' : 
-                                                   rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
+                            const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' :
+                              rawType === 'SCREENSHOT' ? 'Chụp màn hình' :
+                                rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
                             return (
                               <li key={index} className="bg-red-50 p-2 rounded border-l-4 border-red-300">
                                 <div className="font-medium">
@@ -1116,7 +1116,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   <span className="font-medium">Lưu ý:</span>
                 </div>
                 <p className="text-yellow-700 text-sm mt-1">
-                  Các thay đổi sẽ được áp dụng ngay lập tức và có thể ảnh hưởng đến học sinh đang làm bài.
+                  Các thay đổi sẽ được áp dụng sẽ ảnh hưởng đến học sinh đang làm bài lần tiếp theo.
                 </p>
               </div>
 

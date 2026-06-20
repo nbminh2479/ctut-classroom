@@ -131,14 +131,14 @@ async function startStreamWithFallback(
       } catch (err: any) {
         const errMsg = err.message || ''
         const is429 = errMsg.includes('429') || errMsg.includes('Too Many Requests') || errMsg.includes('Quota exceeded') || errMsg.includes('Resource has been exhausted')
-        
+
         if (is429 && attempt === 0) {
           // First 429 → wait 5 seconds then retry same model
           console.warn(`[AI Stream] Model ${modelName} hit 429, retrying in 5s...`)
           await new Promise(r => setTimeout(r, 5000))
           continue
         }
-        
+
         console.warn(`[AI Stream] Model ${modelName} failed: ${errMsg.substring(0, 150)}`)
         lastError = err
         break // Move to next model
@@ -297,10 +297,10 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
 
       const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 15)
 
-      // Step 3: Build context from retrieved chunks using standard similarity threshold (0.40)
+      // Step 3: Build context from retrieved chunks using standard similarity threshold (0.60)
       let context_text: string
       let confidence: number
-      const MIN_SIMILARITY_THRESHOLD = 0.40
+      const MIN_SIMILARITY_THRESHOLD = 0.55
 
       const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
 

@@ -256,7 +256,7 @@ Hãy trả lời dưới định dạng JSON với cấu trúc:
     // Step 3: Build context from retrieved chunks using standard similarity threshold (0.45)
     let context_text: string
     let confidence: number
-    const MIN_SIMILARITY_THRESHOLD = 0.40
+    const MIN_SIMILARITY_THRESHOLD = 0.55
 
     const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
 

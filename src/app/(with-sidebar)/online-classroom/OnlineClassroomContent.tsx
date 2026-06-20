@@ -149,6 +149,14 @@ export default function OnlineClassroomContent() {
 
   // Cache tracking to avoid unnecessary API calls
   const [loadedTabs, setLoadedTabs] = useState<Set<string>>(new Set())
+  const [tabStats, setTabStats] = useState({
+    lessons: 0,
+    tests: 0,
+    students: 0,
+    announcements: 0,
+    materials: 0,
+    meetings: 0
+  })
 
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -180,6 +188,10 @@ export default function OnlineClassroomContent() {
     isActive: boolean
   }>>([])
   const [loadingAcademicPeriods, setLoadingAcademicPeriods] = useState(false)
+
+  // Loading states for actions
+  const [isSubmittingMeeting, setIsSubmittingMeeting] = useState(false)
+  const [deletingMeetingId, setDeletingMeetingId] = useState<string | null>(null)
 
   // Modal state
   const [modal, setModal] = useState<{
@@ -259,6 +271,27 @@ export default function OnlineClassroomContent() {
   useEffect(() => {
     setCurrentPage(1)
   }, [searchTerm, searchAcademicYear, searchSemester])
+
+  const getTabCount = useCallback((tabName: keyof typeof tabStats, actualLength: number) => {
+    if (!selectedClassroom) return 0;
+    const isLoaded = loadedTabs.has(`${selectedClassroom._id}-${tabName === 'materials' ? 'materials' : tabName}`);
+    return isLoaded ? actualLength : tabStats[tabName] || 0;
+  }, [selectedClassroom, loadedTabs, tabStats]);
+
+  const fetchTabStats = useCallback(async () => {
+    if (!selectedClassroom?._id) return
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}/stats`)
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setTabStats(data.stats)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching tab stats:', error)
+    }
+  }, [selectedClassroom?._id])
 
   const fetchClassrooms = useCallback(async () => {
     if (!user?.id) return
@@ -451,12 +484,13 @@ export default function OnlineClassroomContent() {
     }
   }, [selectedClassroom, activeTab, fetchTests, loadedTabs])
 
-  // Clear cache when classroom changes
+  // Clear cache and fetch stats when classroom changes
   useEffect(() => {
     if (selectedClassroom) {
       setLoadedTabs(new Set()) // Reset cache for new classroom
+      fetchTabStats()
     }
-  }, [selectedClassroom])
+  }, [selectedClassroom, fetchTabStats])
 
   useEffect(() => {
     if (selectedLesson) {
@@ -1093,6 +1127,7 @@ export default function OnlineClassroomContent() {
   const handleCreateMeetingSubmit = async () => {
     if (!selectedClassroom || !meetingForm.title || !meetingForm.meetLink) return
 
+    setIsSubmittingMeeting(true)
     try {
       const response = await fetch(`/api/classroom/${selectedClassroom._id}/meetings`, {
         method: 'POST',
@@ -1127,6 +1162,8 @@ export default function OnlineClassroomContent() {
         title: 'Lỗi',
         message: 'Có lỗi xảy ra khi tạo phòng họp'
       })
+    } finally {
+      setIsSubmittingMeeting(false)
     }
   }
 
@@ -1144,6 +1181,7 @@ export default function OnlineClassroomContent() {
   const handleUpdateMeeting = async () => {
     if (!editingMeeting || !meetingForm.title || !meetingForm.meetLink) return
 
+    setIsSubmittingMeeting(true)
     try {
       const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${editingMeeting._id}`, {
         method: 'PUT',
@@ -1176,6 +1214,8 @@ export default function OnlineClassroomContent() {
         title: 'Lỗi',
         message: 'Có lỗi xảy ra khi cập nhật phòng họp'
       })
+    } finally {
+      setIsSubmittingMeeting(false)
     }
   }
 
@@ -1186,6 +1226,7 @@ export default function OnlineClassroomContent() {
       title: 'Xác nhận xóa',
       message: 'Bạn có chắc chắn muốn xóa phòng họp này?',
       onConfirm: async () => {
+        setDeletingMeetingId(meetingId)
         try {
           const response = await fetch(`/api/classroom/${selectedClassroom?._id}/meetings/${meetingId}`, {
             method: 'DELETE',
@@ -1209,6 +1250,8 @@ export default function OnlineClassroomContent() {
             title: 'Lỗi',
             message: 'Có lỗi xảy ra khi xóa phòng họp'
           })
+        } finally {
+          setDeletingMeetingId(null)
         }
       }
     })
@@ -1679,7 +1722,7 @@ export default function OnlineClassroomContent() {
                       <BookOpen className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Bài học </span>
                       <span className="sm:hidden">Bài học</span>
-                      <span className="hidden sm:inline">({lessons.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('lessons', lessons.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('materials')}
@@ -1691,7 +1734,7 @@ export default function OnlineClassroomContent() {
                       <Upload className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Tài liệu chung </span>
                       <span className="sm:hidden">TL.chung</span>
-                      <span className="hidden sm:inline">({classroomMaterials.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('materials', classroomMaterials.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('tests')}
@@ -1703,7 +1746,7 @@ export default function OnlineClassroomContent() {
                       <FileText className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Kiểm tra </span>
                       <span className="sm:hidden">K.tra</span>
-                      <span className="hidden sm:inline">({tests.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('tests', tests.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('students')}
@@ -1715,7 +1758,7 @@ export default function OnlineClassroomContent() {
                       <Users className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Học sinh </span>
                       <span className="sm:hidden">H.sinh</span>
-                      <span className="hidden sm:inline">({students.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('students', students.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('announcements')}
@@ -1727,7 +1770,7 @@ export default function OnlineClassroomContent() {
                       <Bell className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Thông báo </span>
                       <span className="sm:hidden">T.báo</span>
-                      <span className="hidden sm:inline">({announcements.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('announcements', announcements.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('meetings')}
@@ -1739,7 +1782,7 @@ export default function OnlineClassroomContent() {
                       <Video className="w-4 h-4 inline mr-1 sm:mr-2" />
                       <span className="hidden sm:inline">Phòng họp </span>
                       <span className="sm:hidden">P.họp</span>
-                      <span className="hidden sm:inline">({meetings.length})</span>
+                      <span className="hidden sm:inline">({getTabCount('meetings', meetings.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('settings')}
@@ -2211,13 +2254,7 @@ export default function OnlineClassroomContent() {
                                 <div>
                                   <h4 className="font-medium text-gray-900 mb-1">{meeting.title}</h4>
                                   <p className="text-sm text-gray-600 mb-2">{meeting.description}</p>
-                                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                                    <span className="flex items-center gap-1">
-                                      <Calendar className="w-4 h-4" />
-                                      {new Date(meeting.scheduledAt).toLocaleString('vi-VN')}
-                                    </span>
-                                    <span>{meeting.duration} phút</span>
-                                  </div>
+
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <span className={`px-2 py-1 rounded-full text-xs ${meeting.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
@@ -2232,9 +2269,14 @@ export default function OnlineClassroomContent() {
                                   </button>
                                   <button
                                     onClick={() => handleDeleteMeeting(meeting._id)}
-                                    className="text-gray-400 hover:text-red-600"
+                                    disabled={deletingMeetingId === meeting._id}
+                                    className="text-gray-400 hover:text-red-600 disabled:opacity-50"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    {deletingMeetingId === meeting._id ? (
+                                      <div className="w-4 h-4 border-2 border-red-600/20 border-t-red-600 rounded-full animate-spin" />
+                                    ) : (
+                                      <Trash2 className="w-4 h-4" />
+                                    )}
                                   </button>
                                 </div>
                               </div>
@@ -2977,10 +3019,9 @@ export default function OnlineClassroomContent() {
                         type="button"
                         onClick={() => {
                           // Generate unique room name
-                          const timestamp = Date.now().toString(36)
-                          const randomStr = Math.random().toString(36).substring(2, 8)
+                          const randomStr = Math.random().toString(36).substring(2, 10)
                           const classroomPrefix = selectedClassroom?.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 10) || 'Room'
-                          const roomName = `${classroomPrefix}-${timestamp}-${randomStr}`
+                          const roomName = `${classroomPrefix}-${randomStr}`
                           setMeetingForm({ ...meetingForm, meetLink: roomName })
                         }}
                         className="px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
@@ -3010,9 +3051,17 @@ export default function OnlineClassroomContent() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
+                  disabled={isSubmittingMeeting}
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {editingMeeting ? 'Cập nhật' : 'Tạo phòng họp'}
+                  {isSubmittingMeeting ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                      <span>{editingMeeting ? 'Đang cập nhật...' : 'Đang tạo...'}</span>
+                    </>
+                  ) : (
+                    editingMeeting ? 'Cập nhật' : 'Tạo phòng họp'
+                  )}
                 </button>
               </div>
             </form>

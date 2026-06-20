@@ -1,0 +1,303 @@
+﻿user_input,retrieved_contexts,response,faithfulness,answer_relevancy
+Mang WAN khac LAN the nao?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Mạng cục bộ (LAN - Local Area Network) và mạng diện rộng (WAN - Wide Area Network) là hai loại mạng máy tính khác nhau về phạm vi địa lý và cách thức hoạt động:
+
+*   **LAN (Local Area Network)**: Là mạng cục bộ, kết nối các thiết bị trong một khu vực địa lý nhỏ, giới hạn như nhà riêng, văn phòng, trường học hoặc một tòa nhà. Mạng LAN thường thuộc sở hữu của một cá nhân hoặc tổ chức và có tốc độ truyền dữ liệu cao. Ví dụ: mạng Wi-Fi ở nhà bạn hoặc mạng máy tính trong một văn phòng.
+*   **WAN (Wide Area Network)**: Là mạng diện rộng, kết nối các mạng LAN lại với nhau qua một khu vực địa lý lớn hơn nhiều, có thể là giữa các thành phố, quốc gia hoặc thậm chí toàn cầu. Mạng WAN thường sử dụng các đường truyền do các nhà cung cấp dịch vụ viễn thông cung cấp (như cáp quang, vệ tinh) và có tốc độ truyền dữ liệu thường thấp hơn LAN nhưng bao phủ phạm vi rộng lớn hơn. Ví dụ điển hình nhất của WAN là Internet.
+
+Sự khác biệt chính có thể tóm tắt như sau:
+
+*   **Phạm vi địa lý**: LAN có phạm vi nhỏ, WAN có phạm vi rộng lớn.
+*   **Quyền sở hữu**: LAN thường do một cá nhân/tổ chức sở hữu và quản lý, WAN thường sử dụng dịch vụ của các nhà cung cấp viễn thông.
+*   **Tốc độ**: LAN thường cung cấp tốc độ cao hơn trong phạm vi cục bộ.
+*   **Chi phí**: Thiết lập LAN cho một khu vực nhỏ thường rẻ hơn so với triển khai WAN.
+
+Để dễ hình dung, em có thể nghĩ mạng LAN như hệ thống đường nội bộ trong một khu dân cư, còn mạng WAN là các tuyến đường cao tốc liên tỉnh hoặc xuyên quốc gia kết nối các khu dân cư đó lại với nhau.
+
+Vậy theo em, việc sử dụng mạng WAN có những lợi ích gì đối với một doanh nghiệp có nhiều chi nhánh ở các tỉnh thành khác nhau?
+
+*   Mạng Internet mà chúng ta sử dụng hàng ngày thuộc loại LAN hay WAN? Vì sao?
+*   Những ưu và nhược điểm chính của việc sử dụng mạng LAN là gì?
+*   Khi nào thì việc triển khai mạng WAN trở nên cần thiết cho một tổ chức?",0.0,0.8448988399430498
+TCP va UDP khac nhau diem nao?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+TCP (Transmission Control Protocol) và UDP (User Datagram Protocol) là hai giao thức chính ở tầng Giao vận (Transport Layer) của mô hình TCP/IP, có những điểm khác biệt cơ bản sau:
+
+*   **Tính kết nối (Connection-oriented vs. Connectionless):**
+    *   **TCP**: Là giao thức hướng kết nối (connection-oriented). Trước khi truyền dữ liệu, TCP thiết lập một kết nối giữa hai bên (quá trình ""bắt tay ba bước"" - three-way handshake).
+    *   **UDP**: Là giao thức không hướng kết nối (connectionless). Dữ liệu được gửi đi mà không cần thiết lập kết nối trước.
+
+*   **Độ tin cậy (Reliability):**
+    *   **TCP**: Cung cấp độ tin cậy cao. Nó đảm bảo dữ liệu đến nơi, đúng thứ tự, không bị trùng lặp và không bị mất mát. Nếu gói tin bị mất, TCP sẽ tự động yêu cầu gửi lại.
+    *   **UDP**: Không đảm bảo độ tin cậy. Dữ liệu được gửi đi theo kiểu ""best-effort"" (cố gắng hết sức), không có cơ chế kiểm tra gói tin đã đến nơi hay chưa, hay thứ tự gói tin.
+
+*   **Kiểm soát luồng và tắc nghẽn (Flow Control & Congestion Control):**
+    *   **TCP**: Có cơ chế kiểm soát luồng (flow control) để đảm bảo bên gửi không gửi quá nhanh làm tràn bộ đệm của bên nhận, và kiểm soát tắc nghẽn (congestion control) để giảm tốc độ truyền khi mạng bị tắc nghẽn.
+    *   **UDP**: Không có các cơ chế này.
+
+*   **Tốc độ:**
+    *   **UDP**: Nhanh hơn TCP vì ít overhead (chi phí xử lý) hơn do không cần thiết lập kết nối, kiểm soát lỗi, kiểm soát luồng, v.v.
+    *   **TCP**: Chậm hơn UDP do phải thực hiện nhiều bước kiểm tra và đảm bảo.
+
+*   **Kích thước Header:**
+    *   **TCP**: Có Header lớn hơn (thường 20-60 byte).
+    *   **UDP**: Có Header nhỏ hơn (chỉ 8 byte).
+
+*   **Ứng dụng điển hình:**
+    *   **TCP**: Thích hợp cho các ứng dụng yêu cầu độ tin cậy cao như duyệt web (HTTP), email (SMTP, POP3, IMAP), truyền tải file (FTP).
+    *   **UDP**: Thích hợp cho các ứng dụng cần tốc độ nhanh và chấp nhận mất mát một số dữ liệu, ví dụ như truyền tải video/audio trực tuyến (streaming), game online, DNS (Domain Name System).
+
+Vậy theo em, trong trường hợp nào thì ưu tiên sử dụng TCP, và khi nào thì UDP sẽ là lựa chọn tốt hơn?
+
+---
+*   Ngoài TCP và UDP, còn có những giao thức nào khác ở tầng Giao vận không?
+*   Tại sao DNS lại thường sử dụng UDP thay vì TCP, mặc dù độ tin cậy của UDP thấp hơn?
+*   Nếu một ứng dụng cần cả tốc độ và độ tin cậy, liệu có cách nào để kết hợp ưu điểm của cả TCP và UDP không?",0.0,0.8493858513380887
+Mo hinh OSI co bao nhieu tang?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Mô hình OSI (Open Systems Interconnection) có 7 tầng. Các tầng này giúp chuẩn hóa cách thức các hệ thống máy tính giao tiếp với nhau.
+
+Các tầng của mô hình OSI bao gồm:
+1.  **Tầng vật lý** (Physical Layer)
+2.  **Tầng liên kết dữ liệu** (Data Link Layer)
+3.  **Tầng mạng** (Network Layer)
+4.  **Tầng giao vận** (Transport Layer)
+5.  **Tầng phiên** (Session Layer)
+6.  **Tầng trình bày** (Presentation Layer)
+7.  **Tầng ứng dụng** (Application Layer)
+
+Bạn có muốn tìm hiểu kỹ hơn về chức năng của từng tầng trong mô hình OSI không?
+
+*   Mỗi tầng trong mô hình OSI có chức năng gì cụ thể?
+*   Giao thức nào thường được sử dụng ở Tầng Mạng?
+*   Mối quan hệ giữa mô hình OSI và mô hình TCP/IP là gì?",0.0,0.8952184841394103
+Dia chi MAC la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Địa chỉ MAC (Media Access Control) là một định danh vật lý (physical address) duy nhất được gán cho mỗi giao diện mạng (như card mạng Ethernet hoặc Wi-Fi) của một thiết bị. Nó giúp nhận dạng thiết bị đó trên một mạng cục bộ (LAN).
+
+Các đặc điểm chính của địa chỉ MAC:
+*   **Duy nhất:** Mỗi địa chỉ MAC được coi là duy nhất trên toàn cầu, do nhà sản xuất phần cứng gán cho card mạng khi sản xuất.
+*   **Định dạng:** Thường có độ dài 48-bit (hoặc 64-bit) và được biểu diễn dưới dạng 6 cặp số thập lục phân (hexadecimal), cách nhau bởi dấu hai chấm (:) hoặc dấu gạch ngang (-). Ví dụ: `00:1A:2B:3C:4D:5E`.
+*   **Lớp OSI:** Địa chỉ MAC hoạt động ở Lớp liên kết dữ liệu (Data Link Layer - Layer 2) của mô hình OSI.
+*   **Mục đích:** Được sử dụng để giao tiếp giữa các thiết bị trong cùng một phân đoạn mạng cục bộ, giúp xác định thiết bị gửi và thiết bị nhận dữ liệu.
+
+Địa chỉ MAC giống như số sê-ri của card mạng trên thiết bị của bạn. Vậy, theo bạn, điều gì sẽ xảy ra nếu có hai thiết bị trong cùng một mạng có cùng một địa chỉ MAC?
+
+*   Sự khác biệt chính giữa địa chỉ MAC và địa chỉ IP là gì?
+*   Tại sao mỗi thiết bị mạng cần một địa chỉ MAC duy nhất?
+*   Địa chỉ MAC đóng vai trò như thế nào trong quá trình truyền dữ liệu giữa hai thiết bị trong cùng một mạng cục bộ (LAN)?",0.0,0.8441775818197016
+DNS dung de lam gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","DNS (Domain Name System) được dùng để chuyển đổi các tên miền dễ nhớ (ví dụ: google.com) thành địa chỉ IP (ví dụ: 172.217.160.142) mà máy tính có thể hiểu được.
+
+Cụ thể hơn, DNS có các tác dụng sau:
+*   **Khả năng truy cập:** Giúp người dùng dễ dàng truy cập website bằng tên miền thay vì phải nhớ địa chỉ IP phức tạp. (Nguồn: XDTKUDTMDT_CH6)
+*   **Quản lý linh hoạt:** Cho phép bạn thay đổi địa chỉ IP của web server mà không cần thay đổi tên miền. (Nguồn: XDTKUDTMDT_CH6)
+*   **Phân tải:** Có thể phân phối lưu lượng truy cập đến nhiều web server khác nhau, giúp tăng khả năng chịu tải của website. (Nguồn: XDTKUDTMDT_CH6)
+
+Khi bạn nhập một tên miền vào trình duyệt, trình duyệt sẽ gửi yêu cầu đến máy chủ DNS để lấy địa chỉ IP tương ứng, sau đó mới truy cập vào máy chủ web. (Nguồn: XDTKUDTMDT_CH6)
+
+Bạn có nghĩ rằng nếu không có DNS, việc duyệt web của chúng ta sẽ gặp những khó khăn gì không?
+
+*   Nếu không có DNS, người dùng sẽ phải làm gì để truy cập một trang web?
+*   Ngoài tên miền và địa chỉ IP, bạn có biết DNS còn liên quan đến những loại bản ghi nào khác không?
+*   Theo bạn, tại sao việc DNS có thể phân phối lưu lượng truy cập đến nhiều web server lại quan trọng đối với các website lớn?",0.09523809523809523,0.8995498919828661
+Khoa ngoai (Foreign Key) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Khoá ngoại (Foreign Key) là một trường (cột) hoặc tập hợp các trường trong một bảng của cơ sở dữ liệu quan hệ, được sử dụng để thiết lập một liên kết hoặc mối quan hệ giữa dữ liệu của hai bảng. Về bản chất, khóa ngoại trong một bảng sẽ tham chiếu đến khóa chính (Primary Key) của một bảng khác.
+
+Mục đích chính của khoá ngoại là để:
+*   **Liên kết các bảng:** Cho phép kết nối thông tin từ nhiều bảng khác nhau dựa trên mối quan hệ giữa chúng.
+*   **Đảm bảo tính toàn vẹn tham chiếu (Referential Integrity):** Đảm bảo rằng mỗi giá trị trong cột khoá ngoại phải tương ứng với một giá trị tồn tại trong cột khoá chính của bảng được tham chiếu. Điều này ngăn chặn việc tạo ra các bản ghi ""mồ côi"" (orphan records) hoặc dữ liệu không nhất quán.
+
+**Ví dụ:**
+
+Hãy tưởng tượng bạn có hai bảng: `Khách hàng` và `Đơn hàng`.
+*   Bảng `Khách hàng` có một cột `MaKhachHang` (ID khách hàng) làm khoá chính.
+*   Bảng `Đơn hàng` sẽ có một cột `MaKhachHang` làm khoá ngoại, tham chiếu đến cột `MaKhachHang` trong bảng `Khách hàng`.
+
+Khi đó, mỗi đơn hàng trong bảng `Đơn hàng` bắt buộc phải được liên kết với một khách hàng hiện có trong bảng `Khách hàng`, giúp hệ thống duy trì tính nhất quán và chính xác của dữ liệu.
+
+Khoá ngoại đóng vai trò quan trọng trong việc thiết kế cơ sở dữ liệu chuẩn hóa, giúp tổ chức dữ liệu một cách logic và hiệu quả.
+
+Bạn nghĩ việc sử dụng khoá ngoại mang lại lợi ích gì cho việc quản lý dữ liệu trong một ứng dụng thương mại điện tử?
+
+*   Làm thế nào để đảm bảo tính toàn vẹn dữ liệu khi sử dụng khoá ngoại?
+*   Ngoài khoá chính và khoá ngoại, còn những loại khoá nào khác trong cơ sở dữ liệu quan hệ?
+*   Việc không sử dụng khoá ngoại có thể dẫn đến những vấn đề gì cho cơ sở dữ liệu và ứng dụng?",0.0,0.8386628157562313
+Tri tue nhan tao (AI) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Trí tuệ nhân tạo (Artificial Intelligence - AI) là một lĩnh vực của khoa học máy tính tập trung vào việc tạo ra các hệ thống hoặc máy móc có khả năng thực hiện các tác vụ đòi hỏi trí thông minh của con người. Điều này bao gồm khả năng học hỏi từ dữ liệu, giải quyết vấn đề, nhận diện mẫu, hiểu ngôn ngữ tự nhiên, đưa ra quyết định, và thậm chí là sáng tạo.
+
+Mục tiêu chính của AI là giúp máy móc có thể suy nghĩ, lý luận và hành động một cách thông minh, tự động hóa các công việc phức tạp mà trước đây chỉ con người mới có thể làm được.
+
+Ví dụ, khi bạn nói chuyện với một trợ lý ảo trên điện thoại, đó là một dạng AI đang hoạt động để hiểu và phản hồi lại bạn. Hay khi các trang web đề xuất sản phẩm bạn có thể thích dựa trên lịch sử mua sắm, đó cũng là ứng dụng của AI.
+
+Theo em, việc phát triển AI có những tác động tích cực và tiêu cực nào đến xã hội chúng ta?
+
+*   Em có thể kể tên một vài ứng dụng cụ thể của AI mà em biết trong cuộc sống hàng ngày không?
+*   Theo em, điều gì làm cho một chiếc máy tính ""thông minh"" hơn những chiếc máy tính thông thường?
+*   Để một hệ thống AI có thể ""học hỏi"", nó cần những yếu tố cơ bản nào?",0.0,0.7932924491236912
+Hoc may (Machine Learning) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Học máy (Machine Learning) là một lĩnh vực của Trí tuệ nhân tạo (Artificial Intelligence - AI) cho phép máy tính học hỏi từ dữ liệu mà không cần được lập trình tường minh cho từng nhiệm vụ cụ thể. Thay vì được lập trình để thực hiện một công việc cụ thể, các hệ thống học máy được ""huấn luyện"" bằng cách phân tích lượng lớn dữ liệu, từ đó tự động tìm ra các quy luật, mẫu hình (patterns) và đưa ra dự đoán hoặc quyết định.
+
+**Ví dụ:** Khi bạn thấy gợi ý sản phẩm trên các trang thương mại điện tử hoặc bộ lọc thư rác trong email, đó đều là ứng dụng của học máy.
+
+Vậy, theo bạn, những loại dữ liệu nào thường được dùng để ""huấn luyện"" một hệ thống học máy?
+
+*   Học máy khác gì so với lập trình truyền thống?
+*   Bạn có biết ứng dụng nào của học máy trong đời sống hàng ngày không?
+*   Để một hệ thống học máy đưa ra dự đoán tốt, điều gì là quan trọng nhất: lượng dữ liệu hay chất lượng dữ liệu?",0.0,0.8382199881424368
+Ma hoa doi xung la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Mã hóa đối xứng là phương pháp bảo mật thông tin trong đó **chỉ một khóa duy nhất** được dùng để cả mã hóa (biến dữ liệu thành dạng không đọc được) và giải mã (chuyển dữ liệu đã mã hóa trở lại dạng gốc).
+
+Nói cách khác, nếu bạn dùng một chìa khóa để khóa hộp thư, người nhận cũng phải có chính xác chìa khóa đó để mở hộp thư ra.
+
+Bạn có thấy điểm mạnh và điểm yếu của việc chỉ dùng một khóa này là gì không?
+
+*   Nếu khóa bí mật trong mã hóa đối xứng bị lộ, điều gì sẽ xảy ra với dữ liệu đã được mã hóa?
+*   Theo bạn, tại sao mã hóa đối xứng thường được dùng để mã hóa lượng lớn dữ liệu thay vì mã hóa bất đối xứng?
+*   Để khắc phục thách thức về chia sẻ khóa an toàn, người ta có thể áp dụng những phương pháp nào trong thực tế?",0.0,0.8121126622750546
+Git dung de lam gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+Git được sử dụng chủ yếu làm một hệ thống kiểm soát phiên bản (version control system) phân tán. Các công dụng chính của Git bao gồm:
+
+*   **Quản lý mã nguồn:** Git giúp theo dõi mọi thay đổi được thực hiện trong mã nguồn của dự án theo thời gian. Nó ghi lại lịch sử các phiên bản, cho phép bạn biết ai đã thay đổi gì, khi nào và tại sao.
+*   **Hợp tác làm việc nhóm:** Git cho phép nhiều nhà phát triển cùng làm việc trên cùng một dự án một cách hiệu quả, giúp hợp nhất (merge) các thay đổi từ nhiều người mà không gây xung đột.
+*   **Phục hồi phiên bản:** Trong trường hợp có lỗi hoặc cần quay lại một trạng thái trước đó của dự án, Git giúp bạn dễ dàng phục hồi các phiên bản mã nguồn cũ.
+*   **Triển khai ứng dụng:** Như tài liệu đã đề cập, Git cũng được sử dụng để quản lý mã nguồn và triển khai ứng dụng lên server. (Theo [Đoạn 1 — XDTKUDTMDT_CH6])
+
+---
+*   Bạn có thể giải thích thêm về khái niệm ""hệ thống kiểm soát phiên bản phân tán"" của Git không?
+*   Việc sử dụng Git trong quy trình triển khai ứng dụng (deployment) có những ưu điểm nào so với các phương pháp khác được nêu trong tài liệu?
+*   Theo bạn, một tình huống cụ thể nào mà chức năng phục hồi phiên bản của Git sẽ cực kỳ hữu ích?",0.0,0.8797702153853627
+SQL Injection la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+SQL Injection là một kỹ thuật tấn công bảo mật trong đó kẻ tấn công chèn (inject) các đoạn mã SQL độc hại vào các trường nhập liệu của một ứng dụng (như ô tìm kiếm, trường đăng nhập) nhằm thực thi các câu lệnh SQL trái phép trên cơ sở dữ liệu. Mục đích thường là để truy cập, thay đổi hoặc xóa dữ liệu nhạy cảm, thậm chí là bỏ qua cơ chế xác thực.
+
+Về cơ bản, khi một ứng dụng không kiểm tra hoặc làm sạch đúng cách dữ liệu đầu vào từ người dùng trước khi ghép vào câu lệnh SQL, kẻ tấn công có thể lợi dụng điều này để thay đổi ý nghĩa của câu lệnh gốc, buộc database thực hiện những thao tác mà nó không được phép.
+
+Vậy làm thế nào để các nhà phát triển có thể ngăn chặn hiệu quả loại tấn công SQL Injection này?
+
+*   Ngoài việc kiểm tra dữ liệu đầu vào, còn có những phương pháp nào khác để bảo vệ cơ sở dữ liệu khỏi SQL Injection?
+*   Bạn có thể nghĩ ra ví dụ khác về một câu lệnh SQL bị tấn công bởi SQL Injection và hậu quả của nó không?
+*   Tại sao việc hiển thị thông báo lỗi chi tiết cho người dùng cuối lại có thể tạo cơ hội cho kẻ tấn công SQL Injection?",0.0,0.8780844273594163
+XSS (Cross Site Scripting) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+XSS (Cross-Site Scripting) là một lỗ hổng bảo mật phổ biến trên các ứng dụng web. Nó cho phép kẻ tấn công chèn các đoạn mã độc (thường là JavaScript) vào các trang web hợp lệ. Khi một người dùng truy cập vào trang web đã bị chèn mã độc này, trình duyệt của họ sẽ thực thi đoạn mã đó.
+
+Hậu quả của một cuộc tấn công XSS có thể rất nghiêm trọng, bao gồm:
+*   **Đánh cắp dữ liệu người dùng:** Kẻ tấn công có thể lấy cắp cookie, thông tin phiên làm việc, hoặc các dữ liệu nhạy cảm khác từ trình duyệt của nạn nhân.
+*   **Thực hiện các hành động trái phép:** Kẻ tấn công có thể thực thi các lệnh trong trình duyệt của nạn nhân, ví dụ như gửi yêu cầu HTTP hoặc chuyển hướng người dùng đến các trang web lừa đảo.
+*   **Thay đổi giao diện hoặc chức năng của trang web:** Gây hiểu lầm hoặc phá hoại trải nghiệm người dùng.
+
+Để dễ hình dung, hãy tưởng tượng một trang web cho phép người dùng đăng bình luận. Nếu trang web đó không kiểm tra kỹ nội dung bình luận, một kẻ tấn công có thể chèn vào bình luận của mình một đoạn mã JavaScript. Khi người dùng khác xem bình luận đó, trình duyệt của họ sẽ tự động chạy đoạn mã mà kẻ tấn công đã chèn vào.
+
+---
+Để hiểu sâu hơn về XSS, bạn có thể suy nghĩ về những câu hỏi sau:
+*   Làm thế nào để các nhà phát triển web có thể phòng tránh được lỗ hổng XSS trong ứng dụng của mình?
+*   Ngoài việc đánh cắp cookie, còn có những kiểu tấn công XSS nào khác mà kẻ xấu có thể thực hiện?
+*   Tại sao việc sử dụng các thư viện hoặc framework web hiện đại lại giúp giảm thiểu nguy cơ XSS?",0.0,0.8709356392343574
+Mo hinh OSI co bao nhieu tang?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Mô hình OSI (Open Systems Interconnection) có 7 tầng. Đây là một mô hình tham chiếu giúp chuẩn hóa cách thức các hệ thống máy tính giao tiếp với nhau.
+
+Các tầng của mô hình OSI bao gồm:
+1.  **Tầng vật lý** (Physical Layer)
+2.  **Tầng liên kết dữ liệu** (Data Link Layer)
+3.  **Tầng mạng** (Network Layer)
+4.  **Tầng giao vận** (Transport Layer)
+5.  **Tầng phiên** (Session Layer)
+6.  **Tầng trình bày** (Presentation Layer)
+7.  **Tầng ứng dụng** (Application Layer)
+
+Bạn có thắc mắc gì về chức năng của từng tầng trong mô hình này không?
+
+*   Mỗi tầng trong mô hình OSI có chức năng gì cụ thể?
+*   Tầng nào trong mô hình OSI chịu trách nhiệm định tuyến dữ liệu giữa các mạng khác nhau?
+*   Làm thế nào để phân biệt mô hình OSI với mô hình TCP/IP?",0.0,0.8964369042469501
+Dia chi IP la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","Địa chỉ IP (Internet Protocol address) là một địa chỉ số duy nhất được gán cho mỗi thiết bị (như máy tính, điện thoại, máy chủ) kết nối vào một mạng máy tính sử dụng giao thức Internet. Nó hoạt động như một định danh giúp các thiết bị có thể tìm thấy và giao tiếp với nhau trên mạng.
+
+Ví dụ, khi em nhập một tên miền dễ nhớ như ""google.com"" vào trình duyệt, hệ thống DNS (Domain Name System) sẽ chuyển đổi tên miền đó thành địa chỉ IP tương ứng (ví dụ: 172.217.160.142) mà máy tính có thể hiểu được để truy cập vào máy chủ web (web server) chứa trang web đó.
+(Trích từ [Đoạn 3 — XDTKUDTMDT_CH6])
+
+*   Nếu một thiết bị không có địa chỉ IP, nó có thể tham gia vào mạng internet và giao tiếp với các thiết bị khác được không? Vì sao?
+*   Em có biết có bao nhiêu phiên bản (version) khác nhau của giao thức IP đang được sử dụng phổ biến hiện nay không?
+*   Theo em, việc một website có thể phân tải (load balancing) lưu lượng truy cập đến nhiều web server khác nhau (như đã nói trong tài liệu về DNS) có liên quan gì đến cách các địa chỉ IP hoạt động không?",0.2777777777777778,0.9088851656527264
+Khoa chinh (Primary Key) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Khoá chính (Primary Key) là một trường (hoặc một tập hợp các trường) trong một bảng của cơ sở dữ liệu quan hệ, được sử dụng để định danh một cách duy nhất mỗi bản ghi (hàng) trong bảng đó.
+
+Các đặc điểm chính của Khoá chính:
+*   **Duy nhất (Unique):** Mỗi giá trị của khoá chính phải khác biệt hoàn toàn so với các giá trị khác trong cùng một cột. Không có hai bản ghi nào có thể có cùng một giá trị khoá chính.
+*   **Không rỗng (Not Null):** Giá trị của khoá chính không được phép để trống (NULL). Mỗi bản ghi bắt buộc phải có một giá trị cho khoá chính.
+
+Mục đích của khoá chính là để đảm bảo tính toàn vẹn của dữ liệu và cho phép dễ dàng truy xuất, cập nhật hoặc xóa một bản ghi cụ thể mà không gây nhầm lẫn. Nó cũng đóng vai trò quan trọng trong việc thiết lập mối quan hệ giữa các bảng trong cơ sở dữ liệu.
+
+Ví dụ: Trong một bảng chứa thông tin học sinh, ""Mã số học sinh"" (Student ID) thường được chọn làm khoá chính vì mỗi học sinh sẽ có một mã số duy nhất và không bị trùng lặp.
+
+*   Theo em, tại sao việc chọn một trường làm khoá chính lại cần đảm bảo tính ""duy nhất"" và ""không rỗng""?
+*   Nếu một bảng không có khoá chính, điều gì có thể xảy ra khi muốn liên kết dữ liệu với một bảng khác?
+*   Ngoài ""Mã số học sinh"", em có thể nghĩ ra ví dụ nào khác về khoá chính trong các tình huống thực tế không?",0.0,0.7705805344982157
+NoSQL khac gi SQL?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Chào bạn, chúng ta đã thảo luận về SQL và NoSQL ở lần trước rồi. Để tóm tắt lại một cách ngắn gọn, sự khác biệt chính giữa chúng nằm ở cách chúng tổ chức và quản lý dữ liệu:
+
+*   **Mô hình dữ liệu:**
+    *   **SQL (cơ sở dữ liệu quan hệ):** Dữ liệu được sắp xếp vào các bảng (tables) có cấu trúc cố định, các bảng này liên kết với nhau qua các khóa. Nó giống như việc bạn sắp xếp thông tin vào các bảng tính Excel có quan hệ chặt chẽ.
+    *   **NoSQL (phi quan hệ):** Có nhiều mô hình khác nhau (ví dụ: tài liệu, cặp khóa-giá trị, đồ thị...). Dữ liệu rất linh hoạt, không bị ràng buộc bởi cấu trúc bảng cố định. Nó giống như bạn có nhiều loại hồ sơ khác nhau, mỗi loại được tổ chức theo cách riêng phù hợp với nội dung của nó.
+*   **Cấu trúc dữ liệu (Schema):**
+    *   **SQL:** Yêu cầu một cấu trúc dữ liệu (schema) rõ ràng và cố định ngay từ đầu.
+    *   **NoSQL:** Rất linh hoạt, có thể thay đổi cấu trúc dữ liệu mà không cần phải định nghĩa lại toàn bộ hệ thống.
+*   **Khả năng mở rộng (Scalability):**
+    *   **SQL:** Thường mở rộng theo chiều dọc (vertical scaling) bằng cách nâng cấp máy chủ mạnh hơn.
+    *   **NoSQL:** Dễ dàng mở rộng theo chiều ngang (horizontal scaling) bằng cách thêm nhiều máy chủ rẻ tiền hơn.
+*   **Tính nhất quán và sẵn sàng:**
+    *   **SQL:** Ưu tiên tính nhất quán dữ liệu cao (ACID properties), đảm bảo mọi giao dịch đều chính xác.
+    *   **NoSQL:** Thường ưu tiên tính sẵn sàng và khả năng chịu lỗi (BASE properties), chấp nhận một mức độ nhất quán thấp hơn trong một thời điểm nhỏ.
+
+Nói tóm lại, SQL phù hợp cho các dữ liệu có cấu trúc chặt chẽ và cần tính nhất quán cao, trong khi NoSQL thích hợp cho dữ liệu lớn, thay đổi thường xuyên và cần khả năng mở rộng linh hoạt.
+
+Bạn có thắc mắc cụ thể nào về một loại cơ sở dữ liệu nào không?
+
+*   Trong những trường hợp nào thì bạn nghĩ SQL sẽ là lựa chọn tối ưu hơn NoSQL?
+*   Việc ""mở rộng theo chiều dọc"" và ""mở rộng theo chiều ngang"" có ý nghĩa gì đối với chi phí và hiệu suất của một hệ thống cơ sở dữ liệu?
+*   Theo bạn, một trang thương mại điện tử (E-commerce) sẽ có xu hướng sử dụng SQL hay NoSQL cho các loại dữ liệu khác nhau (ví dụ: thông tin sản phẩm, lịch sử giao dịch, thông tin giỏ hàng)?",0.0,0.8347792170579135
+Hoc may (Machine Learning) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Học máy (Machine Learning) là một nhánh của Trí tuệ nhân tạo (Artificial Intelligence - AI) cho phép máy tính tự động học hỏi từ dữ liệu mà không cần được lập trình cụ thể từng bước. Thay vì phải được ""chỉ dẫn"" từng quy tắc, hệ thống học máy sẽ tự tìm ra các mẫu hình và quy luật trong dữ liệu để đưa ra dự đoán hoặc quyết định.
+
+Ví dụ, khi bạn sử dụng điện thoại để nhận diện khuôn mặt, đó là một ứng dụng của học máy. Hệ thống đã được ""huấn luyện"" với rất nhiều hình ảnh khuôn mặt để có thể phân biệt và nhận diện.
+
+Vậy, theo em, điểm khác biệt cốt lõi giữa học máy và việc lập trình truyền thống là gì?
+
+*   Theo em, tại sao học máy lại được coi là một ""ngành con"" của Trí tuệ nhân tạo (AI)?
+*   Khi một mô hình học máy đưa ra dự đoán sai, theo em, nguyên nhân có thể là do đâu?
+*   Ngoài ví dụ về gợi ý sản phẩm hay lọc thư rác, em có thể nghĩ ra ứng dụng nào khác của học máy trong các lĩnh vực như y tế hay tài chính không?",0.0,0.7984776430001951
+Hoc sau (Deep Learning) la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Học sâu (Deep Learning) là một lĩnh vực con của Học máy (Machine Learning). Nó sử dụng các mạng nơ-ron nhân tạo (Artificial Neural Networks) với nhiều lớp (""sâu"") để học và tự động trích xuất các đặc trưng phức tạp từ một lượng lớn dữ liệu. Phương pháp này được lấy cảm hứng từ cách bộ não con người hoạt động, giúp máy tính có thể nhận diện các mẫu và mối quan hệ mà không cần được lập trình cụ thể cho từng quy tắc.
+
+Deep Learning đặc biệt hiệu quả trong việc giải quyết các bài toán phức tạp như nhận diện hình ảnh, xử lý ngôn ngữ tự nhiên, nhận dạng giọng nói và các hệ thống đề xuất.
+
+Nếu Deep Learning học được từ dữ liệu, vậy theo bạn, liệu nó có thể ""học sai"" hoặc đưa ra những kết quả không mong muốn không?
+
+*   Bạn có thể kể tên một ứng dụng của Deep Learning mà bạn thường xuyên sử dụng không?
+*   Tại sao việc có nhiều lớp trong mạng nơ-ron lại được gọi là ""sâu"" và nó có ý nghĩa gì?
+*   Bạn nghĩ điều gì sẽ xảy ra nếu chúng ta chỉ sử dụng một mạng nơ-ron với ít lớp (nông) cho một bài toán phức tạp?",0.0,0.8091272807793608
+Mang no-ron nhan tao la gi?,"['cập đến nhiều web server \nkhác nhau, giúp tăng khả năng chịu tải của website TẦM QUAN TRỌNG\n\n17\n•SSL là một giao thức bảo mật, tạo ra kết nối mã hóa giữa trình duyệt và \nweb server, đảm bảo rằng tất c...', 'XÂY DỰNG VÀ \nTRIỂN KHAI ỨNG DỤNG \nTHƯƠNG MẠI ĐIỆN TỬ\nChương 6 CÁC TÍNH NĂNG NÂNG CAO \nVÀ TRIỂN KHAI WEBSITE \nTHƯƠNG MẠI ĐIỆN TỬ\n\nCHỨC NĂNG MAIL, \nUPLOAD VÀ QUẢN LÝ \nTẬP TIN\n\n3\nCHỨC NĂNG MAIL\nXác nhận ...', 'năng mở rộng, độ tin cậy và hiệu năng \ncao QUẢN LÝ TẬP TIN\n\n9\n•Các chức năng quản lý:\n•Hiển thị tập tin:Hiển thị danh sách các tập tin đã upload, cho phép người dùng \nxem trước hoặc tải xuống •Xóa tập...']","*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*
+
+Mạng nơ-ron nhân tạo (Artificial Neural Network - ANN) là một mô hình tính toán được lấy cảm hứng từ cách bộ não con người học hỏi và xử lý thông tin. Nó được tạo thành từ nhiều ""nơ-ron"" (nodes) ảo được kết nối với nhau thành các lớp.
+
+Về cơ bản, một mạng nơ-ron hoạt động bằng cách:
+*   **Đầu vào:** Nhận dữ liệu (ví dụ: hình ảnh, văn bản, số liệu) ở lớp đầu tiên.
+*   **Xử lý:** Dữ liệu được truyền qua các lớp ẩn, nơi mỗi nơ-ron thực hiện một phép tính đơn giản và truyền kết quả đến các nơ-ron tiếp theo. Các kết nối này có ""trọng số"" (weights) và ""thiên vị"" (biases) được điều chỉnh trong quá trình học.
+*   **Đầu ra:** Cuối cùng, mạng đưa ra một dự đoán hoặc phân loại ở lớp cuối cùng.
+
+Quá trình ""học"" của mạng nơ-ron là việc điều chỉnh các trọng số và thiên vị này để mạng có thể đưa ra kết quả chính xác nhất cho một nhiệm vụ cụ thể, như nhận diện khuôn mặt hay dự đoán giá cổ phiếu.
+
+Bạn có hình dung được mạng nơ-ron có thể ""học"" được như thế nào không?
+
+*   Theo bạn, điểm khác biệt chính giữa cách học của mạng nơ-ron nhân tạo và cách một chương trình máy tính truyền thống hoạt động theo các quy tắc được lập trình sẵn là gì?
+*   Nếu mạng nơ-ron được lấy cảm hứng từ bộ não, thì bạn nghĩ ""trọng số"" và ""hàm kích hoạt"" trong mạng nơ-ron có vai trò tương tự như bộ phận nào trong não bộ con người?
+*   Ngoài các ví dụ đã nêu, bạn có thể kể thêm một ứng dụng thực tế nào khác mà bạn nghĩ rằng mạng nơ-ron nhân tạo đang được sử dụng không?",0.0,0.804906639030058

@@ -3,12 +3,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../../contexts/authContext'
 import GlassModal from '../common/GlassModal'
-import { 
-  Upload, 
-  Video, 
-  Play, 
-  Trash2, 
-  Eye, 
+import {
+  Upload,
+  Video,
+  Play,
+  Trash2,
+  Eye,
   Clock,
   FileVideo,
   X
@@ -56,7 +56,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
     description: '',
     file: null as File | null
   })
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -165,7 +165,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
         if (end >= file.size) {
           end = file.size - 1
         }
-        
+
         const chunk = file.slice(start, end + 1)
         const uploadData = new FormData()
         uploadData.append('file', chunk)
@@ -190,7 +190,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
         }
 
         const chunkResult = await chunkResponse.json()
-        
+
         // Update progress
         const percentComplete = ((end + 1) / file.size) * 100
         setUploadProgress(percentComplete)
@@ -350,7 +350,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           <Video className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có video nào</h4>
           <p className="text-gray-600">
-            {user?.role === 'teacher' 
+            {user?.role === 'teacher'
               ? 'Đăng video bài giảng đầu tiên để học sinh có thể xem'
               : 'Giáo viên chưa đăng video bài giảng nào'
             }
@@ -394,7 +394,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
                 {video.description && (
                   <p className="text-sm text-gray-600 mb-3 line-clamp-2">{video.description}</p>
                 )}
-                
+
                 <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
                   <div className="flex items-center gap-4">
                     <span className="flex items-center gap-1">
@@ -502,7 +502,7 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
                       <span>{Math.round(uploadProgress)}%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div 
+                      <div
                         className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                         style={{ width: `${uploadProgress}%` }}
                       ></div>
