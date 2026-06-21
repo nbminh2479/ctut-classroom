@@ -353,20 +353,11 @@ export async function POST(request: NextRequest) {
     console.log(`   - Type: ${submissionType}`)
     console.log(`   - Partial: ${partialScoring ? 'Yes' : 'No'}`)
 
-    // Cleanup session sau khi submit thành công (skip for performance)
-    // const cleanupResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/test-session/cleanup`, {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({
-    //     studentId,
-    //     testId,
-    //     reason: submissionType === 'MANUAL' ? 'MANUAL_SUBMIT' : 'AUTO_SUBMIT',
-    //     timestamp: new Date().toISOString()
-    //   })
-    // })
-
-    // const cleanupResult = await cleanupResponse.json()
-    // console.log(`🗑️ Session cleanup after submit:`, cleanupResult)
+    // Cleanup session sau khi submit thành công (chạy ngầm để tối ưu)
+    db.collection('deviceSessions').updateMany(
+      { userId: new ObjectId(studentId), testId },
+      { $set: { testId: null, sessionId: null } }
+    ).catch(e => console.error('Failed to update device sessions:', e));
 
     console.log(`⏱️ Total submit time: ${Date.now() - startTime}ms`)
 

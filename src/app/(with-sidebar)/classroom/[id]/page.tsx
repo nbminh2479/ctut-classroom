@@ -142,6 +142,7 @@ export default function StudentClassroomDetailPage() {
   const [meetings, setMeetings] = useState<MeetingRoom[]>([])
   const [classroomMaterials, setClassroomMaterials] = useState<any[]>([])
   const [tests, setTests] = useState<Test[]>([])
+  const [tabStats, setTabStats] = useState<Record<string, number>>({})
   const [activeTab, setActiveTab] = useState<'lessons' | 'students' | 'announcements' | 'meetings' | 'materials' | 'tests'>('announcements')
   const [loading, setLoading] = useState(true)
   const [testsLoading, setTestsLoading] = useState(false)
@@ -268,13 +269,30 @@ export default function StudentClassroomDetailPage() {
     }
   }, [classroomId, user])
 
+  const fetchTabStats = useCallback(async () => {
+    if (!classroomId) return
+    try {
+      const userId = user?.id || (user as any)?._id
+      const response = await fetch(`/api/classroom/${classroomId}/stats${userId ? `?userId=${userId}` : ''}`)
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setTabStats(data.stats)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching tab stats:', error)
+    }
+  }, [classroomId, user])
+
   // Tải thông tin lớp học và tab mặc định (Thông báo) ban đầu
   useEffect(() => {
     const loadInitialData = async () => {
       setLoading(true)
       await Promise.all([
         fetchClassroom(),
-        fetchAnnouncements()
+        fetchAnnouncements(),
+        fetchTabStats()
       ])
       setLoadedTabs(new Set(['announcements']))
       setLoading(false)
@@ -283,7 +301,7 @@ export default function StudentClassroomDetailPage() {
     if (classroomId && user) {
       loadInitialData()
     }
-  }, [classroomId, user, fetchClassroom, fetchAnnouncements])
+  }, [classroomId, user, fetchClassroom, fetchAnnouncements, fetchTabStats])
 
   // Tải dữ liệu các tab khác theo cơ chế Lazy Loading
   useEffect(() => {
@@ -385,7 +403,9 @@ export default function StudentClassroomDetailPage() {
   }
 
   const getTabCount = (tabId: string) => {
-    if (!loadedTabs.has(tabId)) return '...'
+    if (!loadedTabs.has(tabId)) {
+      return tabStats[tabId] !== undefined ? tabStats[tabId] : '...'
+    }
     switch (tabId) {
       case 'announcements':
         return announcements.length

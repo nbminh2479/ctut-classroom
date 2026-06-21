@@ -33,7 +33,7 @@ export async function GET(
         isHidden: { $ne: true }
       }),
       db.collection('announcements').countDocuments({ classroomId }),
-      db.collection('materials').countDocuments({ classroomId }),
+      db.collection('classroom_materials').countDocuments({ classroomId, isActive: true }),
       db.collection('meetings').countDocuments({ classroomId })
     ])
 

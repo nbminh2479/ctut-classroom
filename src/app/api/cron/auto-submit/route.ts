@@ -76,6 +76,12 @@ export async function GET(request: NextRequest) {
           }
         )
 
+        // Clear testId and sessionId from deviceSessions
+        await db.collection('deviceSessions').updateMany(
+          { userId: session.studentId, testId: session.testId },
+          { $set: { testId: null, sessionId: null } }
+        ).catch((e: Error) => console.error('Failed to update device sessions:', e));
+
         submittedCount++
         results.push({
           studentId: session.studentId,

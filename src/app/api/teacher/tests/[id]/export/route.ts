@@ -164,7 +164,7 @@ export async function GET(
             score: attempt.score || 0,
             startTime: attempt.startTime || doc.createdAt,
             endTime: attempt.submitTime,
-            status: attempt.submissionType === 'timeout' ? 'time-up' : 'completed'
+            status: (attempt.submissionType === 'timeout' || attempt.submissionType === 'AUTO_TIMEOUT') ? 'time-up' : (attempt.violations && attempt.violations.length >= 3 ? 'terminated-cheating' : 'completed')
           })
         })
       } else {

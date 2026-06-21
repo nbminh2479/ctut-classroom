@@ -550,6 +550,11 @@ export async function POST(request: NextRequest) {
       console.error('❌ Background cleanup failed:', error)
     })
 
+    db.collection('deviceSessions').updateMany(
+      { userId: new ObjectId(studentId), testId },
+      { $set: { testId: null, sessionId: null } }
+    ).catch(e => console.error('Failed to update device sessions:', e));
+
     const totalTime = Date.now() - startTime
 
     // Performance summary với format đẹp

@@ -195,6 +195,12 @@ export async function POST(request: NextRequest) {
       }
     )
 
+    // Clear testId and sessionId from deviceSessions
+    await db.collection('deviceSessions').updateMany(
+      { userId: new ObjectId(studentId), testId },
+      { $set: { testId: null, sessionId: null } }
+    ).catch(e => console.error('Failed to update device sessions:', e));
+
     console.log(' Teacher forced submission:', {
       attemptId: insertResult.insertedId,
       studentId,

@@ -151,7 +151,7 @@ export async function GET(
       studentName: attempt.studentName,
       startTime: attempt.startTime,
       endTime: attempt.endTime,
-      status: attempt.status,
+      status: (attempt.submissionType === 'timeout' || attempt.submissionType === 'AUTO_TIMEOUT') ? 'time-up' : (attempt.violations && attempt.violations.length >= 3 ? 'terminated-cheating' : 'completed'),
       score: attempt.score,
       correctAnswers: attempt.correctAnswers,
       totalQuestions: attempt.totalQuestions,

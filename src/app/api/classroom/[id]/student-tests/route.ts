@@ -75,9 +75,9 @@ export async function GET(
             const correctAnswers = attempt.correctAnswers || 0
             
             let status = 'completed'
-            if (attempt.submissionType === 'timeout') {
+            if (attempt.submissionType === 'timeout' || attempt.submissionType === 'AUTO_TIMEOUT') {
               status = 'terminated-time'
-            } else if (attempt.violations && attempt.violations.length > 0) {
+            } else if (attempt.violations && attempt.violations.length >= 3) {
               status = 'terminated-cheating'
             }
 
