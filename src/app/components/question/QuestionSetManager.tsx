@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import ExcelUploader from '../upload/excelUploader'
 import WordUploader from '../upload/wordUploader'
 import GlassModal from '@/app/components/common/GlassModal'
@@ -57,6 +57,34 @@ export default function QuestionSetManager({
   // Khi edit, hiển thị danh sách câu hỏi ngay; khi tạo mới, ẩn cho đến khi upload
   const [showQuestionsList, setShowQuestionsList] = useState(isEditing && (existingQuestionSet?.questions?.length || 0) > 0)
 
+  // Search, Pagination, and Scroll states
+  const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
+  const questionListRef = useRef<HTMLDivElement>(null)
+  const [newQuestionIndex, setNewQuestionIndex] = useState<number | null>(null)
+
+  // Computed values
+  const questionsWithOriginalIndex = questions.map((q, index) => ({ ...q, originalIndex: index }))
+  const filteredQuestions = questionsWithOriginalIndex.filter(q => 
+    (q.question || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+    (q.questionText || '').toLowerCase().includes(searchTerm.toLowerCase())
+  )
+  
+  const totalPages = Math.ceil(filteredQuestions.length / itemsPerPage)
+  const currentQuestions = filteredQuestions.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  )
+
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(totalPages)
+    }
+  }, [totalPages, currentPage])
+
+
+
   // Handler khi upload Excel/Word thành công
   const handleQuestionsUpdate = (uploadedQuestions: any[]) => {
     setQuestions(uploadedQuestions as Question[])
@@ -82,8 +110,14 @@ export default function QuestionSetManager({
       subject: subject,
       difficulty: 'medium'
     }
-    setQuestions([...questions, newQuestion])
+    const newQuestionsList = [...questions, newQuestion]
+    setQuestions(newQuestionsList)
     setShowQuestionsList(true) // Hiển thị danh sách để chỉnh sửa
+    
+    // Reset state to focus on newly added question
+    setSearchTerm('')
+    setCurrentPage(Math.ceil(newQuestionsList.length / itemsPerPage))
+    setNewQuestionIndex(newQuestionsList.length - 1)
   }
 
   // Xóa câu hỏi
@@ -766,11 +800,28 @@ Type: 1A`}
       {showQuestionsList && questions.length > 0 && (
         <div className="space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b">
-            <div>
+            <div className="flex-1 w-full max-w-xl">
               <h3 className="text-xl font-semibold text-gray-800">📝 Xem lại và chỉnh sửa câu hỏi</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                Tổng số: <strong className="text-blue-600">{questions.length}</strong> câu hỏi
-              </p>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 mt-2">
+                <p className="text-sm text-gray-600 min-w-max">
+                  Tổng số: <strong className="text-blue-600">{questions.length}</strong> câu hỏi
+                </p>
+                <div className="relative flex-1">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                    🔍
+                  </span>
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value)
+                      setCurrentPage(1)
+                    }}
+                    placeholder="Tìm kiếm câu hỏi..."
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  />
+                </div>
+              </div>
             </div>
             <div className="flex gap-2">
               {!isEditing && (
@@ -796,17 +847,73 @@ Type: 1A`}
             </div>
           </div>
 
-          <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
-            {questions.map((q, index) => (
-              <QuestionEditCard
-                key={index}
-                question={q}
-                index={index}
-                onEdit={(updated) => handleEditQuestion(index, updated)}
-                onDelete={() => handleDeleteQuestion(index)}
-              />
-            ))}
+          <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2" ref={questionListRef}>
+            {currentQuestions.length > 0 ? (
+              currentQuestions.map((q) => (
+                <QuestionEditCard
+                  key={q.originalIndex}
+                  question={q}
+                  index={q.originalIndex}
+                  onEdit={(updated) => handleEditQuestion(q.originalIndex, updated)}
+                  onDelete={() => handleDeleteQuestion(q.originalIndex)}
+                  autoFocus={q.originalIndex === newQuestionIndex}
+                />
+              ))
+            ) : (
+              <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-300">
+                Không tìm thấy câu hỏi nào phù hợp với "{searchTerm}"
+              </div>
+            )}
           </div>
+
+          {/* Phân trang */}
+          {totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t gap-4">
+              <span className="text-sm text-gray-600">
+                Hiển thị trang <strong className="font-semibold">{currentPage}</strong> / {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Trước
+                </button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                    .map((p, i, arr) => {
+                      if (i > 0 && arr[i - 1] !== p - 1) {
+                        return (
+                          <span key={`ellipsis-${p}`} className="px-2 text-gray-400">...</span>
+                        )
+                      }
+                      return (
+                        <button
+                          key={p}
+                          onClick={() => setCurrentPage(p)}
+                          className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+                            currentPage === p
+                              ? 'bg-blue-600 text-white'
+                              : 'text-gray-700 hover:bg-gray-100'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      )
+                  })}
+                </div>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Sau
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col sm:flex-row justify-between gap-3 pt-4 border-t">
             <div className="flex gap-2">

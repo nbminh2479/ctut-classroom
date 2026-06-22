@@ -1,14 +1,21 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 
 interface MathEditorProps {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  autoFocus?: boolean
 }
 
-const MathEditor: React.FC<MathEditorProps> = ({ value, onChange, placeholder }) => {
+const MathEditor: React.FC<MathEditorProps> = ({ value, onChange, placeholder, autoFocus }) => {
   const [showMathPanel, setShowMathPanel] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (autoFocus && textareaRef.current) {
+      textareaRef.current.focus()
+    }
+  }, [autoFocus])
 
   // Math symbols - NO formula suggestions to ensure fairness
   const mathSymbols = [

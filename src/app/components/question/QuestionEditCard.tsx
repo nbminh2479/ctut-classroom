@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { Question } from '@/app/types'
 import { generateImageId, convertIdFormatToImgTag } from '@/lib/answerImageId'
 import MathEditor from '@/components/MathEditor'
@@ -10,12 +10,28 @@ interface QuestionEditCardProps {
   index: number
   onEdit: (updatedQuestion: Question) => void
   onDelete: () => void
+  autoFocus?: boolean
 }
 
-export default function QuestionEditCard({ question, index, onEdit, onDelete }: QuestionEditCardProps) {
-  const [editedQuestion, setEditedQuestion] = useState<Question>(question)
+export default function QuestionEditCard({ question, index, onEdit, onDelete, autoFocus }: QuestionEditCardProps) {
+  const [editedQuestion, setEditedQuestion] = useState<Question>(() => {
+    const computedType = question.type || question.questionType || '1A'
+    return {
+      ...question,
+      type: computedType
+    }
+  })
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [answerImagePreviews, setAnswerImagePreviews] = useState<Record<number, string>>({})
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (autoFocus && cardRef.current) {
+      setTimeout(() => {
+        cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 50)
+    }
+  }, [autoFocus])
 
   // Auto-sync all changes to parent whenever editedQuestion changes
   const autoSave = (updates: Partial<Question>) => {
@@ -88,8 +104,8 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
     const labels: Record<string, string> = {
       '1A': '1️⃣ Một đáp án',
       '2A': '2️⃣ Nhiều đáp án',
-      Form: '📝 Tự luận',
-      Writing: '✍️ Tự luận tự do',
+      Form: '📝 Điền khuyết',
+      Writing: '✍️ Tự luận',
     }
     return labels[type] || type
   }
@@ -105,15 +121,15 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
   }
 
   return (
-    <div className="bg-white border-2 border-gray-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
+    <div ref={cardRef} className="bg-white border-2 border-gray-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
           <span className="flex-shrink-0 w-8 h-8 flex items-center justify-center bg-blue-600 text-white rounded-full font-bold text-sm">
             {index + 1}
           </span>
-          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getTypeBadgeColor(question.type || '1A')}`}>
-            {getTypeLabel(question.type || '1A')}
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getTypeBadgeColor(editedQuestion.type || '1A')}`}>
+            {getTypeLabel(editedQuestion.type || '1A')}
           </span>
         </div>
         <button
@@ -136,6 +152,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete }: 
               question: value
             })}
             placeholder="Nhập nội dung câu hỏi... (Có thể sử dụng ký hiệu toán học)"
+            autoFocus={autoFocus}
           />
           {/* Preview panel to show how HTML will render */}
           {(editedQuestion.questionText || editedQuestion.question) &&
