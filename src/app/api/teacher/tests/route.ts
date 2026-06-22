@@ -4,12 +4,12 @@ import { connectDB } from '@/lib/mongodb'
 
 export async function GET(request: NextRequest) {
   const startTime = Date.now()
-  
+
   try {
     const { searchParams } = new URL(request.url)
     const teacherId = searchParams.get('teacherId')
     const includeHidden = searchParams.get('includeHidden') === 'true'
-    
+
     if (!teacherId) {
       return NextResponse.json({ message: 'Teacher ID is required' }, { status: 400 })
     }
@@ -40,10 +40,10 @@ export async function GET(request: NextRequest) {
     const dbStartTime = Date.now()
     const db = await connectDB()
     const dbConnectTime = Date.now() - dbStartTime
-    
+
     // Tạo query filter
     const filter: any = { createdBy: teacherId }
-    
+
     if (!includeHidden) {
       // Chỉ lấy tests không bị ẩn
       filter.$or = [
@@ -51,9 +51,9 @@ export async function GET(request: NextRequest) {
         { isHidden: false }
       ]
     }
-    
+
     const queryStartTime = Date.now()
-    // Lấy danh sách bài kiểm tra của giáo viên với projection để tối ưu performance
+    // Lấy danh sách bài kiểm tra của giảng viên với projection để tối ưu performance
     const tests = await db.collection('test')
       .find(filter, {
         projection: {
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
       .sort({ createdAt: -1 })
       .limit(100) // Limit để tránh load quá nhiều tests
       .toArray()
-    
+
 
 
 

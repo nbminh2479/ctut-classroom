@@ -31,7 +31,7 @@ interface AnswerReviewItem {
   partialScore?: number
 }
 
-// Component riêng cho mỗi học sinh để tránh hook violation
+// Component riêng cho mỗi sinh viên để tránh hook violation
 interface StudentCardProps {
   student: {
     studentName: string
@@ -123,7 +123,7 @@ function StudentCard({ student, testTotalQuestions, formatDateTime, getStatusCol
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                       <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
-                        <div className="text-xs font-semibold text-blue-700 mb-1">Học sinh chọn</div>
+                        <div className="text-xs font-semibold text-blue-700 mb-1">Sinh viên chọn</div>
                         <div className="text-gray-800 whitespace-pre-wrap">{studentAnswer}</div>
                       </div>
                       <div className="bg-green-50 border border-green-100 rounded-lg p-3">
@@ -667,9 +667,9 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 ? 'border-blue-500 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
-              title="Danh sách học sinh đã làm bài (không bao gồm giáo viên ra đề)"
+              title="Danh sách sinh viên đã làm bài (không bao gồm giảng viên ra đề)"
             >
-              Học sinh ({testDetail.stats.totalStudents})
+              Sinh viên ({testDetail.stats.totalStudents})
             </button>
             <button
               onClick={() => setActiveTab('violations')}
@@ -706,8 +706,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     <MdPeople className="text-blue-600" size={24} />
                     <div>
                       <div className="text-2xl font-bold text-blue-600">{testDetail.stats.totalStudents}</div>
-                      <div className="text-sm text-gray-600">Học sinh làm bài</div>
-                      <div className="text-xs text-gray-500">(Không bao gồm giáo viên)</div>
+                      <div className="text-sm text-gray-600">Sinh viên làm bài</div>
+                      <div className="text-xs text-gray-500">(Không bao gồm giảng viên)</div>
                     </div>
                   </div>
                 </div>
@@ -771,7 +771,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     {duplicateStudents.map((group, index) => (
                       <div key={index} className="bg-white p-3 rounded border">
                         <div className="font-medium text-sm text-gray-800 mb-2">
-                          Nhóm {index + 1}: {group.students.length} học sinh cùng thông tin
+                          Nhóm {index + 1}: {group.students.length} sinh viên cùng thông tin
                         </div>
                         <div className="text-xs text-gray-600 space-y-1">
                           {group.students.map((student, i) => (
@@ -814,7 +814,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   </div>
                 </div>
                 <p className="text-sm text-blue-600 mt-2">
-                  Chia sẻ link này với học sinh để họ có thể làm bài kiểm tra. Học sinh sẽ cần nhập mật khẩu để truy cập.
+                  Chia sẻ link này với sinh viên để họ có thể làm bài kiểm tra. Sinh viên sẽ cần nhập mật khẩu để truy cập.
                 </p>
 
                 {/* QR Code */}
@@ -925,12 +925,12 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
               {/* QR Code Section (Future enhancement) */}
               <div className="bg-green-50 border border-green-200 rounded-lg p-6">
                 <h3 className="text-lg font-semibold text-green-800 mb-4">
-                  Hướng dẫn chia sẻ với học sinh
+                  Hướng dẫn chia sẻ với sinh viên
                 </h3>
                 <div className="space-y-3 text-sm text-green-700">
                   <div className="flex items-start gap-3">
                     <span className="font-medium">1.</span>
-                    <span>Sao chép đường link làm bài và gửi cho học sinh qua email, tin nhắn hoặc LMS</span>
+                    <span>Sao chép đường link làm bài và gửi cho sinh viên qua email, tin nhắn hoặc LMS</span>
                   </div>
                   <div className="flex items-start gap-3">
                     <span className="font-medium">2.</span>
@@ -952,7 +952,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                 {!testDetail.test.password && (
                   <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
                     <p className="text-red-700 text-sm font-medium">
-                      Chưa thiết lập mật khẩu! Học sinh sẽ không thể làm bài kiểm tra mà không có mật khẩu.
+                      Chưa thiết lập mật khẩu! Sinh viên sẽ không thể làm bài kiểm tra mà không có mật khẩu.
                     </p>
                     <p className="text-red-600 text-xs mt-1">
                       Hãy chỉnh sửa bài kiểm tra để thêm mật khẩu trước khi chia sẻ.
@@ -965,7 +965,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
 
           {activeTab === 'students' && (
             <div className="space-y-4">
-              {/* Tổng hợp theo học sinh */}
+              {/* Tổng hợp theo sinh viên */}
               <div className="space-y-4">
                 {(() => {
                   // Nhóm attempts theo studentId
@@ -981,7 +981,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     return acc
                   }, {} as Record<string, { studentName: string; studentId: string; attempts: TestAttempt[] }>)
 
-                  // Sắp xếp attempts của mỗi học sinh theo thời gian
+                  // Sắp xếp attempts của mỗi sinh viên theo thời gian
                   Object.values(groupedAttempts).forEach(student => {
                     student.attempts.sort((a, b) =>
                       new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
@@ -1116,7 +1116,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   <span className="font-medium">Lưu ý:</span>
                 </div>
                 <p className="text-yellow-700 text-sm mt-1">
-                  Các thay đổi sẽ được áp dụng sẽ ảnh hưởng đến học sinh đang làm bài lần tiếp theo.
+                  Các thay đổi sẽ được áp dụng sẽ ảnh hưởng đến sinh viên đang làm bài lần tiếp theo.
                 </p>
               </div>
 
@@ -1127,7 +1127,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     <span className="font-medium">Hạn chế chỉnh sửa:</span>
                   </div>
                   <p className="text-red-700 text-sm mt-1">
-                    Hiện có <strong>{testDetail.stats.inProgress} học sinh</strong> đang làm bài.
+                    Hiện có <strong>{testDetail.stats.inProgress} sinh viên</strong> đang làm bài.
                     Thời gian làm bài, ngày giờ bắt đầu/kết thúc không thể chỉnh sửa để đảm bảo tính công bằng.
                     Bạn chỉ có thể điều chỉnh điểm đạt, mật khẩu và các cài đặt khác.
                   </p>
@@ -1140,7 +1140,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     Thời gian làm bài (phút)
                     {hasActiveStudents && (
                       <span className="text-red-500 text-xs ml-2">
-                        (Không thể chỉnh sửa - có học sinh đang làm bài)
+                        (Không thể chỉnh sửa - có sinh viên đang làm bài)
                       </span>
                     )}
                   </label>
@@ -1182,7 +1182,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   />
                   {hasActiveStudents && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Không thể thay đổi khi có học sinh đang làm bài
+                      Không thể thay đổi khi có sinh viên đang làm bài
                     </p>
                   )}
                 </div>
@@ -1211,11 +1211,11 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   value={editedTest.password || ''}
                   onChange={(e) => setEditedTest(prev => ({ ...prev, password: e.target.value }))}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Nhập mật khẩu cho học sinh..."
+                  placeholder="Nhập mật khẩu cho sinh viên..."
                   required
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Học sinh phải nhập mật khẩu này để có thể làm bài kiểm tra
+                  Sinh viên phải nhập mật khẩu này để có thể làm bài kiểm tra
                 </p>
               </div>
 
@@ -1249,7 +1249,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     Thời gian bắt đầu (tùy chọn)
                     {hasActiveStudents && (
                       <span className="text-red-500 text-xs ml-2">
-                        (Không thể chỉnh sửa - có học sinh đang làm bài)
+                        (Không thể chỉnh sửa - có sinh viên đang làm bài)
                       </span>
                     )}
                   </label>
@@ -1268,8 +1268,8 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     {hasActiveStudents
-                      ? 'Không thể thay đổi khi có học sinh đang làm bài'
-                      : 'Để trống nếu muốn học sinh có thể làm bài ngay lập tức'
+                      ? 'Không thể thay đổi khi có sinh viên đang làm bài'
+                      : 'Để trống nếu muốn sinh viên có thể làm bài ngay lập tức'
                     }
                   </p>
                 </div>
@@ -1279,7 +1279,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                     Thời gian kết thúc (tùy chọn)
                     {hasActiveStudents && (
                       <span className="text-red-500 text-xs ml-2">
-                        (Không thể chỉnh sửa - có học sinh đang làm bài)
+                        (Không thể chỉnh sửa - có sinh viên đang làm bài)
                       </span>
                     )}
                   </label>
@@ -1298,7 +1298,7 @@ export default function TestDetailModal({ testDetail, onClose, onTestUpdate }: P
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     {hasActiveStudents
-                      ? 'Không thể thay đổi khi có học sinh đang làm bài'
+                      ? 'Không thể thay đổi khi có sinh viên đang làm bài'
                       : 'Để trống nếu muốn bài kiểm tra không có thời hạn kết thúc'
                     }
                   </p>

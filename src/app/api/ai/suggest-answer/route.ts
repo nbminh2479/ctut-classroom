@@ -27,10 +27,10 @@ export async function POST(request: NextRequest) {
       : correctAnswers
 
     // Tạo prompt cho AI với khả năng hiểu ngữ nghĩa
-    const prompt = `Bạn là trợ lý AI chấm bài thông minh. Nhiệm vụ: Đánh giá ý nghĩa và tính đúng đắn của câu trả lời học sinh.
+    const prompt = `Bạn là trợ lý AI chấm bài thông minh. Nhiệm vụ: Đánh giá ý nghĩa và tính đúng đắn của câu trả lời sinh viên.
 
 📋 Đáp án mẫu (tham khảo): ${answerList}
-✍️ Câu trả lời của học sinh: "${studentAnswer}"
+✍️ Câu trả lời của sinh viên: "${studentAnswer}"
 
  NGUYÊN TẮC CHẤM ĐIỂM - Ưu tiên hiểu ý nghĩa, không chỉ so khớp văn bản:
 
@@ -117,13 +117,13 @@ export async function POST(request: NextRequest) {
      * 90° = 90 độ = π/2 rad → ĐÚNG
      * ∟ = "góc vuông" = 90° → ĐÚNG
    
-   ⚡ **QUAN TRỌNG**: Nếu học sinh dùng ký hiệu Unicode đặc biệt (√, ², ³, ∫, Σ, π, α, β, lim[x→], ...)
+   ⚡ **QUAN TRỌNG**: Nếu sinh viên dùng ký hiệu Unicode đặc biệt (√, ², ³, ∫, Σ, π, α, β, lim[x→], ...)
    và ý nghĩa toán học ĐÚNG → CHO ĐIỂM ĐẦY ĐỦ 100%
    Không trừ điểm vì cách viết khác nhau (text vs symbol)
 
 4. **Xử lý câu trả lời mở rộng**:
-   - Nếu học sinh trả lời đầy đủ hơn đáp án mẫu nhưng vẫn đúng → ĐÚNG 100%
-   - Ví dụ: Đáp án mẫu "8", học sinh viết "8 (vì 2×2+2×2=4+4=8)" → ĐÚNG 100%
+   - Nếu sinh viên trả lời đầy đủ hơn đáp án mẫu nhưng vẫn đúng → ĐÚNG 100%
+   - Ví dụ: Đáp án mẫu "8", sinh viên viết "8 (vì 2×2+2×2=4+4=8)" → ĐÚNG 100%
    - Nếu có thêm giải thích đúng → Vẫn ĐÚNG, không trừ điểm
 
 5. **Xử lý lỗi nhỏ không ảnh hưởng ý nghĩa**:
@@ -158,27 +158,27 @@ export async function POST(request: NextRequest) {
    - "Không đúng"
    
     PHẢI viết CỤ THỂ như:
-   - "Sai - Đáp án mẫu là '8' nhưng học sinh viết 'lim[x→]8' (giới hạn bằng 8), câu hỏi hỏi kết quả tính toán 2*2+2*2, không phải giới hạn. Học sinh có thể hiểu nhầm đề bài."
-   - "Sai - Kết quả đúng phải là 8 (từ 2×2+2×2=4+4), học sinh viết '6' là không chính xác về phép tính"
-   - "Sai - Đáp án cần là số cụ thể '8', học sinh viết 'x²' là biến số không phải giá trị"
-   - "Sai - Học sinh viết '∫f(x)dx' (tích phân) nhưng câu hỏi yêu cầu kết quả phép cộng/nhân, không liên quan đến tích phân"
-   - "Sai - √64 = 8, nhưng học sinh viết '64' là chưa thực hiện phép khai căn"
-   - "Sai - 2³ = 8, nhưng học sinh viết '2×3=6' là nhầm lẫn giữa lũy thừa và phép nhân"
+   - "Sai - Đáp án mẫu là '8' nhưng sinh viên viết 'lim[x→]8' (giới hạn bằng 8), câu hỏi hỏi kết quả tính toán 2*2+2*2, không phải giới hạn. Sinh viên có thể hiểu nhầm đề bài."
+   - "Sai - Kết quả đúng phải là 8 (từ 2×2+2×2=4+4), sinh viên viết '6' là không chính xác về phép tính"
+   - "Sai - Đáp án cần là số cụ thể '8', sinh viên viết 'x²' là biến số không phải giá trị"
+   - "Sai - Sinh viên viết '∫f(x)dx' (tích phân) nhưng câu hỏi yêu cầu kết quả phép cộng/nhân, không liên quan đến tích phân"
+   - "Sai - √64 = 8, nhưng sinh viên viết '64' là chưa thực hiện phép khai căn"
+   - "Sai - 2³ = 8, nhưng sinh viên viết '2×3=6' là nhầm lẫn giữa lũy thừa và phép nhân"
 
 ⚡ **CÔNG THỨC VIẾT "reason" KHI SAI**:
-   "Sai - [Đáp án đúng là gì] nhưng học sinh viết [đáp án của học sinh là gì], [giải thích cụ thể lỗi sai: tính toán sai/hiểu nhầm đề/dùng sai công thức/không liên quan]"
+   "Sai - [Đáp án đúng là gì] nhưng sinh viên viết [đáp án của sinh viên là gì], [giải thích cụ thể lỗi sai: tính toán sai/hiểu nhầm đề/dùng sai công thức/không liên quan]"
 
  LƯU Ý QUAN TRỌNG:
 - Không cứng nhắc về hình thức, tập trung vào **ý nghĩa đúng đắn**
-- Học sinh có thể diễn đạt khác nhưng nếu ý nghĩa đúng → CHO ĐIỂM ĐẦY ĐỦ
+- Sinh viên có thể diễn đạt khác nhưng nếu ý nghĩa đúng → CHO ĐIỂM ĐẦY ĐỦ
 - Đáp án mẫu chỉ là **tham khảo**, không phải duy nhất
-- Khi nghi ngờ và học sinh có vẻ đúng → Nghiêng về cho điểm
-- **"reason" PHẢI RÕ RÀNG, CỤ THỂ** - giúp giáo viên và học sinh hiểu tại sao đúng/sai
+- Khi nghi ngờ và sinh viên có vẻ đúng → Nghiêng về cho điểm
+- **"reason" PHẢI RÕ RÀNG, CỤ THỂ** - giúp giảng viên và sinh viên hiểu tại sao đúng/sai
 
 📤 Trả lời theo format JSON:
 {
   "matchPercentage": <số từ 0-100, dựa trên độ tương đồng ý nghĩa>,
-  "reason": "<PHẢI CỤ THỂ, RÕ RÀNG - nếu sai phải giải thích: đáp án đúng là gì, học sinh viết gì, tại sao sai>",
+  "reason": "<PHẢI CỤ THỂ, RÕ RÀNG - nếu sai phải giải thích: đáp án đúng là gì, sinh viên viết gì, tại sao sai>",
   "suggestion": "<full|partial|none>",
   "suggestedScore": "<phần trăm điểm, vd: 100%, 75%, 50%, 0%>"
 }`
@@ -233,10 +233,10 @@ export async function POST(request: NextRequest) {
         }
       } catch (parseError) {
         console.error('Failed to parse AI response:', content)
-        
+
         let fallbackReason = content;
         if (!content || content.trim() === '' || content === '{}') {
-          fallbackReason = `Sai - Học sinh chưa nhập đáp án hợp lệ hoặc AI không thể xử lý. Đáp án mẫu là: ${answerList}`;
+          fallbackReason = `Sai - Sinh viên chưa nhập đáp án hợp lệ hoặc AI không thể xử lý. Đáp án mẫu là: ${answerList}`;
         } else if (content.length > 300) {
           fallbackReason = content.substring(0, 300) + '...';
         }

@@ -4,45 +4,45 @@ import type { NextRequest } from 'next/server'
 export function middleware(request: NextRequest) {
   // Kiểm tra routes cần authentication
   const protectedRoutes = [
-    '/dashboard', 
-    '/new-test', 
-    '/new-review', 
-    '/profile', 
-    '/test-management', 
-    '/question-set', 
+    '/dashboard',
+    '/new-test',
+    '/new-review',
+    '/profile',
+    '/test-management',
+    '/question-set',
     '/test-history',
     '/create-test',
     '/admin',
     '/online-classroom',
     '/exam-schedule'
   ]
-  
-  const isProtectedRoute = protectedRoutes.some(route => 
+
+  const isProtectedRoute = protectedRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   )
 
   // Routes chỉ dành cho admin
   const adminOnlyRoutes = ['/admin']
-  const isAdminOnlyRoute = adminOnlyRoutes.some(route => 
+  const isAdminOnlyRoute = adminOnlyRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   )
 
-  // Routes chỉ dành cho giáo viên
+  // Routes chỉ dành cho giảng viên
   const teacherOnlyRoutes = ['/new-test', '/test-management', '/question-set', '/create-test']
-  const isTeacherOnlyRoute = teacherOnlyRoutes.some(route => 
+  const isTeacherOnlyRoute = teacherOnlyRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   )
 
-  // Routes chỉ dành cho học sinh
+  // Routes chỉ dành cho sinh viên
   const studentOnlyRoutes = ['/test-history', '/exam-schedule']
-  const isStudentOnlyRoute = studentOnlyRoutes.some(route => 
+  const isStudentOnlyRoute = studentOnlyRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   )
 
   if (isProtectedRoute) {
     // Kiểm tra cookie hoặc header authentication
     const authCookie = request.cookies.get('auth_user')
-    
+
     // Nếu không có authentication, redirect về login
     if (!authCookie) {
       const loginUrl = new URL('/login', request.url)
@@ -54,7 +54,7 @@ export function middleware(request: NextRequest) {
     try {
       const cookieValue = decodeURIComponent(authCookie.value)
       const user = JSON.parse(cookieValue)
-      
+
       // Quản lý quyền truy cập nghiêm ngặt cho Admin
       if (user.role === 'admin') {
         // Admin chỉ được truy cập /admin và /profile
@@ -62,25 +62,25 @@ export function middleware(request: NextRequest) {
         if (!isAdminAllowed) {
           return NextResponse.redirect(new URL('/admin', request.url))
         }
-      } 
-      // Quản lý quyền cho Giáo viên
+      }
+      // Quản lý quyền cho Giảng viên
       else if (user.role === 'teacher') {
-        // Giáo viên không được vào trang Admin
+        // Giảng viên không được vào trang Admin
         if (isAdminOnlyRoute) {
           return NextResponse.redirect(new URL('/dashboard', request.url))
         }
-        
-        // Giáo viên không được vào trang Học sinh, ngoại trừ xem thử bài kiểm tra (teacherOverride=true)
+
+        // Giảng viên không được vào trang Sinh viên, ngoại trừ xem thử bài kiểm tra (teacherOverride=true)
         if (isStudentOnlyRoute) {
           const isPreview = request.nextUrl.searchParams.get('teacherOverride') === 'true'
           if (!isPreview) {
             return NextResponse.redirect(new URL('/dashboard', request.url))
           }
         }
-      } 
-      // Quản lý quyền cho Học sinh
+      }
+      // Quản lý quyền cho Sinh viên
       else if (user.role === 'student') {
-        // Học sinh không được vào trang Admin hoặc Giáo viên
+        // Sinh viên không được vào trang Admin hoặc Giảng viên
         if (isAdminOnlyRoute || isTeacherOnlyRoute) {
           return NextResponse.redirect(new URL('/dashboard', request.url))
         }

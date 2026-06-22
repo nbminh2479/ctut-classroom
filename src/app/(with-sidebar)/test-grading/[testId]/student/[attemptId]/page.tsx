@@ -89,7 +89,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
         setScores(initialScores)
         setComments(initialComments)
       } else {
-        alert('Không thể tải bài làm của học sinh')
+        alert('Không thể tải bài làm của sinh viên')
       }
     } catch (error) {
       console.error('Error fetching submission:', error)
@@ -190,7 +190,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
   // Fetch AI suggestion for Form answers
   const fetchAISuggestion = async (questionIndex: number, questionText: string, studentAnswer: string) => {
     if (!studentAnswer || studentAnswer.trim() === '') {
-      alert('Học sinh chưa trả lời câu này')
+      alert('Sinh viên chưa trả lời câu này')
       return
     }
 
@@ -754,7 +754,7 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
                 {submission.warningCount && submission.warningCount > 0 && (
                   <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
                     <div className="flex items-center gap-2 text-red-800 font-semibold">
-                      Học sinh có {submission.warningCount} lần vi phạm
+                      Sinh viên có {submission.warningCount} lần vi phạm
                     </div>
                     {submission.violations && submission.violations.length > 0 && (
                       <div className="mt-2 text-sm text-red-700">

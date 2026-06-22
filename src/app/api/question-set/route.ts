@@ -113,10 +113,10 @@ export async function GET(request: NextRequest) {
       }
       // Không filter isPublic và isLocked
     } else if (teacherId && includePublic) {
-      // Giáo viên xem cả bộ câu hỏi của mình + bộ câu hỏi công khai của người khác
+      // Giảng viên xem cả bộ câu hỏi của mình + bộ câu hỏi công khai của người khác
       // Sử dụng $or để lấy: (bộ của mình) HOẶC (bộ công khai không bị khóa)
       filter.$or = [
-        { teacherId: teacherId }, // Tất cả bộ câu hỏi của giáo viên (kể cả private và locked)
+        { teacherId: teacherId }, // Tất cả bộ câu hỏi của giảng viên (kể cả private và locked)
         {
           isPublic: true,
           $or: [
@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
         }
       ]
     } else if (teacherId) {
-      // Nếu có teacherId nhưng không includePublic, chỉ lấy bộ câu hỏi của giáo viên đó
+      // Nếu có teacherId nhưng không includePublic, chỉ lấy bộ câu hỏi của giảng viên đó
       filter.teacherId = teacherId
     } else {
       // Nếu không có teacherId (người dùng xem bộ câu hỏi của người khác)
@@ -167,14 +167,14 @@ export async function GET(request: NextRequest) {
     const teacherIds = [...new Set(questionSets.map(set => set.teacherId))]
       .filter(id => id)
       .map(id => {
-        try { return new ObjectId(id) } catch(e) { return null }
+        try { return new ObjectId(id) } catch (e) { return null }
       })
       .filter(id => id !== null)
 
     const teachers = await usersCollection.find({ _id: { $in: teacherIds } }).toArray()
     const teacherMap = teachers.reduce((acc: any, t) => {
-       acc[t._id.toString()] = t.fullName
-       return acc
+      acc[t._id.toString()] = t.fullName
+      return acc
     }, {})
 
     // Populate teacher information without N+1 queries

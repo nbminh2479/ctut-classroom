@@ -17,19 +17,19 @@ export default function GuidePage() {
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">Chào mừng đến với CTUT-CLASSROOM</h2>
           <p className="text-gray-600 text-base leading-loose mb-8">
-            CTUT-CLASSROOM là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh. 
+            CTUT-CLASSROOM là hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giảng viên và sinh viên.
             Hệ thống cung cấp các công cụ mạnh mẽ để tạo đề thi, quản lý ngân hàng câu hỏi và theo dõi kết quả học tập.
           </p>
-          
+
           <div className="grid md:grid-cols-3 gap-6 mt-6">
             <div className="text-center p-6 bg-blue-50 rounded-lg">
               <FaChalkboardTeacher className="text-blue-600 text-4xl mx-auto mb-3" />
-              <h3 className="font-semibold text-gray-900 mb-2">Dành cho Giáo viên</h3>
+              <h3 className="font-semibold text-gray-900 mb-2">Dành cho Giảng viên</h3>
               <p className="text-gray-600 text-sm leading-relaxed">Tạo đề thi, quản lý câu hỏi, theo dõi kết quả</p>
             </div>
             <div className="text-center p-6 bg-green-50 rounded-lg">
               <FaGraduationCap className="text-green-600 text-4xl mx-auto mb-3" />
-              <h3 className="font-semibold text-gray-900 mb-2">Dành cho Học sinh</h3>
+              <h3 className="font-semibold text-gray-900 mb-2">Dành cho Sinh viên</h3>
               <p className="text-gray-600 text-sm leading-relaxed">Làm bài kiểm tra, xem kết quả, theo dõi lịch sử</p>
             </div>
             <div className="text-center p-6 bg-purple-50 rounded-lg">
@@ -47,10 +47,10 @@ export default function GuidePage() {
             <h2 className="text-2xl font-bold text-gray-900">Tải file mẫu Excel cải tiến</h2>
           </div>
           <p className="text-gray-700 mb-6 leading-relaxed">
-            Hệ thống đã được cải tiến để hỗ trợ <strong>3 loại câu hỏi</strong>: 1A (một đáp án), 2A (nhiều đáp án), và Form (điền khuyết). 
+            Hệ thống đã được cải tiến để hỗ trợ <strong>3 loại câu hỏi</strong>: 1A (một đáp án), 2A (nhiều đáp án), và Form (điền khuyết).
             Sử dụng ký hiệu <code className="bg-gray-100 px-1 rounded">[#]</code> để phân tách đáp án trong cột CorrectAnswer.
           </p>
-          
+
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 mb-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex-1">
@@ -70,7 +70,7 @@ export default function GuidePage() {
                 </ul>
               </div>
               <div className="flex-shrink-0">
-                <a 
+                <a
                   href="/sample-questions-enhanced.xlsx"
                   download="sample-questions-enhanced.xlsx"
                   className="inline-flex items-center gap-3 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-6 py-3 rounded-lg transition-all duration-300 shadow-lg hover:shadow-xl font-medium"
@@ -87,7 +87,7 @@ export default function GuidePage() {
             <h3 className="font-semibold text-blue-800 mb-4 flex items-center gap-2">
               📊 Ví dụ format các loại câu hỏi
             </h3>
-            
+
             <div className="grid md:grid-cols-3 gap-4">
               <div className="bg-white rounded-lg p-4 border border-orange-200">
                 <h4 className="font-medium text-orange-700 mb-2 flex items-center gap-1">
@@ -131,10 +131,10 @@ export default function GuidePage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
               <p className="text-sm text-yellow-800">
-                <strong>💡 Lưu ý:</strong> Sử dụng <code className="bg-yellow-100 px-1 rounded">[#]</code> để phân tách nhiều đáp án đúng. 
+                <strong>💡 Lưu ý:</strong> Sử dụng <code className="bg-yellow-100 px-1 rounded">[#]</code> để phân tách nhiều đáp án đúng.
                 Cột Type có thể để trống, hệ thống sẽ tự nhận diện.
               </p>
             </div>
@@ -159,11 +159,11 @@ export default function GuidePage() {
           </div>
         </div>
 
-        {/* Hướng dẫn cho Giáo viên */}
+        {/* Hướng dẫn cho Giảng viên */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
           <div className="flex items-center gap-3 mb-6">
             <FaChalkboardTeacher className="text-blue-600 text-3xl" />
-            <h2 className="text-2xl font-bold text-gray-900">Hướng dẫn cho Giáo viên</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Hướng dẫn cho Giảng viên</h2>
           </div>
 
           <div className="space-y-8">
@@ -192,7 +192,7 @@ export default function GuidePage() {
                     <li>Chọn chế độ công khai hoặc riêng tư</li>
                   </ol>
                 </div>
-                
+
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h4 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
                     <FaEdit className="text-blue-600" />
@@ -219,7 +219,7 @@ export default function GuidePage() {
                     <p className="text-blue-700 text-sm mb-3">
                       Để tạo bộ câu hỏi nhanh chóng, hãy tải về file mẫu Excel và điền thông tin theo đúng định dạng:
                     </p>
-                    <a 
+                    <a
                       href="/api/download/sample-questions"
                       download="sample-questions.xlsx"
                       className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium"
@@ -228,7 +228,7 @@ export default function GuidePage() {
                       Tải file mẫu Excel
                     </a>
                   </div>
-                  
+
                   <h5 className="font-semibold text-gray-800 mb-2">Cấu trúc file Excel:</h5>
                   <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 overflow-x-auto">
                     <table className="w-full text-sm">
@@ -321,8 +321,8 @@ export default function GuidePage() {
                   <ol className="list-decimal list-inside text-gray-600 space-y-1 ml-4">
                     <li>Vào menu "Quản lý bài kiểm tra"</li>
                     <li>Chọn bài kiểm tra cần xem kết quả</li>
-                    <li>Xem danh sách học sinh đã làm bài và điểm số</li>
-                    <li>Xem chi tiết bài làm của từng học sinh</li>
+                    <li>Xem danh sách sinh viên đã làm bài và điểm số</li>
+                    <li>Xem chi tiết bài làm của từng sinh viên</li>
                     <li>Xuất kết quả ra file Excel</li>
                   </ol>
                 </div>
@@ -359,11 +359,11 @@ export default function GuidePage() {
           </div>
         </div>
 
-        {/* Hướng dẫn cho Học sinh */}
+        {/* Hướng dẫn cho Sinh viên */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
           <div className="flex items-center gap-3 mb-6">
             <FaGraduationCap className="text-green-600 text-3xl" />
-            <h2 className="text-2xl font-bold text-gray-900">Hướng dẫn cho Học sinh</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Hướng dẫn cho Sinh viên</h2>
           </div>
 
           <div className="space-y-8">
@@ -380,7 +380,7 @@ export default function GuidePage() {
                     Tham gia bài kiểm tra
                   </h4>
                   <ol className="list-decimal list-inside text-gray-600 space-y-1 ml-4">
-                    <li>Nhận mã bài kiểm tra từ giáo viên</li>
+                    <li>Nhận mã bài kiểm tra từ giảng viên</li>
                     <li>Vào trang chủ và nhấn "Làm bài kiểm tra"</li>
                     <li>Nhập mã bài kiểm tra</li>
                     <li>Điền thông tin cá nhân (họ tên, mã sinh viên)</li>
@@ -429,7 +429,7 @@ export default function GuidePage() {
                   <h4 className="font-semibold text-gray-800 mb-2">Xem kết quả ngay lập tức</h4>
                   <ul className="list-disc list-inside text-gray-600 space-y-1 ml-4">
                     <li>Sau khi nộp bài, xem điểm số và kết quả</li>
-                    <li>Xem đáp án đúng (nếu giáo viên cho phép)</li>
+                    <li>Xem đáp án đúng (nếu giảng viên cho phép)</li>
                     <li>So sánh đáp án của bạn với đáp án đúng</li>
                   </ul>
                 </div>
@@ -449,7 +449,7 @@ export default function GuidePage() {
               </div>
             </div>
 
-            {/* Dashboard học sinh */}
+            {/* Dashboard sinh viên */}
             <div className="border-l-4 border-orange-500 pl-6">
               <h3 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <MdDashboard className="text-orange-600" />
@@ -481,7 +481,7 @@ export default function GuidePage() {
                 Quản lý tài khoản
               </h3>
               <ul className="list-disc list-inside text-gray-600 space-y-2 ml-4">
-                <li>Đăng ký tài khoản giáo viên hoặc học sinh</li>
+                <li>Đăng ký tài khoản giảng viên hoặc sinh viên</li>
                 <li>Đăng nhập để sử dụng đầy đủ tính năng</li>
                 <li>Cập nhật thông tin cá nhân</li>
                 <li>Đổi mật khẩu bảo mật</li>

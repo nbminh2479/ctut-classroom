@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 
-// GET - Lấy lịch sử làm bài của học sinh đã đăng ký
+// GET - Lấy lịch sử làm bài của sinh viên đã đăng ký
 export async function GET(request: NextRequest) {
   try {
     // Lấy user ID từ query params (tạm thời cho development)
@@ -22,10 +22,10 @@ export async function GET(request: NextRequest) {
     const attemptsCollection = db.collection('testAttempt')
     const testsCollection = db.collection('test')
 
-    // Lấy danh sách các lần làm bài của học sinh
+    // Lấy danh sách các lần làm bài của sinh viên
     // Tìm theo studentId (ObjectId) hoặc registeredUserId (string)
     const attemptDocuments = await attemptsCollection.find(
-      { 
+      {
         $or: [
           { studentId: new ObjectId(userId) }, // Tìm theo studentId (ObjectId)
           { registeredUserId: userId }, // Tìm theo registeredUserId (string) - backward compatibility
@@ -53,11 +53,11 @@ export async function GET(request: NextRequest) {
       // Nếu có field attempts (object với keys là index)
       if (doc.attempts && typeof doc.attempts === 'object') {
         const attemptEntries = Object.entries(doc.attempts)
-        
+
         // Lấy attempt có attemptCount cao nhất (lần làm mới nhất)
         let latestAttempt: any = null
         let latestAttemptNumber = 0
-        
+
         for (const [index, attemptData] of attemptEntries) {
           const attemptCount = (attemptData as any).attemptCount || parseInt(index) + 1
           if (attemptCount > latestAttemptNumber) {
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
             latestAttempt = attemptData
           }
         }
-        
+
         if (latestAttempt) {
           latestAttempts.push({
             _id: doc._id, // Dùng ID document gốc
@@ -113,14 +113,14 @@ export async function GET(request: NextRequest) {
     // Lấy thông tin chi tiết của các bài kiểm tra
     const testIds = latestAttempts.map(attempt => {
       // attempt.testId có thể là ObjectId hoặc string
-      return attempt.testId instanceof ObjectId 
-        ? attempt.testId 
+      return attempt.testId instanceof ObjectId
+        ? attempt.testId
         : new ObjectId(attempt.testId)
     })
     const tests = await testsCollection.find(
       { _id: { $in: testIds } },
-      { 
-        projection: { 
+      {
+        projection: {
           title: 1,
           testName: 1, // Thêm field này cho backward compatibility
           description: 1,
@@ -129,7 +129,7 @@ export async function GET(request: NextRequest) {
           allowReview: 1,
           questions: 1,
           maxAttempts: 1
-        } 
+        }
       }
     ).toArray()
 
@@ -140,25 +140,25 @@ export async function GET(request: NextRequest) {
       map[test._id.toString()] = test
       return map
     }, {} as Record<string, any>)
-    
+
     // Thêm thông tin bài kiểm tra vào kết quả
     const attemptsWithTestInfo = latestAttempts
       .map(attempt => {
-        const testIdStr = attempt.testId instanceof ObjectId 
-          ? attempt.testId.toString() 
+        const testIdStr = attempt.testId instanceof ObjectId
+          ? attempt.testId.toString()
           : attempt.testId
         const test = testMap[testIdStr]
         if (!test) {
           console.warn('Test not found for attempt:', attempt._id, 'testId:', testIdStr)
           return null // Bài kiểm tra không tồn tại
         }
-        
+
         // Tính thời gian làm bài (đã có sẵn trong timeSpent)
         const timeTaken = attempt.timeSpent || 0
-        
+
         // Số câu đúng (đã có sẵn trong correctAnswers)
         const correctAnswers = attempt.correctAnswers || 0
-        
+
         // Xác định status
         let status = 'completed'
         if (attempt.submissionType === 'timeout' || attempt.submissionType === 'AUTO_TIMEOUT') {
@@ -177,7 +177,7 @@ export async function GET(request: NextRequest) {
         // - Bài chỉ có trắc nghiệm: luôn xem được
         // - Bài có câu tự luận: chỉ xem được khi scoresPublished = true
         const canViewScore = !hasEssayQuestions || attempt.scoresPublished === true
-        
+
         console.log(`Attempt ${attempt._id}:`, {
           hasEssayQuestions,
           scoresPublished: attempt.scoresPublished,

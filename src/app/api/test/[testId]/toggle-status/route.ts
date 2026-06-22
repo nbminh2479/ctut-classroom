@@ -49,7 +49,7 @@ export async function PUT(
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     const test = await db.collection('test').findOne({ _id: new ObjectId(testId) })
     if (!test) {
       return NextResponse.json({ error: 'Test not found', message: 'Không tìm thấy bài kiểm tra' }, { status: 404 })

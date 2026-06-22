@@ -3,19 +3,19 @@ import { ObjectId } from 'mongodb'
 import { getDb } from '@/lib/mongoClient'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
 
-// POST - Lưu đáp án học sinh chọn real-time
+// POST - Lưu đáp án sinh viên chọn real-time
 export async function POST(request: NextRequest) {
   try {
-    const { 
-      sessionId, 
-      studentId, 
-      testId, 
-      questionIndex, 
+    const {
+      sessionId,
+      studentId,
+      testId,
+      questionIndex,
       selectedAnswer,
-      currentQuestionIndex 
+      currentQuestionIndex
     } = await request.json()
 
-   
+
     const processedAnswer = await processAnswerImages(selectedAnswer, {
       studentId,
       testId,
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     // Serialize processed answer for storage - handle strings, objects, and arrays
     let serializedAnswer
-    
+
     if (typeof processedAnswer === 'string') {
       serializedAnswer = processedAnswer
     } else if (processedAnswer && typeof processedAnswer === 'object') {
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       return data
     }
 
-  
+
 
     if (!sessionId || !studentId || !testId || questionIndex === undefined) {
       return NextResponse.json({
@@ -74,12 +74,12 @@ export async function POST(request: NextRequest) {
       console.error('❌ Invalid studentId:', { studentId, type: typeof studentId })
       return NextResponse.json({
         error: 'Invalid student ID',
-        message: 'ID học sinh không hợp lệ'
+        message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
     }
 
     const db = await getDb('CTUT-TEST')
-    
+
     // Tìm session hiện tại
     const session = await db.collection('test_restore').findOne({
       sessionId,
@@ -114,12 +114,12 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await db.collection('test_restore').updateOne(
-      { 
-        sessionId, 
+      {
+        sessionId,
         studentId: new ObjectId(studentId), // *** FIX: Use ObjectId for consistency ***
-        testId 
+        testId
       },
-      { 
+      {
         $set: updateData,
         $currentDate: { updatedAt: true }
       }
@@ -132,11 +132,11 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
-   
+
 
     // Return safe response without large base64 content
-    const safeResponse = typeof serializedAnswer === 'string' && serializedAnswer.includes('data:image/') 
-      ? '[GridFS_IMAGE_PROCESSED]' 
+    const safeResponse = typeof serializedAnswer === 'string' && serializedAnswer.includes('data:image/')
+      ? '[GridFS_IMAGE_PROCESSED]'
       : serializedAnswer
 
     return NextResponse.json({
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
       message: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : null
     })
-    
+
     return NextResponse.json({
       error: 'Failed to save answer',
       message: 'Lỗi khi lưu đáp án',
@@ -183,12 +183,12 @@ export async function GET(request: NextRequest) {
       console.error('❌ Invalid studentId in GET:', { studentId, type: typeof studentId })
       return NextResponse.json({
         error: 'Invalid student ID',
-        message: 'ID học sinh không hợp lệ'
+        message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
     }
 
     const db = await getDb('CTUT-TEST')
-    
+
     const session = await db.collection('test_restore').findOne({
       sessionId,
       studentId: new ObjectId(studentId),
@@ -228,13 +228,13 @@ export async function GET(request: NextRequest) {
 
     // Cập nhật lại remainingTime và lastAccessTime
     await db.collection('test_restore').updateOne(
-      { 
-        sessionId, 
+      {
+        sessionId,
         studentId: new ObjectId(studentId), // *** FIX: Use ObjectId 
-        testId 
+        testId
       },
-      { 
-        $set: { 
+      {
+        $set: {
           lastAccessTime: currentTime,
           remainingTime: newRemainingTime
         }

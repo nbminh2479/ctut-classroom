@@ -43,7 +43,7 @@ export async function GET(
       isHidden: { $ne: true }
     }
 
-    // Nếu showAllTests = true, lấy TẤT CẢ test của giáo viên
+    // Nếu showAllTests = true, lấy TẤT CẢ test của giảng viên
     // Nếu không, chỉ lấy test thuộc classroom này
     if (showAllTests && teacherId) {
       query.createdBy = teacherId

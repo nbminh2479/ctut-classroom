@@ -566,8 +566,8 @@ export default function TestResultPage() {
               onClick={handleRetake}
               disabled={retakeLoading}
               className={`flex items-center gap-2 px-6 py-2.5 ${hasActiveSession
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'
-                  : 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'
+                : 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700'
                 } text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg ${retakeLoading ? 'opacity-50 cursor-not-allowed' : ''
                 }`}
             >
@@ -720,8 +720,8 @@ export default function TestResultPage() {
                       <div
                         key={attempt.attemptNumber}
                         className={`p-4 rounded-xl border-2 transition ${attempt.isCurrentAttempt
-                            ? 'border-blue-400 bg-blue-50'
-                            : 'border-gray-200 bg-gray-50'
+                          ? 'border-blue-400 bg-blue-50'
+                          : 'border-gray-200 bg-gray-50'
                           }`}
                       >
                         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -786,8 +786,8 @@ export default function TestResultPage() {
                       onClick={() => setHistoryPage(prev => Math.max(1, prev - 1))}
                       disabled={historyPage === 1}
                       className={`px-3 py-2 rounded-lg transition ${historyPage === 1
-                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                          : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
                         }`}
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -801,8 +801,8 @@ export default function TestResultPage() {
                           key={page}
                           onClick={() => setHistoryPage(page)}
                           className={`w-10 h-10 rounded-lg transition ${historyPage === page
-                              ? 'bg-blue-600 text-white font-bold'
-                              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            ? 'bg-blue-600 text-white font-bold'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                             }`}
                         >
                           {page}
@@ -814,8 +814,8 @@ export default function TestResultPage() {
                       onClick={() => setHistoryPage(prev => Math.min(Math.ceil(attemptHistory.length / historyPerPage), prev + 1))}
                       disabled={historyPage === Math.ceil(attemptHistory.length / historyPerPage)}
                       className={`px-3 py-2 rounded-lg transition ${historyPage === Math.ceil(attemptHistory.length / historyPerPage)
-                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                          : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
                         }`}
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -868,8 +868,8 @@ export default function TestResultPage() {
                       {/* Question Header */}
                       <div className="flex items-start gap-4 mb-4">
                         <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-lg ${isEssayQuestion ? 'bg-purple-600' :
-                            hasEssayQuestions ? 'bg-gray-400' :
-                              answerStatus.isCorrect ? 'bg-green-600' : 'bg-red-600'
+                          hasEssayQuestions ? 'bg-gray-400' :
+                            answerStatus.isCorrect ? 'bg-green-600' : 'bg-red-600'
                           }`}>
                           {index + 1}
                         </div>
@@ -885,9 +885,9 @@ export default function TestResultPage() {
                             <div className="flex items-center gap-2">
                               {/* Score Display - Hiển thị 3 số thập phân */}
                               <div className={`px-3 py-1 rounded-lg font-bold text-sm ${questionScore === null ? 'bg-gray-100 text-gray-600' :
-                                  questionScore === maxScore ? 'bg-green-100 text-green-700' :
-                                    questionScore > 0 ? 'bg-yellow-100 text-yellow-700' :
-                                      'bg-red-100 text-red-700'
+                                questionScore === maxScore ? 'bg-green-100 text-green-700' :
+                                  questionScore > 0 ? 'bg-yellow-100 text-yellow-700' :
+                                    'bg-red-100 text-red-700'
                                 }`}>
                                 {questionScore === null ? 'Chưa chấm' : `${questionScore.toFixed(3)}/${maxScore.toFixed(3)}`}
                               </div>
@@ -947,7 +947,7 @@ export default function TestResultPage() {
 
                           {questionScore === null && (
                             <div className="text-sm text-gray-600 bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
-                              ⏳ Câu tự luận đang chờ giáo viên chấm điểm
+                              ⏳ Câu tự luận đang chờ giảng viên chấm điểm
                             </div>
                           )}
                         </div>
@@ -1013,7 +1013,7 @@ export default function TestResultPage() {
                           })}
                         </div>
                       ) : questionType === 'FORM' ? (
-                        /* Câu điền khuyết - chỉ hiển thị đáp án học sinh */
+                        /* Câu điền khuyết - chỉ hiển thị đáp án sinh viên */
                         <div className="bg-gray-50 border border-gray-300 rounded-lg p-4">
                           <div className="bg-white p-3 rounded border min-h-[60px] text-gray-700">
                             {userAnswer?.selectedAnswer?.text ?
@@ -1115,8 +1115,8 @@ export default function TestResultPage() {
                           <button
                             onClick={() => setCurrentPage(page)}
                             className={`px-2 sm:px-3 py-1.5 sm:py-2 text-sm rounded-lg transition ${currentPage === page
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                               }`}
                           >
                             {page}

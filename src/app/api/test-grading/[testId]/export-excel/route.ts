@@ -10,7 +10,7 @@ export async function GET(
     const { testId } = await params
     const url = new URL(request.url)
     const sortBy = url.searchParams.get('sortBy') || 'time'
-    
+
     const client = await clientPromise
     const db = client.db('CTUT-TEST')
 
@@ -28,7 +28,7 @@ export async function GET(
 
     // Fetch all graded attempts
     const attempts = await db.collection('testAttempt')
-      .find({ 
+      .find({
         testId: new ObjectId(testId),
         isGraded: true
       })
@@ -45,14 +45,14 @@ export async function GET(
     // Build Excel data
     const excelData = attempts.map((attempt, index) => {
       const user = userMap.get(attempt.studentId.toString())
-      const studentName = user?.name || attempt.studentName || 'Học sinh không rõ'
+      const studentName = user?.name || attempt.studentName || 'Sinh viên không rõ'
       const timeSpent = attempt.timeSpent || 0
       const minutes = Math.floor(timeSpent / 60)
       const seconds = timeSpent % 60
-      
+
       return {
         'STT': index + 1,
-        'Tên học sinh': studentName,
+        'Tên sinh viên': studentName,
         'Thời gian': `${minutes}:${String(seconds).padStart(2, '0')}`,
         'Email': user?.email || '',
         'Điểm tổng': attempt.totalScore?.toFixed(2) || '0.00',
@@ -86,15 +86,15 @@ export async function GET(
     })
 
     // Create simple CSV format (Excel can open CSV files)
-    const headers = ['STT', 'Tên học sinh', 'Thời gian', 'Email', 'Điểm tổng', 'Ngày nộp']
+    const headers = ['STT', 'Tên sinh viên', 'Thời gian', 'Email', 'Điểm tổng', 'Ngày nộp']
     const csvContent = [
       headers.join(','),
-      ...excelData.map(row => 
+      ...excelData.map(row =>
         headers.map(header => {
           const value = row[header as keyof typeof row]
           // Escape quotes and wrap in quotes if contains comma
-          return typeof value === 'string' && value.includes(',') 
-            ? `"${value.replace(/"/g, '""')}"` 
+          return typeof value === 'string' && value.includes(',')
+            ? `"${value.replace(/"/g, '""')}"`
             : value
         }).join(',')
       )

@@ -17,7 +17,7 @@ export default function HomePageClient() {
           <a href="#" className="hover:text-indigo-600 transition">Trang chủ</a>
           <a href="#" className="hover:text-indigo-600 transition">Hướng dẫn</a>
         </nav>
-        
+
         {/* Authentication buttons */}
         <div className="flex flex-wrap gap-3 items-center">
           {user ? (
@@ -27,7 +27,7 @@ export default function HomePageClient() {
                 <FaUser className="text-indigo-600" />
                 <span className="text-sm font-medium">{user.fullName}</span>
                 <span className="text-xs bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full">
-                  {user.role === 'teacher' ? 'Giáo viên' : 'Học sinh'}
+                  {user.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}
                 </span>
               </div>
               <Link href="/dashboard">
@@ -35,7 +35,7 @@ export default function HomePageClient() {
                   Dashboard
                 </button>
               </Link>
-              <button 
+              <button
                 onClick={() => logout()}
                 className="bg-gray-100 text-gray-600 px-4 py-2 rounded-full text-sm hover:bg-gray-200 transition flex items-center gap-2"
               >
@@ -63,7 +63,7 @@ export default function HomePageClient() {
           Tạo bài thi trắc nghiệm trực tuyến
         </h1>
         <p className="text-gray-600 text-base md:text-lg mt-2 max-w-2xl">
-          Tạo đề thi nhanh chóng, dễ dàng và tiện lợi cho học sinh và giáo viên.
+          Tạo đề thi nhanh chóng, dễ dàng và tiện lợi cho sinh viên và giảng viên.
         </p>
 
         {/* Ưu điểm */}

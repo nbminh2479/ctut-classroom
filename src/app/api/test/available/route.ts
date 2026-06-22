@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 
-// GET - Lấy danh sách bài kiểm tra khả dụng cho học sinh
+// GET - Lấy danh sách bài kiểm tra khả dụng cho sinh viên
 export async function GET(request: NextRequest) {
   try {
     const db = await connectDB()
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
 
     // Lấy danh sách bài kiểm tra đang hoạt động và không yêu cầu password hoặc public
     const tests = await testsCollection.find(
-      { 
+      {
         isActive: true,
         $or: [
           { requiresPassword: false },

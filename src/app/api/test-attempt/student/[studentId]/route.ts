@@ -15,9 +15,9 @@ export async function GET(
 
     console.log('Searching for attempts with studentId:', studentId) // Debug log
 
-    // Lấy tất cả attempts của học sinh này - tìm theo registeredUserId như API history
+    // Lấy tất cả attempts của sinh viên này - tìm theo registeredUserId như API history
     const attempts = await db.collection('testAttempt') // Sử dụng tên collection đúng như trong history API
-      .find({ 
+      .find({
         registeredUserId: studentId,
         isRegistered: true, // Phải là tài khoản đã đăng ký
         $or: [

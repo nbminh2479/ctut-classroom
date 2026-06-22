@@ -1060,7 +1060,7 @@ export default function OnlineClassroomContent() {
             if (data.type === 'deleted') {
               setSuccessMessage('Xóa bài kiểm tra thành công!')
             } else if (data.type === 'hidden') {
-              setSuccessMessage(`Bài kiểm tra đã được ẩn vì có ${data.attemptCount} học sinh đã làm bài`)
+              setSuccessMessage(`Bài kiểm tra đã được ẩn vì có ${data.attemptCount} sinh viên đã làm bài`)
             } else {
               setSuccessMessage(data.message || 'Xóa bài kiểm tra thành công!')
             }
@@ -1281,7 +1281,7 @@ export default function OnlineClassroomContent() {
           isOpen: true,
           type: 'error',
           title: 'Lỗi',
-          message: data.message || 'Có lỗi xảy ra khi thêm học sinh'
+          message: data.message || 'Có lỗi xảy ra khi thêm sinh viên'
         })
       }
     } catch (error) {
@@ -1290,7 +1290,7 @@ export default function OnlineClassroomContent() {
         isOpen: true,
         type: 'error',
         title: 'Lỗi',
-        message: 'Có lỗi xảy ra khi thêm học sinh'
+        message: 'Có lỗi xảy ra khi thêm sinh viên'
       })
     }
   }
@@ -1318,9 +1318,9 @@ export default function OnlineClassroomContent() {
 
         // Show success message with details
         const { added, skipped, errors } = data
-        let message = `Đã thêm ${added} học sinh thành công.`
-        if (skipped > 0) message += `\n${skipped} học sinh đã có trong lớp.`
-        if (errors > 0) message += `\n${errors} học sinh lỗi (email không tồn tại).`
+        let message = `Đã thêm ${added} sinh viên thành công.`
+        if (skipped > 0) message += `\n${skipped} sinh viên đã có trong lớp.`
+        if (errors > 0) message += `\n${errors} sinh viên lỗi (email không tồn tại).`
         setModal({
           isOpen: true,
           type: 'success',
@@ -1332,7 +1332,7 @@ export default function OnlineClassroomContent() {
           isOpen: true,
           type: 'error',
           title: 'Lỗi',
-          message: data.message || 'Có lỗi xảy ra khi import học sinh'
+          message: data.message || 'Có lỗi xảy ra khi import sinh viên'
         })
       }
     } catch (error) {
@@ -1341,7 +1341,7 @@ export default function OnlineClassroomContent() {
         isOpen: true,
         type: 'error',
         title: 'Lỗi',
-        message: 'Có lỗi xảy ra khi import học sinh'
+        message: 'Có lỗi xảy ra khi import sinh viên'
       })
     } finally {
       setIsUploadingExcel(false)
@@ -1353,7 +1353,7 @@ export default function OnlineClassroomContent() {
       isOpen: true,
       type: 'confirm',
       title: 'Xác nhận xóa',
-      message: 'Bạn có chắc chắn muốn xóa học sinh này khỏi lớp?',
+      message: 'Bạn có chắc chắn muốn xóa sinh viên này khỏi lớp?',
       onConfirm: async () => {
         try {
           const response = await fetch(`/api/classroom/${selectedClassroom?._id}/students/${studentId}`, {
@@ -1367,7 +1367,7 @@ export default function OnlineClassroomContent() {
               isOpen: true,
               type: 'error',
               title: 'Lỗi',
-              message: 'Có lỗi xảy ra khi xóa học sinh'
+              message: 'Có lỗi xảy ra khi xóa sinh viên'
             })
           }
         } catch (error) {
@@ -1376,7 +1376,7 @@ export default function OnlineClassroomContent() {
             isOpen: true,
             type: 'error',
             title: 'Lỗi',
-            message: 'Có lỗi xảy ra khi xóa học sinh'
+            message: 'Có lỗi xảy ra khi xóa sinh viên'
           })
         }
       }
@@ -1442,7 +1442,7 @@ export default function OnlineClassroomContent() {
                     <BookOpen className="w-8 h-8 text-blue-600" />
                     <h1 className="text-2xl font-bold text-gray-900">Lớp học trực tuyến</h1>
                   </div>
-                  <p className="text-gray-600">Tạo bài học, tải tài liệu và để AI hỗ trợ học sinh học tập</p>
+                  <p className="text-gray-600">Tạo bài học, tải tài liệu và để AI hỗ trợ sinh viên học tập</p>
                 </div>
                 <button
                   onClick={handleCreateClassroom}
@@ -1535,7 +1535,7 @@ export default function OnlineClassroomContent() {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs text-gray-500">
                               <span className="flex items-center gap-1">
                                 <Users className="w-3 h-3 flex-shrink-0" />
-                                {classroom.students.length} học sinh
+                                {classroom.students.length} sinh viên
                               </span>
                               {user.role === 'teacher' && (
                                 <span className="truncate">Mã: {classroom.classCode}</span>
@@ -1590,8 +1590,8 @@ export default function OnlineClassroomContent() {
                                 key={page}
                                 onClick={() => setCurrentPage(page)}
                                 className={`px-3 py-2 text-sm rounded-md ${page === currentPage
-                                    ? 'bg-blue-600 text-white'
-                                    : 'border border-gray-300 hover:bg-gray-50'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'border border-gray-300 hover:bg-gray-50'
                                   }`}
                               >
                                 {page}
@@ -1605,8 +1605,8 @@ export default function OnlineClassroomContent() {
                                   key={page}
                                   onClick={() => setCurrentPage(page)}
                                   className={`px-3 py-2 text-sm rounded-md ${page === currentPage
-                                      ? 'bg-blue-600 text-white'
-                                      : 'border border-gray-300 hover:bg-gray-50'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'border border-gray-300 hover:bg-gray-50'
                                     }`}
                                 >
                                   {page}
@@ -1622,8 +1622,8 @@ export default function OnlineClassroomContent() {
                                     key={page}
                                     onClick={() => setCurrentPage(page)}
                                     className={`px-3 py-2 text-sm rounded-md ${page === currentPage
-                                        ? 'bg-blue-600 text-white'
-                                        : 'border border-gray-300 hover:bg-gray-50'
+                                      ? 'bg-blue-600 text-white'
+                                      : 'border border-gray-300 hover:bg-gray-50'
                                       }`}
                                   >
                                     {page}
@@ -1637,8 +1637,8 @@ export default function OnlineClassroomContent() {
                                   key={page}
                                   onClick={() => setCurrentPage(page)}
                                   className={`px-3 py-2 text-sm rounded-md ${page === currentPage
-                                      ? 'bg-blue-600 text-white'
-                                      : 'border border-gray-300 hover:bg-gray-50'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'border border-gray-300 hover:bg-gray-50'
                                     }`}
                                 >
                                   {page}
@@ -1673,7 +1673,7 @@ export default function OnlineClassroomContent() {
                 </button>
                 <div className="text-left sm:text-right">
                   <p className="font-medium text-gray-900 text-sm sm:text-base">{user.username || user.email}</p>
-                  <p className="text-xs sm:text-sm text-gray-600">Giáo viên</p>
+                  <p className="text-xs sm:text-sm text-gray-600">Giảng viên</p>
                 </div>
               </div>
 
@@ -1692,7 +1692,7 @@ export default function OnlineClassroomContent() {
                       <div className="flex items-center justify-between sm:justify-start gap-4">
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
                           <Users className="w-4 h-4 flex-shrink-0" />
-                          {students.length} học sinh
+                          {students.length} sinh viên
                         </div>
                         <div className="text-xs sm:text-sm text-gray-600">
                           Mã: {selectedClassroom.classCode}
@@ -1715,8 +1715,8 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('lessons')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'lessons'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <BookOpen className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1727,8 +1727,8 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('materials')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'materials'
-                          ? 'border-green-500 text-green-600 bg-green-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-green-500 text-green-600 bg-green-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <Upload className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1739,8 +1739,8 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('tests')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'tests'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <FileText className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1751,20 +1751,20 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('students')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'students'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <Users className="w-4 h-4 inline mr-1 sm:mr-2" />
-                      <span className="hidden sm:inline">Học sinh </span>
+                      <span className="hidden sm:inline">Sinh viên </span>
                       <span className="sm:hidden">H.sinh</span>
                       <span className="hidden sm:inline">({getTabCount('students', students.length)})</span>
                     </button>
                     <button
                       onClick={() => setActiveTab('announcements')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'announcements'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <Bell className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1775,8 +1775,8 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('meetings')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'meetings'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <Video className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1787,8 +1787,8 @@ export default function OnlineClassroomContent() {
                     <button
                       onClick={() => setActiveTab('settings')}
                       className={`px-4 sm:px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'settings'
-                          ? 'border-blue-500 text-blue-600 bg-blue-50'
-                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        ? 'border-blue-500 text-blue-600 bg-blue-50'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                         }`}
                     >
                       <Settings className="w-4 h-4 inline mr-1 sm:mr-2" />
@@ -1925,8 +1925,8 @@ export default function OnlineClassroomContent() {
                           <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có bài kiểm tra nào</h4>
                           <p className="text-gray-600 mb-6">
                             {user?.role === 'teacher'
-                              ? 'Tạo bài kiểm tra đầu tiên để học sinh có thể làm bài'
-                              : 'Giáo viên chưa tạo bài kiểm tra nào cho lớp này'
+                              ? 'Tạo bài kiểm tra đầu tiên để sinh viên có thể làm bài'
+                              : 'Giảng viên chưa tạo bài kiểm tra nào cho lớp này'
                             }
                           </p>
                           {user?.role === 'teacher' && (
@@ -2053,8 +2053,8 @@ export default function OnlineClassroomContent() {
                                         <button
                                           onClick={() => handleTakeTest(test._id)}
                                           className={`w-full px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${canTakeTest
-                                              ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                            ? 'bg-blue-600 text-white hover:bg-blue-700'
+                                            : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                                             }`}
                                           disabled={!canTakeTest}
                                         >
@@ -2075,14 +2075,14 @@ export default function OnlineClassroomContent() {
                   {activeTab === 'students' && (
                     <div>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                        <h3 className="text-lg font-semibold text-gray-900">Danh sách học sinh</h3>
+                        <h3 className="text-lg font-semibold text-gray-900">Danh sách sinh viên</h3>
                         <div className="flex flex-col sm:flex-row gap-2">
                           <button
                             onClick={handleAddStudent}
                             className="bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
                           >
                             <UserPlus className="w-4 h-4" />
-                            <span className="hidden sm:inline">Thêm học sinh</span>
+                            <span className="hidden sm:inline">Thêm sinh viên</span>
                             <span className="sm:hidden">Thêm</span>
                           </button>
                           <button
@@ -2110,15 +2110,15 @@ export default function OnlineClassroomContent() {
                           </button>
                         </div>
                         <p className="text-sm text-blue-700 mt-2">
-                          Chia sẻ mã này với học sinh để họ có thể tham gia lớp học
+                          Chia sẻ mã này với sinh viên để họ có thể tham gia lớp học
                         </p>
                       </div>
 
                       {students.length === 0 ? (
                         <div className="text-center py-8">
                           <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                          <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có học sinh nào</h4>
-                          <p className="text-gray-600">Chia sẻ mã lớp học để học sinh tham gia</p>
+                          <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có sinh viên nào</h4>
+                          <p className="text-gray-600">Chia sẻ mã lớp học để sinh viên tham gia</p>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -2137,8 +2137,8 @@ export default function OnlineClassroomContent() {
                               </div>
                               <div className="flex items-center gap-2">
                                 <span className={`px-2 py-1 rounded-full text-xs ${student.status === 'active'
-                                    ? 'bg-green-100 text-green-700'
-                                    : 'bg-gray-100 text-gray-700'
+                                  ? 'bg-green-100 text-green-700'
+                                  : 'bg-gray-100 text-gray-700'
                                   }`}>
                                   {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
                                 </span>
@@ -2185,7 +2185,7 @@ export default function OnlineClassroomContent() {
                         <div className="text-center py-8">
                           <Bell className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                           <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có thông báo nào</h4>
-                          <p className="text-gray-600">Tạo thông báo đầu tiên để thông tin với học sinh</p>
+                          <p className="text-gray-600">Tạo thông báo đầu tiên để thông tin với sinh viên</p>
                         </div>
                       ) : (
                         <div className="space-y-4">
@@ -2195,8 +2195,8 @@ export default function OnlineClassroomContent() {
                                 <h4 className="font-medium text-gray-900">{announcement.title}</h4>
                                 <div className="flex items-center gap-2">
                                   <span className={`px-2 py-1 rounded-full text-xs ${announcement.priority === 'high' ? 'bg-red-100 text-red-700' :
-                                      announcement.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                                        'bg-gray-100 text-gray-700'
+                                    announcement.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                                      'bg-gray-100 text-gray-700'
                                     }`}>
                                     {announcement.priority === 'high' ? 'Cao' :
                                       announcement.priority === 'medium' ? 'Trung bình' : 'Thấp'}
@@ -2244,7 +2244,7 @@ export default function OnlineClassroomContent() {
                         <div className="text-center py-8">
                           <Video className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                           <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có phòng họp nào</h4>
-                          <p className="text-gray-600">Tạo phòng họp Google Meet để giao tiếp trực tiếp với học sinh</p>
+                          <p className="text-gray-600">Tạo phòng họp Google Meet để giao tiếp trực tiếp với sinh viên</p>
                         </div>
                       ) : (
                         <div className="space-y-4">
@@ -2399,8 +2399,8 @@ export default function OnlineClassroomContent() {
                 <button
                   onClick={() => setLessonActiveTab('overview')}
                   className={`px-4 py-2 text-sm font-medium border-b-2 ${lessonActiveTab === 'overview'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
                   <BarChart3 className="w-4 h-4 inline mr-2" />
@@ -2409,8 +2409,8 @@ export default function OnlineClassroomContent() {
                 <button
                   onClick={() => setLessonActiveTab('materials')}
                   className={`px-4 py-2 text-sm font-medium border-b-2 ${lessonActiveTab === 'materials'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
                   <Upload className="w-4 h-4 inline mr-2" />
@@ -2419,8 +2419,8 @@ export default function OnlineClassroomContent() {
                 <button
                   onClick={() => setLessonActiveTab('chat')}
                   className={`px-4 py-2 text-sm font-medium border-b-2 ${lessonActiveTab === 'chat'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
                   <MessageCircle className="w-4 h-4 inline mr-2" />
@@ -2452,7 +2452,7 @@ export default function OnlineClassroomContent() {
                       <div className="space-y-3 text-sm text-gray-600">
                         <div>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</div>
                         <div>2. Chờ AI xử lý và trích xuất nội dung (OCR)</div>
-                        <div>3. Học sinh có thể hỏi AI về nội dung</div>
+                        <div>3. Sinh viên có thể hỏi AI về nội dung</div>
                         <div>4. AI sẽ trả lời dựa trên tài liệu đã tải</div>
                       </div>
                     </div>
@@ -2566,7 +2566,7 @@ export default function OnlineClassroomContent() {
                   <p className="text-sm text-red-700 font-medium mb-3">Dữ liệu sẽ bị xóa vĩnh viễn:</p>
                   <ul className="text-sm text-red-600 space-y-1">
                     <li>• Tất cả bài học và tài liệu</li>
-                    <li>• Danh sách học sinh trong lớp</li>
+                    <li>• Danh sách sinh viên trong lớp</li>
                     <li>• Lịch sử chat với AI</li>
                     <li>• Vector database (RAG)</li>
                     <li>• Thông báo và phòng họp</li>
@@ -3073,15 +3073,15 @@ export default function OnlineClassroomContent() {
       {showAddStudentModal && (
         <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-6 max-w-2xl w-full mx-4 transform transition-all duration-300 ease-out max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Thêm học sinh vào lớp</h3>
+            <h3 className="text-xl font-bold text-gray-900 mb-6 text-center">Thêm sinh viên vào lớp</h3>
 
             {/* Tab Selection */}
             <div className="flex gap-2 mb-6 border-b border-gray-200">
               <button
                 onClick={() => setImportMode('single')}
                 className={`px-4 py-2 font-medium transition-colors border-b-2 ${importMode === 'single'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
               >
                 Thêm thủ công
@@ -3089,8 +3089,8 @@ export default function OnlineClassroomContent() {
               <button
                 onClick={() => setImportMode('excel')}
                 className={`px-4 py-2 font-medium transition-colors border-b-2 ${importMode === 'excel'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
               >
                 Import từ Excel
@@ -3104,7 +3104,7 @@ export default function OnlineClassroomContent() {
               }}>
                 <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-2">Email học sinh</label>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">Email sinh viên</label>
                     <input
                       type="email"
                       value={studentEmail}
@@ -3116,7 +3116,7 @@ export default function OnlineClassroomContent() {
                   </div>
                   <div className="bg-blue-50/70 backdrop-blur-sm border border-blue-200/50 rounded-xl p-4">
                     <p className="text-sm text-blue-700 font-medium">
-                      💡 Học sinh phải đã có tài khoản trong hệ thống để có thể được thêm vào lớp.
+                      💡 Sinh viên phải đã có tài khoản trong hệ thống để có thể được thêm vào lớp.
                     </p>
                   </div>
                 </div>
@@ -3136,7 +3136,7 @@ export default function OnlineClassroomContent() {
                     type="submit"
                     className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base"
                   >
-                    Thêm học sinh
+                    Thêm sinh viên
                   </button>
                 </div>
               </form>
@@ -3161,7 +3161,7 @@ export default function OnlineClassroomContent() {
                     </div>
                   </div>
                   <p className="text-xs text-blue-600 mt-3">
-                    * Trường Email là bắt buộc. Học sinh phải đã đăng ký tài khoản với email này.
+                    * Trường Email là bắt buộc. Sinh viên phải đã đăng ký tài khoản với email này.
                   </p>
                 </div>
 
@@ -3198,7 +3198,7 @@ export default function OnlineClassroomContent() {
                     disabled={!excelFile || isUploadingExcel}
                     className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 font-medium shadow-lg shadow-blue-500/25 text-sm md:text-base disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {isUploadingExcel ? 'Đang xử lý...' : 'Import học sinh'}
+                    {isUploadingExcel ? 'Đang xử lý...' : 'Import sinh viên'}
                   </button>
                 </div>
               </div>

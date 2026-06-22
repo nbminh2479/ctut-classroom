@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       console.error('❌ Invalid studentId:', { studentId, type: typeof studentId })
       return NextResponse.json({
         error: 'Invalid student ID',
-        message: 'ID học sinh không hợp lệ'
+        message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
     }
 

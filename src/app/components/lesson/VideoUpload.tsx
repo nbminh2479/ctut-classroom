@@ -31,22 +31,22 @@ export default function VideoUpload({ lessonId, currentVideoUrl, onVideoUploaded
 
       if (!response.ok) {
         const errorData = await response.json();
-        
+
         if (response.status === 401) {
           // Need Google authorization
           window.location.href = '/api/auth/google';
           return;
         }
-        
+
         throw new Error(errorData.error || 'Upload failed');
       }
 
       const result = await response.json();
-      
+
       if (onVideoUploaded) {
         onVideoUploaded(result.video);
       }
-      
+
       setUploadProgress(100);
     } catch (error: any) {
       setError(error.message || 'Failed to upload video');
@@ -163,7 +163,7 @@ export default function VideoUpload({ lessonId, currentVideoUrl, onVideoUploaded
       <div className="text-xs text-gray-500">
         <p>• Video sẽ được lưu trữ trên Google Drive của bạn</p>
         <p>• Cần quyền truy cập Google Drive để tải lên</p>
-        <p>• Video sẽ được đặt chế độ công khai để học sinh có thể xem</p>
+        <p>• Video sẽ được đặt chế độ công khai để sinh viên có thể xem</p>
       </div>
     </div>
   );

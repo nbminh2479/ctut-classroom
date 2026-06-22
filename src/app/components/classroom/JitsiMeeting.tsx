@@ -17,8 +17,8 @@ interface JitsiMeetingProps {
   className?: string
 }
 
-export default function JitsiMeeting({ 
-  roomName, 
+export default function JitsiMeeting({
+  roomName,
   displayName,
   userEmail,
   isModerator = false,
@@ -47,7 +47,7 @@ export default function JitsiMeeting({
             disableDeepLinking: true,
             // Tắt lobby mode để tránh bị yêu cầu chờ approve
             enableLobbyChat: false,
-            // Giáo viên sẽ có quyền moderator
+            // Giảng viên sẽ có quyền moderator
             subject: roomName,
           },
           interfaceConfigOverwrite: {
@@ -91,7 +91,7 @@ export default function JitsiMeeting({
 
         apiRef.current = new window.JitsiMeetExternalAPI(domain, options)
 
-        // Nếu là moderator (giáo viên), tự động grant quyền moderator
+        // Nếu là moderator (giảng viên), tự động grant quyền moderator
         if (isModerator) {
           apiRef.current.addEventListener('videoConferenceJoined', () => {
             // Người tạo phòng sẽ tự động là moderator

@@ -46,7 +46,7 @@ export default function TakeTestPage() {
     try {
       // Lấy studentId từ authenticated user hoặc tạo guest ID
       let finalStudentId = ''
-      
+
       if (user) {
         finalStudentId = user.id || (user as any)._id?.toString()
       } else {
@@ -55,7 +55,7 @@ export default function TakeTestPage() {
           setFormError('Bạn cần đăng nhập để làm bài kiểm tra nội bộ lớp này')
           return
         }
-        
+
         // Khách làm bài public
         const savedGuestId = localStorage.getItem('guestStudentId')
         if (savedGuestId) {
@@ -192,7 +192,7 @@ export default function TakeTestPage() {
             setLoading(false)
             return
           } else {
-            console.log('❌ Failed to restore session:', result.message)
+            console.log('Failed to restore session:', result.message)
             // Xóa localStorage cũ nếu session không hợp lệ
             localStorage.removeItem('testSessionId')
             localStorage.removeItem('studentId')
@@ -204,10 +204,10 @@ export default function TakeTestPage() {
         // Auto-fill tên người dùng từ auth context (nhưng không auto-submit)
         if (user?.fullName) {
           setStudentName(user.fullName)
-          console.log('📝 Auto-filled from auth:', user.fullName)
+          console.log('Auto-filled from auth:', user.fullName)
         } else if (savedStudentName) {
           setStudentName(savedStudentName)
-          console.log('📝 Pre-filled student name:', savedStudentName)
+          console.log('Pre-filled student name:', savedStudentName)
         }
 
         // Auto-fill password CHỈ cho testId này (cho retake)
@@ -395,7 +395,7 @@ export default function TakeTestPage() {
                 <div>
                   <p className="text-red-800 font-semibold">Bài kiểm tra đã đóng</p>
                   <p className="text-red-700 text-sm mt-1">
-                    Thời gian làm bài đã kết thúc. Vui lòng liên hệ giáo viên nếu bạn cần hỗ trợ.
+                    Thời gian làm bài đã kết thúc. Vui lòng liên hệ giảng viên nếu bạn cần hỗ trợ.
                   </p>
                 </div>
               </div>

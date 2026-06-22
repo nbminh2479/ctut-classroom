@@ -32,7 +32,7 @@ const AttemptLimitModal: React.FC<AttemptLimitModalProps> = ({
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
               Đã hết lượt làm bài
             </h3>
-            
+
             {testTitle && (
               <p className="text-sm text-gray-600 mb-4">
                 Bài kiểm tra: <span className="font-medium">{testTitle}</span>
@@ -46,7 +46,7 @@ const AttemptLimitModal: React.FC<AttemptLimitModalProps> = ({
                 </svg>
                 <span className="font-medium">Bạn đã sử dụng hết số lần làm bài</span>
               </div>
-              
+
               <div className="mt-3 text-center">
                 <div className="inline-flex items-center bg-white rounded-lg px-3 py-1 border border-red-300">
                   <span className="text-red-600 font-bold text-lg">{attemptCount}</span>
@@ -60,7 +60,7 @@ const AttemptLimitModal: React.FC<AttemptLimitModalProps> = ({
             </div>
 
             <p className="text-sm text-gray-600 mb-6">
-              Vui lòng liên hệ với giáo viên để được hỗ trợ hoặc xin thêm lượt làm bài nếu cần thiết.
+              Vui lòng liên hệ với giảng viên để được hỗ trợ hoặc xin thêm lượt làm bài nếu cần thiết.
             </p>
 
             <button

@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
     if (existingAttempt) {
       return NextResponse.json({
         error: 'Already submitted',
-        message: 'Học sinh này đã nộp bài rồi'
+        message: 'Sinh viên này đã nộp bài rồi'
       }, { status: 400 })
     }
 
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       } else {
         const studentAnswer = selectedAnswers[index]
         const correctAnswer = question.correctAnswer
-        
+
         let isCorrect = false
 
         if (questionType === '2A') {
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
             isCorrect = true
           }
         }
-        
+
         if (isCorrect) {
           correctCount++
           achievedRawScore += questionPoints

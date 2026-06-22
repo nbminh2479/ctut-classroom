@@ -97,7 +97,7 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
             </div>
             <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e5e7eb; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
               <p style="color: #1f2937; font-size: 16px; line-height: 1.6;">
-                Xin chào các bạn học sinh lớp <strong>${classroom.name}</strong>,
+                Xin chào các bạn sinh viên lớp <strong>${classroom.name}</strong>,
               </p>
               <p style="color: #4b5563; font-size: 15px; line-height: 1.6;">
                 Giảng viên đã lên lịch cho một bài kiểm tra mới trong lớp học của bạn:

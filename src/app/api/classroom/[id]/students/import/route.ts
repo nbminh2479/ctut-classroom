@@ -70,7 +70,7 @@ export async function POST(
 
       // Find user by email
       const user = await users.findOne({ email, role: 'student' })
-      
+
       if (!user) {
         errors++
         continue
@@ -107,7 +107,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: `Import thành công ${added} học sinh`,
+      message: `Import thành công ${added} sinh viên`,
       added,
       skipped,
       errors
@@ -115,7 +115,7 @@ export async function POST(
   } catch (error) {
     console.error('Error importing students:', error)
     return NextResponse.json(
-      { success: false, message: 'Lỗi khi import học sinh' },
+      { success: false, message: 'Lỗi khi import sinh viên' },
       { status: 500 }
     )
   } finally {

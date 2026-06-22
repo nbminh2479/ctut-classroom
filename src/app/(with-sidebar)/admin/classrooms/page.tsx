@@ -123,7 +123,7 @@ export default function AdminClassroomsPage() {
         isOpen: true,
         type: 'warning',
         title: 'Không có dữ liệu',
-        message: 'Không có học sinh để xuất'
+        message: 'Không có sinh viên để xuất'
       })
       return
     }
@@ -159,7 +159,7 @@ export default function AdminClassroomsPage() {
       isOpen: true,
       type: 'success',
       title: 'Thành công',
-      message: 'Đã xuất danh sách học sinh thành công!'
+      message: 'Đã xuất danh sách sinh viên thành công!'
     })
   }
 
@@ -359,7 +359,7 @@ export default function AdminClassroomsPage() {
             <div className="text-2xl font-bold text-purple-600">
               {classrooms.reduce((sum, c) => sum + (c.studentCount || 0), 0)}
             </div>
-            <div className="text-purple-700 text-sm">Tổng học sinh</div>
+            <div className="text-purple-700 text-sm">Tổng sinh viên</div>
           </div>
           <div className="bg-orange-50 rounded-lg p-4 border border-orange-200">
             <div className="text-2xl font-bold text-orange-600">
@@ -392,8 +392,8 @@ export default function AdminClassroomsPage() {
                     </div>
                   </div>
                   <div className={`px-3 py-1 rounded-full text-xs font-medium ${classroom.isActive
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800'
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-gray-100 text-gray-800'
                     }`}>
                     {classroom.isActive ? 'Hoạt động' : 'Không hoạt động'}
                   </div>
@@ -410,7 +410,7 @@ export default function AdminClassroomsPage() {
                 <div className="mb-4 pb-4 border-b border-gray-100">
                   <div className="flex items-center gap-2 text-sm">
                     <MdSchool className="text-blue-600" size={16} />
-                    <span className="text-gray-600">Giáo viên:</span>
+                    <span className="text-gray-600">Giảng viên:</span>
                     <span className="font-medium">{classroom.teacherName}</span>
                   </div>
                 </div>
@@ -422,7 +422,7 @@ export default function AdminClassroomsPage() {
                       <MdPeople className="text-purple-600" size={16} />
                       <div className="font-bold text-purple-600">{classroom.studentCount || 0}</div>
                     </div>
-                    <div className="text-xs text-gray-600">Học sinh</div>
+                    <div className="text-xs text-gray-600">Sinh viên</div>
                   </div>
                   <div className="text-center">
                     <div className="flex items-center justify-center gap-1 mb-1">
@@ -528,8 +528,8 @@ export default function AdminClassroomsPage() {
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
-                              ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                              : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                            ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
                             }`}
                         >
                           {page}
@@ -585,8 +585,8 @@ export default function AdminClassroomsPage() {
                   <div>
                     <span className="text-gray-600">Trạng thái:</span>
                     <span className={`ml-2 px-2 py-1 rounded-full text-xs font-medium ${selectedClassroom.isActive
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-gray-100 text-gray-800'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-gray-100 text-gray-800'
                       }`}>
                       {selectedClassroom.isActive ? 'Hoạt động' : 'Không hoạt động'}
                     </span>
@@ -611,7 +611,7 @@ export default function AdminClassroomsPage() {
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="font-semibold text-gray-900 flex items-center gap-2">
                     <MdPeople size={20} />
-                    Danh sách học sinh ({students.length})
+                    Danh sách sinh viên ({students.length})
                   </h3>
                   {students.length > 0 && (
                     <button
@@ -643,8 +643,8 @@ export default function AdminClassroomsPage() {
                           </div>
                         </div>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${student.status === 'active'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-700'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-gray-100 text-gray-700'
                           }`}>
                           {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
                         </span>
@@ -654,7 +654,7 @@ export default function AdminClassroomsPage() {
                 ) : (
                   <div className="text-center py-8 text-gray-500">
                     <MdPeople size={48} className="mx-auto mb-4 text-gray-300" />
-                    <p>Chưa có học sinh nào</p>
+                    <p>Chưa có sinh viên nào</p>
                   </div>
                 )}
               </div>

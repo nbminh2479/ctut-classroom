@@ -30,7 +30,7 @@ export default function AccountManagementPage() {
   const [loading, setLoading] = useState(true)
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [showDetailModal, setShowDetailModal] = useState(false)
-  
+
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
   const [usersPerPage] = useState(10)
@@ -46,16 +46,16 @@ export default function AccountManagementPage() {
       if (searchTerm.trim()) params.append('search', searchTerm.trim())
 
       const url = `/api/admin/users?${params.toString()}`
-     
+
 
       const response = await fetch(url)
       const data = await response.json()
 
-     
+
 
       if (data.success) {
         setUsers(data.users)
-       
+
       } else {
         console.error('Failed to fetch users:', data.error)
         console.error('Error details:', data.details)
@@ -84,8 +84,8 @@ export default function AccountManagementPage() {
 
   const filteredUsers = users.filter(user => {
     const matchesSearch = user.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         user.username.toLowerCase().includes(searchTerm.toLowerCase())
+      user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.username.toLowerCase().includes(searchTerm.toLowerCase())
     return matchesSearch
   })
 
@@ -102,8 +102,8 @@ export default function AccountManagementPage() {
 
   const getRoleDisplay = (role: string) => {
     switch (role) {
-      case 'teacher': return 'Giáo viên'
-      case 'student': return 'Học sinh'
+      case 'teacher': return 'Giảng viên'
+      case 'student': return 'Sinh viên'
       case 'admin': return 'Quản trị viên'
       default: return role
     }
@@ -148,19 +148,19 @@ export default function AccountManagementPage() {
     // Sử dụng getUserStatus để đảm bảo trạng thái đúng
     const currentStatus = getUserStatus(user)
     const newStatus = !currentStatus
-    
+
     // Tạo thông báo xác nhận dựa trên hành động
     const actionText = newStatus ? 'kích hoạt' : 'khóa'
-    const confirmMessage = newStatus 
+    const confirmMessage = newStatus
       ? `Bạn có chắc chắn muốn kích hoạt lại tài khoản của "${user.fullName}"?\n\nTài khoản sẽ chuyển sang trạng thái hoạt động.`
       : `Bạn có chắc chắn muốn khóa tài khoản của "${user.fullName}"?\n\nTài khoản sẽ chuyển sang trạng thái tạm khóa và người dùng sẽ không thể đăng nhập.`
-    
+
     // Hiển thị thông báo xác nhận
     const confirmed = window.confirm(confirmMessage)
     if (!confirmed) {
       return // Hủy bỏ nếu người dùng không xác nhận
     }
-    
+
     try {
       const response = await fetch(`/api/admin/users/${userId}`, {
         method: 'PATCH',
@@ -173,16 +173,16 @@ export default function AccountManagementPage() {
       const data = await response.json()
       if (data.success) {
         // Cập nhật state với trạng thái mới
-        setUsers(prev => prev.map(user => 
+        setUsers(prev => prev.map(user =>
           user._id === userId ? { ...user, isActive: newStatus } : user
         ))
-        
+
         // Hiển thị thông báo thành công
-        const successMessage = newStatus 
+        const successMessage = newStatus
           ? `Tài khoản "${user.fullName}" đã được kích hoạt thành công!`
           : `Tài khoản "${user.fullName}" đã bị khóa thành công!`
         alert(successMessage)
-        
+
         // Refresh lại danh sách để đảm bảo dữ liệu đồng bộ
         fetchUsers()
       } else {
@@ -202,7 +202,7 @@ export default function AccountManagementPage() {
   if (loading) {
     return (
       <div className="h-screen flex">
-        <main className={isMobile 
+        <main className={isMobile
           ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
           : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
         }>
@@ -219,7 +219,7 @@ export default function AccountManagementPage() {
 
   return (
     <div className="h-screen flex">
-      <main className={isMobile 
+      <main className={isMobile
         ? 'flex-grow bg-gray-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
         : 'flex-grow bg-gray-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
       }>
@@ -246,7 +246,7 @@ export default function AccountManagementPage() {
                 />
               </div>
             </div>
-            
+
             <div>
               <select
                 value={roleFilter}
@@ -254,8 +254,8 @@ export default function AccountManagementPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="all">Tất cả vai trò</option>
-                <option value="teacher">Giáo viên</option>
-                <option value="student">Học sinh</option>
+                <option value="teacher">Giảng viên</option>
+                <option value="student">Sinh viên</option>
               </select>
             </div>
 
@@ -283,13 +283,13 @@ export default function AccountManagementPage() {
             <div className="text-2xl font-bold text-blue-600">
               {users.filter(u => u.role === 'teacher').length}
             </div>
-            <div className="text-blue-700 text-sm">Giáo viên</div>
+            <div className="text-blue-700 text-sm">Giảng viên</div>
           </div>
           <div className="bg-green-50 rounded-lg p-4 border border-green-200">
             <div className="text-2xl font-bold text-green-600">
               {users.filter(u => u.role === 'student').length}
             </div>
-            <div className="text-green-700 text-sm">Học sinh</div>
+            <div className="text-green-700 text-sm">Sinh viên</div>
           </div>
           <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
             <div className="text-2xl font-bold text-gray-600">
@@ -299,7 +299,7 @@ export default function AccountManagementPage() {
           </div>
         </div>
         <br />
-        
+
         {/* Users Table */}
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -351,11 +351,10 @@ export default function AccountManagementPage() {
                       {new Date(user.createdAt).toLocaleDateString('vi-VN')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        getUserStatus(user)
-                          ? 'bg-green-100 text-green-800' 
-                          : 'bg-red-100 text-red-800'
-                      }`}>
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getUserStatus(user)
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-red-100 text-red-800'
+                        }`}>
                         {getUserStatus(user) ? 'Hoạt động' : 'Tạm khóa'}
                       </span>
                     </td>
@@ -370,11 +369,10 @@ export default function AccountManagementPage() {
                         </button>
                         <button
                           onClick={() => handleToggleActive(user._id)}
-                          className={`p-1 rounded ${
-                            getUserStatus(user)
-                              ? 'text-red-600 hover:text-red-900 hover:bg-red-50' 
-                              : 'text-green-600 hover:text-green-900 hover:bg-green-50'
-                          }`}
+                          className={`p-1 rounded ${getUserStatus(user)
+                            ? 'text-red-600 hover:text-red-900 hover:bg-red-50'
+                            : 'text-green-600 hover:text-green-900 hover:bg-green-50'
+                            }`}
                           title={getUserStatus(user) ? 'Khóa tài khoản' : 'Kích hoạt tài khoản'}
                         >
                           {getUserStatus(user) ? <MdLock size={16} /> : <MdLockOpen size={16} />}
@@ -440,9 +438,9 @@ export default function AccountManagementPage() {
                     ‹
                   </button>
                   {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(page => 
-                      page === 1 || 
-                      page === totalPages || 
+                    .filter(page =>
+                      page === 1 ||
+                      page === totalPages ||
                       (page >= currentPage - 2 && page <= currentPage + 2)
                     )
                     .map((page, idx, arr) => (
@@ -454,11 +452,10 @@ export default function AccountManagementPage() {
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
-                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                            currentPage === page
-                              ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                              : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                          }`}
+                          className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
+                            ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                            }`}
                         >
                           {page}
                         </button>

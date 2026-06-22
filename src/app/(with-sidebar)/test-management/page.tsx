@@ -6,7 +6,7 @@ import { MdAdd, MdEdit, MdDelete, MdVisibility, MdBarChart, MdPeople, MdTimer, M
 import { useAuth } from '@/app/contexts/authContext'
 import TestDetailModal from '../../components/test/testDetailModal'
 import ExportScoreComponent from '../../components/ui/exportScoreComponent'
-import type { TestConfig} from '@/app/types'
+import type { TestConfig } from '@/app/types'
 
 interface TestAttempt {
   id: string
@@ -53,7 +53,7 @@ function Page() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'upcoming' | 'expired'>('all')
   const [showHidden, setShowHidden] = useState(false)
   const [loading, setLoading] = useState(true)
-  
+
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
   const [testsPerPage] = useState(8) // 8 tests per page (4x2 grid)
@@ -84,18 +84,18 @@ function Page() {
         return
       }
 
-      // Kiểm tra role - chỉ giáo viên mới được truy cập
+      // Kiểm tra role - chỉ giảng viên mới được truy cập
       if (user.role !== 'teacher') {
         if (typeof window !== 'undefined') {
           window.location.replace('/not-found');
         }
         return
       }
-      
+
       try {
         setLoading(true)
         const response = await fetch(`/api/teacher/tests?teacherId=${user.id}&includeHidden=${showHidden}`)
-        
+
         if (response.ok) {
           const data = await response.json()
           setTests(data)
@@ -125,7 +125,7 @@ function Page() {
     setCurrentPage(1)
   }, [searchTerm, filterStatus, showHidden])
 
-  // Kiểm tra quyền truy cập - chỉ hiển thị cho giáo viên
+  // Kiểm tra quyền truy cập - chỉ hiển thị cho giảng viên
   if (authLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -150,17 +150,17 @@ function Page() {
   const filteredTests = tests
     .filter(test => {
       const matchesSearch = test.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           test.description?.toLowerCase().includes(searchTerm.toLowerCase())
-      
+        test.description?.toLowerCase().includes(searchTerm.toLowerCase())
+
       if (!matchesSearch) return false
 
       const now = new Date()
       // Chuyển đổi startDate và endDate thành Date objects nếu cần
       const startDate = test.startDate ? new Date(test.startDate) : null
       const endDate = test.endDate ? new Date(test.endDate) : null
-      
-      const isActive = (!startDate || now >= startDate) && 
-                      (!endDate || now <= endDate)
+
+      const isActive = (!startDate || now >= startDate) &&
+        (!endDate || now <= endDate)
       const isExpired = endDate && now > endDate
       const isUpcoming = startDate && now < startDate
 
@@ -181,7 +181,7 @@ function Page() {
       console.log('Fetching test detail for test:', test.id)
       const response = await fetch(`/api/teacher/tests/${test.id}`)
       console.log('Response status:', response.status)
-      
+
       if (response.ok) {
         const data = await response.json()
         console.log('Test detail data:', data)
@@ -210,7 +210,7 @@ function Page() {
 
       if (response.ok) {
         const result = await response.json()
-        
+
         if (result.type === 'deleted') {
           // Xóa hoàn toàn khỏi danh sách
           setTests(prev => prev.filter(test => test.id !== testId))
@@ -219,14 +219,14 @@ function Page() {
           // Ẩn khỏi giao diện
           if (showHidden) {
             // Nếu đang hiển thị tests ẩn, cập nhật trạng thái
-            setTests(prev => prev.map(test => 
+            setTests(prev => prev.map(test =>
               test.id === testId ? { ...test, isHidden: true, hiddenAt: new Date() } : test
             ))
           } else {
             // Nếu không hiển thị tests ẩn, loại bỏ khỏi danh sách
             setTests(prev => prev.filter(test => test.id !== testId))
           }
-          alert(`Bài kiểm tra đã được ẩn do có ${result.attemptCount} học sinh đã làm bài. Sử dụng nút "Hiển thị bài kiểm tra bị ẩn" để xem lại.`)
+          alert(`Bài kiểm tra đã được ẩn do có ${result.attemptCount} sinh viên đã làm bài. Sử dụng nút "Hiển thị bài kiểm tra bị ẩn" để xem lại.`)
         }
       } else {
         const errorText = await response.text()
@@ -246,7 +246,7 @@ function Page() {
 
       if (response.ok) {
         // Cập nhật trạng thái test
-        setTests(prev => prev.map(test => 
+        setTests(prev => prev.map(test =>
           test.id === testId ? { ...test, isHidden: false, hiddenAt: undefined } : test
         ))
         alert('Bài kiểm tra đã được khôi phục!')
@@ -277,10 +277,10 @@ function Page() {
       alert('Bạn cần đăng nhập để xem thử bài kiểm tra')
       return
     }
-    
+
     const testId = test._id || test.id
     const previewUrl = `/take-test/${testId}?teacherOverride=true&userId=${user.id}`
-    
+
     // Mở trong tab mới
     window.open(previewUrl, '_blank')
   }
@@ -295,7 +295,7 @@ function Page() {
     const now = new Date()
     const endDate = test.endDate ? new Date(test.endDate) : null
     const isExpired = endDate && now > endDate
-    
+
     // Giả định: nếu có questions trong test config, kiểm tra type
     // Nếu không có, phải fetch từ API hoặc dựa vào flag hasWritingQuestions
     return Boolean(isExpired) // Chuyển về boolean rõ ràng
@@ -303,23 +303,23 @@ function Page() {
 
   const getTestStatus = (test: TestConfig) => {
     const now = new Date()
-    
+
     // Chuyển đổi startDate và endDate thành Date objects nếu cần
     const startDate = test.startDate ? new Date(test.startDate) : null
     const endDate = test.endDate ? new Date(test.endDate) : null
-    
+
     if (startDate && now < startDate) {
       return { status: 'upcoming', label: 'Chưa bắt đầu', color: 'blue' }
     }
-    
+
     if (endDate && now > endDate) {
       return { status: 'expired', label: 'Đã kết thúc', color: 'gray' }
     }
-    
+
     if ((!startDate || now >= startDate) && (!endDate || now <= endDate)) {
       return { status: 'active', label: 'Đang diễn ra', color: 'green' }
     }
-    
+
     return { status: 'active', label: 'Hoạt động', color: 'green' }
   }
 
@@ -338,7 +338,7 @@ function Page() {
     return (
       <>
         <div className='h-screen flex'>
-          <main className={isMobile 
+          <main className={isMobile
             ? 'flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
             : 'flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
           }>
@@ -351,23 +351,23 @@ function Page() {
               </button>
               <h1 className="text-2xl font-semibold">Chi tiết: {selectedTest.test.title}</h1>
             </div>
-            
+
             <div className="text-gray-600">
               Sử dụng modal để xem chi tiết...
             </div>
           </main>
         </div>
-        <TestDetailModal 
+        <TestDetailModal
           testDetail={selectedTest}
           onClose={() => setShowTestDetail(false)}
           onTestUpdate={(updatedTest) => {
             // Cập nhật test trong danh sách
-            setTests(prev => prev.map(test => 
+            setTests(prev => prev.map(test =>
               test.id === updatedTest.id ? { ...test, ...updatedTest } : test
             ))
             // Cập nhật selectedTest để phản ánh thay đổi ngay
-            setSelectedTest(prev => prev ? { 
-              ...prev, 
+            setSelectedTest(prev => prev ? {
+              ...prev,
               test: { ...prev.test, ...updatedTest }
             } : null)
           }}
@@ -378,47 +378,44 @@ function Page() {
 
   return (
     <div className='h-screen flex'>
-      <main className={isMobile 
+      <main className={isMobile
         ? 'flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 overflow-auto rounded-4xl shadow-lg'
         : 'flex-grow bg-gradient-to-r from-slate-100 to-blue-100 p-6 mt-3 mb-3 mr-3 overflow-auto rounded-4xl shadow-lg'
       }>
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h1 className="text-2xl font-semibold">Quản lý bài kiểm tra</h1>
-          
+
           <div className="flex flex-col sm:flex-row gap-3 items-center">
             <div className="flex bg-gray-200/60 rounded-lg p-0.5 border border-gray-300">
               <button
                 onClick={() => setViewMode('card')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                  viewMode === 'card'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${viewMode === 'card'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
               >
                 Dạng thẻ
               </button>
               <button
                 onClick={() => setViewMode('table')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                  viewMode === 'table'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${viewMode === 'table'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
               >
                 Bảng biểu
               </button>
             </div>
-            <button 
+            <button
               onClick={() => setShowHidden(!showHidden)}
-              className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${
-                showHidden 
-                  ? 'bg-orange-600 text-white hover:bg-orange-700' 
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${showHidden
+                ? 'bg-orange-600 text-white hover:bg-orange-700'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
             >
               {showHidden ? 'Ẩn bài kiểm tra bị ẩn' : 'Hiển thị bài kiểm tra bị ẩn'}
             </button>
-            <button 
+            <button
               onClick={handleCreateNewTest}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
             >
@@ -441,7 +438,7 @@ function Page() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
-            
+
             <div>
               <select
                 value={filterStatus}
@@ -475,7 +472,7 @@ function Page() {
               <div className="text-sm text-gray-600">
                 Hiển thị {Math.min((currentPage - 1) * testsPerPage + 1, filteredTests.length)} - {Math.min(currentPage * testsPerPage, filteredTests.length)} trong tổng số {filteredTests.length} bài kiểm tra
               </div>
-              
+
               {/* Mobile pagination */}
               <div className="sm:hidden flex items-center justify-between w-full">
                 <button
@@ -485,11 +482,11 @@ function Page() {
                 >
                   ‹ Trước
                 </button>
-                
+
                 <span className="text-sm text-gray-600">
                   {currentPage} / {Math.ceil(filteredTests.length / testsPerPage)}
                 </span>
-                
+
                 <button
                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(filteredTests.length / testsPerPage)))}
                   disabled={currentPage === Math.ceil(filteredTests.length / testsPerPage)}
@@ -498,7 +495,7 @@ function Page() {
                   Sau ›
                 </button>
               </div>
-              
+
               {/* Desktop pagination */}
               <div className="hidden sm:flex items-center gap-2">
                 <button
@@ -508,23 +505,22 @@ function Page() {
                 >
                   ‹ Trước
                 </button>
-                
+
                 <div className="flex items-center gap-1">
                   {Array.from({ length: Math.ceil(filteredTests.length / testsPerPage) }, (_, i) => i + 1).map(page => (
                     <button
                       key={page}
                       onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-2 text-sm rounded-lg ${
-                        page === currentPage 
-                          ? 'bg-blue-600 text-white' 
-                          : 'border hover:bg-gray-50'
-                      }`}
+                      className={`px-3 py-2 text-sm rounded-lg ${page === currentPage
+                        ? 'bg-blue-600 text-white'
+                        : 'border hover:bg-gray-50'
+                        }`}
                     >
                       {page}
                     </button>
                   ))}
                 </div>
-                
+
                 <button
                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(filteredTests.length / testsPerPage)))}
                   disabled={currentPage === Math.ceil(filteredTests.length / testsPerPage)}
@@ -545,13 +541,13 @@ function Page() {
           </div>
         ) : (
           <>
-             {(() => {
+            {(() => {
               // Calculate pagination
               const totalPages = Math.ceil(filteredTests.length / testsPerPage)
               const startIndex = (currentPage - 1) * testsPerPage
               const endIndex = Math.min(startIndex + testsPerPage, filteredTests.length)
               const currentTests = filteredTests.slice(startIndex, endIndex)
-              
+
               if (viewMode === 'card') {
                 return (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -559,11 +555,10 @@ function Page() {
                       const status = getTestStatus(test)
                       const classId = test.assignedClassId || test.classroomId || ''
                       const assignedClassName = classId ? (classroomsMap[classId] || 'Không có') : 'Không có'
-                      
+
                       return (
-                        <div key={test.id} className={`bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow ${
-                          test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
-                        }`}>
+                        <div key={test.id} className={`bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow ${test.isHidden ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
+                          }`}>
                           <div className="flex items-start justify-between mb-4">
                             <div className="flex-1">
                               <div className="flex items-center gap-3 mb-2">
@@ -577,7 +572,7 @@ function Page() {
                                   <MdLock className="text-gray-400" size={16} title="Riêng tư" />
                                 )}
                               </div>
-                              
+
                               <p className="text-gray-600 text-sm mb-3 line-clamp-2">
                                 {test.description}
                               </p>
@@ -587,7 +582,7 @@ function Page() {
                                   Lớp: {assignedClassName}
                                 </span>
                               </div>
-                              
+
                               <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-${status.color}-100 text-${status.color}-800`}>
                                 {status.label}
                               </div>
@@ -600,12 +595,12 @@ function Page() {
                               <MdTimer size={16} />
                               <span>{test.duration} phút</span>
                             </div>
-                            
+
                             <div className="flex items-center gap-2">
                               <MdPeople size={16} />
                               <span>{test.totalQuestions} câu hỏi</span>
                             </div>
-                            
+
                             <div className="col-span-2">
                               <div className="text-xs text-gray-500">
                                 {test.questionDistribution ? (
@@ -641,15 +636,15 @@ function Page() {
                                   >
                                     <MdBarChart size={18} />
                                   </button>
-                                  
+
                                   <button
                                     onClick={() => handlePreviewTest(test)}
                                     className="text-purple-600 hover:text-purple-800 p-1 rounded hover:bg-purple-50 transition"
-                                    title="Xem thử bài kiểm tra (Giáo viên)"
+                                    title="Xem thử bài kiểm tra (Giảng viên)"
                                   >
                                     <MdPlayArrow size={18} />
                                   </button>
-                                  
+
                                   <button
                                     onClick={() => handleExportScores(test)}
                                     className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition"
@@ -657,7 +652,7 @@ function Page() {
                                   >
                                     <MdFileDownload size={18} />
                                   </button>
-                                  
+
                                   {checkIfTestNeedsGrading(test) && (
                                     <button
                                       onClick={() => handleGradeTest(test)}
@@ -667,7 +662,7 @@ function Page() {
                                       <MdGrade size={18} />
                                     </button>
                                   )}
-                                  
+
                                   <button
                                     onClick={() => handleDeleteTest(test.id!)}
                                     className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition"
@@ -686,7 +681,7 @@ function Page() {
                                 </button>
                               )}
                             </div>
-                            
+
                             <div className="text-xs text-gray-500">
                               {test.isHidden && test.hiddenAt ? (
                                 <>Ẩn: {formatDate(test.hiddenAt)}</>
@@ -721,7 +716,7 @@ function Page() {
                             const status = getTestStatus(test)
                             const classId = test.assignedClassId || test.classroomId || ''
                             const assignedClassName = classId ? (classroomsMap[classId] || 'Không có') : 'Không có'
-                            
+
                             return (
                               <tr key={test.id} className={test.isHidden ? 'bg-orange-50/50' : 'hover:bg-gray-50 transition-colors'}>
                                 <td className="px-6 py-4">
@@ -769,7 +764,7 @@ function Page() {
                                         >
                                           <MdBarChart size={18} />
                                         </button>
-                                        
+
                                         <button
                                           onClick={() => handlePreviewTest(test)}
                                           className="text-purple-600 hover:text-purple-800 p-1.5 rounded hover:bg-purple-50 transition"
@@ -777,7 +772,7 @@ function Page() {
                                         >
                                           <MdPlayArrow size={18} />
                                         </button>
-                                        
+
                                         <button
                                           onClick={() => handleExportScores(test)}
                                           className="text-green-600 hover:text-green-800 p-1.5 rounded hover:bg-green-50 transition"
@@ -785,7 +780,7 @@ function Page() {
                                         >
                                           <MdFileDownload size={18} />
                                         </button>
-                                        
+
                                         {checkIfTestNeedsGrading(test) && (
                                           <button
                                             onClick={() => handleGradeTest(test)}
@@ -795,7 +790,7 @@ function Page() {
                                             <MdGrade size={18} />
                                           </button>
                                         )}
-                                        
+
                                         <button
                                           onClick={() => handleDeleteTest(test.id!)}
                                           className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50 transition"
@@ -825,7 +820,7 @@ function Page() {
                 )
               }
             })()}
-            
+
             {/* Bottom pagination for multiple pages */}
             {filteredTests.length > testsPerPage && (
               <div className="mt-6 flex justify-center">
@@ -837,23 +832,22 @@ function Page() {
                   >
                     ‹ Trước
                   </button>
-                  
+
                   <div className="flex items-center gap-1">
                     {Array.from({ length: Math.ceil(filteredTests.length / testsPerPage) }, (_, i) => i + 1).map(page => (
                       <button
                         key={page}
                         onClick={() => setCurrentPage(page)}
-                        className={`px-3 py-2 text-sm rounded-lg ${
-                          page === currentPage 
-                            ? 'bg-blue-600 text-white' 
-                            : 'border hover:bg-gray-50'
-                        }`}
+                        className={`px-3 py-2 text-sm rounded-lg ${page === currentPage
+                          ? 'bg-blue-600 text-white'
+                          : 'border hover:bg-gray-50'
+                          }`}
                       >
                         {page}
                       </button>
                     ))}
                   </div>
-                  
+
                   <button
                     onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(filteredTests.length / testsPerPage)))}
                     disabled={currentPage === Math.ceil(filteredTests.length / testsPerPage)}
@@ -872,7 +866,7 @@ function Page() {
             <MdBarChart size={48} className="mx-auto mb-4 text-gray-300" />
             <p>Không tìm thấy bài kiểm tra nào</p>
             <p className="text-sm mt-2">Tạo bài kiểm tra mới để bắt đầu</p>
-           
+
           </div>
         )}
       </main>

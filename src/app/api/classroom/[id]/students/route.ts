@@ -44,7 +44,7 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching students:', error)
     return NextResponse.json(
-      { success: false, message: 'Lỗi khi tải danh sách học sinh' },
+      { success: false, message: 'Lỗi khi tải danh sách sinh viên' },
       { status: 500 }
     )
   }
@@ -72,7 +72,7 @@ export async function POST(
 
     // Find user by email or userId
     let user
-    
+
     if (userId) {
       try {
         // Check if userId is valid ObjectId format
@@ -86,7 +86,7 @@ export async function POST(
         console.error('Error searching by userId:', error)
       }
     }
-    
+
     // If not found by userId, try email
     if (!user && email) {
       user = await users.findOne({ email })
@@ -115,7 +115,7 @@ export async function POST(
 
     if (classroom.students && classroom.students.includes(user._id.toString())) {
       return NextResponse.json(
-        { success: false, message: 'Học sinh đã có trong lớp học' },
+        { success: false, message: 'Sinh viên đã có trong lớp học' },
         { status: 400 }
       )
     }
@@ -123,7 +123,7 @@ export async function POST(
     // Add student to classroom
     await classrooms.updateOne(
       { _id: new ObjectId(id) },
-      { 
+      {
         $addToSet: { students: user._id.toString() },
         $set: { updatedAt: new Date().toISOString() }
       }
@@ -131,12 +131,12 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: 'Thêm học sinh thành công'
+      message: 'Thêm sinh viên thành công'
     })
   } catch (error) {
     console.error('Error adding student:', error)
     return NextResponse.json(
-      { success: false, message: 'Lỗi khi thêm học sinh' },
+      { success: false, message: 'Lỗi khi thêm sinh viên' },
       { status: 500 }
     )
   }

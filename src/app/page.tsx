@@ -8,7 +8,7 @@ import { useAuth } from './contexts/authContext'
 
 export default function HomePage() {
   const { user } = useAuth()
-  
+
   return (
     <div className="min-h-screen font-sans bg-gradient-to-br from-indigo-100 via-sky-200 to-white flex flex-col">
       {/* Navbar */}
@@ -20,7 +20,7 @@ export default function HomePage() {
           Tạo bài thi trắc nghiệm trực tuyến
         </h1>
         <p className="text-gray-600 text-sm sm:text-base md:text-lg mt-2 max-w-2xl px-4">
-          Tạo đề thi nhanh chóng, dễ dàng và tiện lợi cho học sinh và giáo viên.
+          Tạo đề thi nhanh chóng, dễ dàng và tiện lợi cho sinh viên và giảng viên.
         </p>
 
         {/* Ưu điểm */}
@@ -73,7 +73,7 @@ export default function HomePage() {
             </>
           )}
         </div>
-      
+
       </div>
 
       {/* New Classroom System Section */}
@@ -82,13 +82,13 @@ export default function HomePage() {
           <div className="text-center mb-8">
             <h2 className="text-3xl font-bold text-gray-800 mb-4">🎓 Lớp học trực tuyến với AI</h2>
             <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-              Trải nghiệm lớp học trực tuyến thông minh với AI hỗ trợ giải đáp 24/7, live streaming, và quản lý lớp học hiệu quả  
+              Trải nghiệm lớp học trực tuyến thông minh với AI hỗ trợ giải đáp 24/7, live streaming, và quản lý lớp học hiệu quả
             </p>
           </div>
 
-          
 
-         
+
+
         </div>
       </div>
     </div>

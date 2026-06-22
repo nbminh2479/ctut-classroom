@@ -101,7 +101,7 @@ export async function PUT(
     const db = await connectDB()
     const classroomsCollection = db.collection('classrooms')
 
-    // Kiểm tra classroom có phải của giáo viên này không
+    // Kiểm tra classroom có phải của giảng viên này không
     const existingClassroom = await classroomsCollection.findOne({ _id: new ObjectId(id) })
     if (!existingClassroom) {
       return NextResponse.json({ message: 'Classroom not found' }, { status: 404 })
@@ -177,7 +177,7 @@ export async function DELETE(
     const lessonsCollection = db.collection('lessons')
     const materialsCollection = db.collection('lesson_materials')
 
-    // Kiểm tra classroom có phải của giáo viên này không
+    // Kiểm tra classroom có phải của giảng viên này không
     const existingClassroom = await classroomsCollection.findOne({ _id: new ObjectId(id) })
     if (!existingClassroom) {
       return NextResponse.json({ message: 'Classroom not found' }, { status: 404 })

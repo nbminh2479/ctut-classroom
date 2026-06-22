@@ -428,7 +428,7 @@ export default function QuestionClassificationModal({
                     <div className="space-y-2">
                       <p className="text-sm text-gray-600">Câu hỏi tự luận:</p>
                       <div className="bg-orange-50 p-4 rounded border border-orange-200">
-                        <p className="text-orange-800 font-medium">📝 Đây là câu hỏi tự luận, học sinh sẽ trả lời bằng văn bản tự do</p>
+                        <p className="text-orange-800 font-medium">📝 Đây là câu hỏi tự luận, sinh viên sẽ trả lời bằng văn bản tự do</p>
                         {currentQuestion.formAnswer && (
                           <div className="mt-3">
                             <p className="text-sm text-gray-600 mb-1">Gợi ý đáp án:</p>
@@ -451,8 +451,8 @@ export default function QuestionClassificationModal({
                           <div
                             key={index}
                             className={`p-3 rounded border ${isCorrect
-                                ? 'bg-green-50 border-green-300'
-                                : 'bg-white border-gray-200'
+                              ? 'bg-green-50 border-green-300'
+                              : 'bg-white border-gray-200'
                               }`}
                           >
                             <div className="flex items-start gap-2">
@@ -1197,7 +1197,7 @@ function AddEditQuestionModal({ isOpen, onClose, onSave, initialQuestion }: AddE
               <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                 <p className="text-orange-800 font-medium">📝 Câu hỏi tự luận</p>
                 <p className="text-orange-700 text-sm mt-1">
-                  Câu hỏi này không cần đáp án trắc nghiệm. Học sinh sẽ trả lời bằng văn bản tự do.
+                  Câu hỏi này không cần đáp án trắc nghiệm. Sinh viên sẽ trả lời bằng văn bản tự do.
                 </p>
               </div>
             )}

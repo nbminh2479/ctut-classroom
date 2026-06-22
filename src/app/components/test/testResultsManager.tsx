@@ -109,8 +109,8 @@ export default function TestResultsManager({ testId, config, questions }: Props)
         attempt.score.toString(),
         attempt.startTime.toLocaleString('vi-VN'),
         attempt.endTime?.toLocaleString('vi-VN') || '',
-        attempt.status === 'completed' ? 'Hoàn thành' : 
-        attempt.status === 'in-progress' ? 'Đang làm' : 'Hết thời gian',
+        attempt.status === 'completed' ? 'Hoàn thành' :
+          attempt.status === 'in-progress' ? 'Đang làm' : 'Hết thời gian',
         attempt.attemptNumber.toString()
       ])
     ].map(row => row.join(',')).join('\n')
@@ -203,7 +203,7 @@ export default function TestResultsManager({ testId, config, questions }: Props)
           >
             <option value="score">Điểm số</option>
             <option value="date">Thời gian</option>
-            <option value="student">Tên học sinh</option>
+            <option value="student">Tên sinh viên</option>
           </select>
         </div>
 
@@ -231,7 +231,7 @@ export default function TestResultsManager({ testId, config, questions }: Props)
           <thead className="bg-gray-50">
             <tr>
               <th className="border border-gray-200 px-4 py-3 text-left text-sm font-medium text-gray-900">
-                Học sinh
+                Sinh viên
               </th>
               <th className="border border-gray-200 px-4 py-3 text-left text-sm font-medium text-gray-900">
                 Điểm số
@@ -262,10 +262,9 @@ export default function TestResultsManager({ testId, config, questions }: Props)
                     {getStudentName(attempt.studentId)}
                   </td>
                   <td className="border border-gray-200 px-4 py-3 text-sm">
-                    <span className={`font-semibold ${
-                      attempt.score >= 8 ? 'text-green-600' :
+                    <span className={`font-semibold ${attempt.score >= 8 ? 'text-green-600' :
                       attempt.score >= 6 ? 'text-yellow-600' : 'text-red-600'
-                    }`}>
+                      }`}>
                       {attempt.score}
                     </span>
                     {config.passingScore && (
@@ -288,13 +287,12 @@ export default function TestResultsManager({ testId, config, questions }: Props)
                     </div>
                   </td>
                   <td className="border border-gray-200 px-4 py-3 text-sm">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      attempt.status === 'completed' ? 'bg-green-100 text-green-800' :
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${attempt.status === 'completed' ? 'bg-green-100 text-green-800' :
                       attempt.status === 'in-progress' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
+                        'bg-red-100 text-red-800'
+                      }`}>
                       {attempt.status === 'completed' ? 'Hoàn thành' :
-                       attempt.status === 'in-progress' ? 'Đang làm' : 'Hết thời gian'}
+                        attempt.status === 'in-progress' ? 'Đang làm' : 'Hết thời gian'}
                     </span>
                   </td>
                   <td className="border border-gray-200 px-4 py-3 text-sm text-gray-600">
@@ -374,7 +372,7 @@ export default function TestResultsManager({ testId, config, questions }: Props)
                       <h5 className="font-medium text-gray-800">Câu {index + 1}</h5>
                       <span className="text-sm text-gray-500">
                         {question.level === 'understand' ? 'Thông hiểu' :
-                         question.level === 'apply' ? 'Vận dụng' : 'Vận dụng cao'}
+                          question.level === 'apply' ? 'Vận dụng' : 'Vận dụng cao'}
                       </span>
                     </div>
                     <p className="text-gray-700 mb-3">{question.question}</p>
@@ -382,13 +380,12 @@ export default function TestResultsManager({ testId, config, questions }: Props)
                       {question.answer.map((option, optIndex) => {
                         const optionLetter = String.fromCharCode(65 + optIndex)
                         const isSelected = answer.selectedAnswer === optionLetter
-                        
+
                         return (
-                          <div key={optIndex} className={`p-3 rounded-lg ${
-                            isSelected
-                              ? 'bg-blue-100 border-2 border-blue-300 text-blue-800'
-                              : 'bg-gray-50 border border-gray-200'
-                          }`}>
+                          <div key={optIndex} className={`p-3 rounded-lg ${isSelected
+                            ? 'bg-blue-100 border-2 border-blue-300 text-blue-800'
+                            : 'bg-gray-50 border border-gray-200'
+                            }`}>
                             <div className="flex items-center gap-2">
                               {isSelected && <span className="text-blue-600">👉</span>}
                               <span className="font-medium">
@@ -400,7 +397,7 @@ export default function TestResultsManager({ testId, config, questions }: Props)
                         )
                       })}
                     </div>
-                    
+
                     <div className="mt-3 text-sm">
                       {answer.selectedAnswer ? (
                         <span className="text-blue-600 font-medium">

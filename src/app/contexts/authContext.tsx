@@ -201,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           username: 'teacher_demo',
           email: 'teacher@test.com',
           role: 'teacher',
-          fullName: 'Giáo viên Demo',
+          fullName: 'Giảng viên Demo',
           avatar: undefined
         }
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))
@@ -219,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           username: 'student_demo',
           email: 'student@test.com',
           role: 'student',
-          fullName: 'Học sinh Demo',
+          fullName: 'Sinh viên Demo',
           avatar: undefined
         }
         localStorage.setItem('auth_user', JSON.stringify(dummyUser))

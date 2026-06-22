@@ -55,7 +55,7 @@ export async function POST(
     const mongoClient = await getMongoClient()
     const db = mongoClient.db('CTUT-TEST')
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     const test = await db.collection('test').findOne({ _id: new ObjectId(testId) })
     if (!test) {
       return NextResponse.json({ error: 'Test not found' }, { status: 404 })
@@ -94,14 +94,14 @@ export async function POST(
     // Update detailedResults as well
     const questionIndex = attempt.answers.findIndex((a: any) => a.questionId === questionId)
     const updatedDetailedResults = attempt.detailedResults ? [...attempt.detailedResults] : []
-    
+
     if (questionIndex !== -1 && updatedDetailedResults[questionIndex]) {
       // Update the partialScore in detailedResults
       // Convert manualScore (0-10) to partialScore (0-1 or based on question points)
       const question = attempt.shuffledQuestions?.[questionIndex]
       const maxPoints = question?.points || (10 / (attempt.shuffledQuestions?.length || 1))
       const partialScore = parseFloat(manualScore) / maxPoints
-      
+
       updatedDetailedResults[questionIndex] = {
         ...updatedDetailedResults[questionIndex],
         partialScore: partialScore,

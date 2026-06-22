@@ -283,7 +283,7 @@ export default function SimpleTestConfig({ questions, onConfigSave, currentUser,
               />
             </div>
             <p className="text-[11px] text-gray-400 mt-1">
-              Học sinh cần nhập để làm bài
+              Sinh viên cần nhập để làm bài
             </p>
           </div>
         </div>

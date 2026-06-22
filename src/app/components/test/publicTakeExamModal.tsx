@@ -14,7 +14,7 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!testId.trim()) {
       alert('Vui lòng nhập ID bài kiểm tra')
       return
@@ -53,7 +53,7 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
         <div className="absolute bottom-20 left-32 w-40 h-40 bg-white/8 rounded-full blur-xl animate-pulse delay-2000"></div>
         <div className="absolute bottom-32 right-10 w-28 h-28 bg-blue-400/8 rounded-full blur-xl animate-pulse delay-500"></div>
       </div>
-      
+
       {/* Main Modal with Glass Effect */}
       <div className="relative bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl max-w-md w-full border border-white/40">
         {/* Glass shine effect - hiệu ứng ánh sáng glass */}
@@ -76,11 +76,11 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
               <span className="font-medium text-green-800">Không cần đăng nhập</span>
             </div>
             <p className="text-green-800 text-sm">
-              Bạn có thể làm bài kiểm tra ngay lập tức chỉ với ID và mật khẩu từ giáo viên
+              Bạn có thể làm bài kiểm tra ngay lập tức chỉ với ID và mật khẩu từ giảng viên
             </p>
           </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 ID Bài kiểm tra
@@ -94,7 +94,7 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
                 required
               />
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Mật khẩu
@@ -127,7 +127,7 @@ export default function PublicTakeExamModal({ open, onClose }: PublicTakeExamMod
 
           <div className="mt-4 text-center">
             <p className="text-xs text-gray-500">
-              Muốn tạo bài kiểm tra? 
+              Muốn tạo bài kiểm tra?
               <a href="/dashboard" className="text-emerald-600 hover:text-emerald-800 ml-1 underline">
                 Đăng nhập tại đây
               </a>

@@ -817,12 +817,12 @@ export default function MaterialManager({
                     !isTemp && !!material.processingError
                   )}
                   <span className={`text-xs font-medium ${isTemp || material.processingStatus === 'processing'
-                      ? 'text-blue-600'
-                      : material.processingStatus === 'completed'
-                        ? 'text-green-600'
-                        : material.processingStatus === 'failed'
-                          ? 'text-red-600'
-                          : 'text-yellow-600'
+                    ? 'text-blue-600'
+                    : material.processingStatus === 'completed'
+                      ? 'text-green-600'
+                      : material.processingStatus === 'failed'
+                        ? 'text-red-600'
+                        : 'text-yellow-600'
                     }`}>
                     {isTemp
                       ? `Đang tải lên${progressVal !== undefined ? ` (${progressVal}%)` : ''}`
@@ -1073,7 +1073,7 @@ export default function MaterialManager({
             <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có tài liệu nào</h4>
             <p className="text-gray-600 mb-4">
               Hãy tạo đề mục để phân loại và tải tài liệu lên.<br />
-              <span className="text-sm text-gray-500">Tài liệu PDF sẽ được AI phân tích để hỗ trợ học sinh</span>
+              <span className="text-sm text-gray-500">Tài liệu PDF sẽ được AI phân tích để hỗ trợ sinh viên</span>
             </p>
             {!isStudentView && (
               <button

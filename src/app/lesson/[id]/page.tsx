@@ -67,14 +67,14 @@ export default function LessonDetailPage() {
   const fetchLessonData = async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true)
-      
+
       // Fetch lesson details
       const lessonResponse = await fetch(`/api/lesson/${lessonId}`)
       if (!lessonResponse.ok) {
         throw new Error('Không thể tải thông tin bài học')
       }
       const responseData = await lessonResponse.json()
-      
+
       // API trả về { lesson: {...} }
       if (responseData.lesson) {
         setLesson(responseData.lesson)
@@ -213,44 +213,40 @@ export default function LessonDetailPage() {
             <div className="flex overflow-x-auto">
               <button
                 onClick={() => setActiveTab('overview')}
-                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                  activeTab === 'overview'
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${activeTab === 'overview'
                     ? 'border-blue-500 text-blue-600 bg-blue-50'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
+                  }`}
               >
                 <BookOpen className="w-4 h-4 inline mr-2" />
                 Tổng quan
               </button>
               <button
                 onClick={() => setActiveTab('videos')}
-                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                  activeTab === 'videos'
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${activeTab === 'videos'
                     ? 'border-blue-500 text-blue-600 bg-blue-50'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
+                  }`}
               >
                 <Video className="w-4 h-4 inline mr-2" />
                 Video bài giảng
               </button>
               <button
                 onClick={() => setActiveTab('materials')}
-                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                  activeTab === 'materials'
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${activeTab === 'materials'
                     ? 'border-blue-500 text-blue-600 bg-blue-50'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
+                  }`}
               >
                 <Upload className="w-4 h-4 inline mr-2" />
                 Tài liệu ({materials.length})
               </button>
               <button
                 onClick={() => setActiveTab('chat')}
-                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                  activeTab === 'chat'
+                className={`px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${activeTab === 'chat'
                     ? 'border-blue-500 text-blue-600 bg-blue-50'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
+                  }`}
               >
                 <MessageCircle className="w-4 h-4 inline mr-2" />
                 AI Chat
@@ -287,7 +283,7 @@ export default function LessonDetailPage() {
                     <ul className="space-y-2 text-sm text-blue-800">
                       <li>1. Tải lên tài liệu PDF, Word hoặc hình ảnh</li>
                       <li>2. Cho AI xử lý và trích xuất nội dung (OCR)</li>
-                      <li>3. Học sinh có thể hỏi về nội dung tài liệu đã tải</li>
+                      <li>3. Sinh viên có thể hỏi về nội dung tài liệu đã tải</li>
                       <li>4. AI sẽ trả lời dựa trên tài liệu đã tải</li>
                     </ul>
                   </div>

@@ -66,11 +66,11 @@ export default function QuestionSetManager({
 
   // Computed values
   const questionsWithOriginalIndex = questions.map((q, index) => ({ ...q, originalIndex: index }))
-  const filteredQuestions = questionsWithOriginalIndex.filter(q => 
-    (q.question || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+  const filteredQuestions = questionsWithOriginalIndex.filter(q =>
+    (q.question || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (q.questionText || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
-  
+
   const totalPages = Math.ceil(filteredQuestions.length / itemsPerPage)
   const currentQuestions = filteredQuestions.slice(
     (currentPage - 1) * itemsPerPage,
@@ -89,7 +89,7 @@ export default function QuestionSetManager({
   const handleQuestionsUpdate = (uploadedQuestions: any[]) => {
     setQuestions(uploadedQuestions as Question[])
     setShowQuestionsList(true) // Hiển thị danh sách câu hỏi để xem/chỉnh sửa
-    
+
     setModal({
       isOpen: true,
       type: 'success',
@@ -113,7 +113,7 @@ export default function QuestionSetManager({
     const newQuestionsList = [...questions, newQuestion]
     setQuestions(newQuestionsList)
     setShowQuestionsList(true) // Hiển thị danh sách để chỉnh sửa
-    
+
     // Reset state to focus on newly added question
     setSearchTerm('')
     setCurrentPage(Math.ceil(newQuestionsList.length / itemsPerPage))
@@ -182,7 +182,7 @@ export default function QuestionSetManager({
     // Validate all questions before continuing
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i]
-      
+
       // Check question text
       if (!q.questionText?.trim() && !q.question?.trim()) {
         setModal({
@@ -361,8 +361,8 @@ export default function QuestionSetManager({
           {isEditing ? '✏️ Chỉnh sửa bộ câu hỏi' : '➕ Tạo bộ câu hỏi mới'}
         </h2>
         <p className="text-gray-600">
-          {isEditing 
-            ? 'Cập nhật thông tin và câu hỏi của bộ câu hỏi' 
+          {isEditing
+            ? 'Cập nhật thông tin và câu hỏi của bộ câu hỏi'
             : 'Upload file Excel/Word và điền thông tin để tạo bộ câu hỏi'
           }
         </p>
@@ -382,7 +382,7 @@ export default function QuestionSetManager({
               ✍️ Soạn thủ công
             </button>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Excel Upload - Direct File Input */}
             <div className="border-2 border-dashed border-green-300 rounded-xl p-6 hover:border-green-500 transition-colors">
@@ -413,7 +413,7 @@ export default function QuestionSetManager({
                 <span className="text-2xl mr-2">📋</span>
                 Hướng dẫn định dạng Excel
               </h3>
-            
+
               {/* Excel Table Example */}
               <div className="overflow-x-auto mb-6">
                 <table className="min-w-full border-collapse border border-gray-300 text-sm">
@@ -441,7 +441,7 @@ export default function QuestionSetManager({
                       <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">1A</td>
                     </tr>
-                    
+
                     {/* 2A Example */}
                     <tr className="bg-white hover:bg-gray-50">
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">Phép tính nào có kết quả bằng 10?</td>
@@ -453,7 +453,7 @@ export default function QuestionSetManager({
                       <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">2A</td>
                     </tr>
-                    
+
                     {/* Form Example */}
                     <tr className="bg-white hover:bg-gray-50">
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">Việt Nam có bao nhiêu tỉnh thành?</td>
@@ -465,7 +465,7 @@ export default function QuestionSetManager({
                       <td className="border border-gray-300 px-3 py-2 text-gray-400 italic"></td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">Form</td>
                     </tr>
-                    
+
                     {/* Writing Example */}
                     <tr className="bg-white hover:bg-gray-50">
                       <td className="border border-gray-300 px-3 py-2 text-gray-800">Phân tích tác phẩm "Vợ nhặt" của Kim Lân</td>
@@ -549,12 +549,12 @@ export default function QuestionSetManager({
                 <span className="text-2xl mr-2">📝</span>
                 Hướng dẫn định dạng Word
               </h3>
-              
+
               <div className="space-y-3 text-sm">
                 <div>
                   <p className="font-semibold text-purple-700 mb-2">1. Trắc nghiệm 1 đáp án (Type: 1A):</p>
                   <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
-{`Question: Thủ đô của Việt Nam là gì?
+                    {`Question: Thủ đô của Việt Nam là gì?
 Image:
 A. Hồ Chí Minh
 B. Hà Nội [#]
@@ -567,7 +567,7 @@ Type: 1A`}
                 <div>
                   <p className="font-semibold text-purple-700 mb-2">2. Trắc nghiệm 2 đáp án (Type: 2A):</p>
                   <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
-{`Question: Ngôn ngữ nào dùng cho web frontend?
+                    {`Question: Ngôn ngữ nào dùng cho web frontend?
 Image:
 A. HTML [#]
 B. Python
@@ -580,7 +580,7 @@ Type: 2A`}
                 <div>
                   <p className="font-semibold text-purple-700 mb-2">3. Điền khuyết (Type: Form):</p>
                   <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
-{`Question: Việt Nam có bao nhiêu tỉnh thành?
+                    {`Question: Việt Nam có bao nhiêu tỉnh thành?
 Image:
 Answer: 63
 Type: Form`}
@@ -590,7 +590,7 @@ Type: Form`}
                 <div>
                   <p className="font-semibold text-purple-700 mb-2">4. Câu hỏi có đáp án là hình ảnh:</p>
                   <pre className="bg-gray-50 p-3 rounded-lg border text-xs overflow-x-auto">
-{`Question: Ai trong đây là Skirk?
+                    {`Question: Ai trong đây là Skirk?
 Image: path/to/image.png
 A. [Hình ảnh A] [#]
 B. [Hình ảnh B]
@@ -637,7 +637,7 @@ Type: 1A`}
               👁️ Xem lại câu hỏi
             </button>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Tên bộ câu hỏi */}
             <div className="md:col-span-2">
@@ -721,8 +721,8 @@ Type: 1A`}
                     🌍 Công khai bộ câu hỏi này
                   </span>
                   <span className="text-xs text-gray-500">
-                    {isPublic 
-                      ? 'Các giáo viên khác có thể xem và sử dụng bộ câu hỏi này' 
+                    {isPublic
+                      ? 'Các giảng viên khác có thể xem và sử dụng bộ câu hỏi này'
                       : 'Chỉ bạn mới có thể xem và sử dụng bộ câu hỏi này (mặc định)'}
                   </span>
                 </div>
@@ -893,16 +893,15 @@ Type: 1A`}
                         <button
                           key={p}
                           onClick={() => setCurrentPage(p)}
-                          className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === p
+                          className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium transition-colors ${currentPage === p
                               ? 'bg-blue-600 text-white'
                               : 'text-gray-700 hover:bg-gray-100'
-                          }`}
+                            }`}
                         >
                           {p}
                         </button>
                       )
-                  })}
+                    })}
                 </div>
                 <button
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}

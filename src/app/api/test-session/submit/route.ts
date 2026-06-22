@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (!ObjectId.isValid(studentId)) {
       return NextResponse.json({
         error: 'Invalid student ID',
-        message: 'ID học sinh không hợp lệ'
+        message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
     }
 
@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
       const studentAnswer = processedFinalAnswers[index] || session.selectedAnswers[index]
       const correctAnswer = question.correctAnswer
       const questionType = (question.type || '1A').toUpperCase()
-      
+
       // Lấy điểm gốc của câu hỏi
       const questionPoints = question.points !== undefined ? question.points : defaultPointsPerQuestion
       maxRawScore += questionPoints
@@ -330,8 +330,8 @@ export async function POST(request: NextRequest) {
       else if (questionType === 'WRITING') {
         // WRITING questions need manual grading by teacher
         if (studentAnswer && typeof studentAnswer === 'object') {
-          isCorrect = false 
-          partialScore = 0 
+          isCorrect = false
+          partialScore = 0
         } else if (typeof studentAnswer === 'string' && studentAnswer.trim().length > 0) {
           isCorrect = false
           partialScore = 0
@@ -362,7 +362,7 @@ export async function POST(request: NextRequest) {
           isCorrect = compareAnswersWithImageMap(
             studentAnswer,
             correctAnswer,
-            question.imageMap 
+            question.imageMap
           )
         } else {
           isCorrect = false

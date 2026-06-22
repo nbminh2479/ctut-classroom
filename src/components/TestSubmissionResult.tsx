@@ -38,10 +38,10 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
       try {
         // Get studentId from localStorage
         const studentId = localStorage.getItem('studentId')
-        const url = studentId 
+        const url = studentId
           ? `/api/test/${testId}/info?studentId=${studentId}`
           : `/api/test/${testId}/info`
-        
+
         const response = await fetch(url)
         if (response.ok) {
           const data = await response.json()
@@ -53,7 +53,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
         setLoading(false)
       }
     }
-    
+
     if (testId) {
       fetchTestInfo()
     }
@@ -91,14 +91,14 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
 
   // Check if retake is allowed
   const canRetake = testInfo && (
-    testInfo.maxAttempts === -1 || 
+    testInfo.maxAttempts === -1 ||
     (testInfo.currentAttemptCount !== undefined && testInfo.currentAttemptCount < testInfo.maxAttempts!)
   )
 
   // Handle retake test
   const handleRetake = async () => {
     if (!canRetake) return
-    
+
     // Clear ALL session data for this test
     const keys = Object.keys(sessionStorage)
     keys.forEach(key => {
@@ -106,13 +106,13 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
         sessionStorage.removeItem(key)
       }
     })
-    
+
     // Clear localStorage session data (but keep password for auto-fill)
     localStorage.removeItem('testSessionId')
     localStorage.removeItem('studentId')
     localStorage.removeItem('studentName')
     // Keep password: localStorage.getItem(`testPassword_${testId}`)
-    
+
     // Exit fullscreen safely before navigation
     try {
       if (document.fullscreenElement) {
@@ -125,7 +125,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
     } catch (err) {
       // Ignore permission errors
     }
-    
+
     // Use window.location.href to force full page reload
     window.location.href = `/take-test/${testId}`
   }
@@ -135,14 +135,14 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
     // Exit fullscreen safely
     try {
       if (document.fullscreenElement) {
-        await document.exitFullscreen().catch(() => {})
+        await document.exitFullscreen().catch(() => { })
         // Wait for fullscreen to fully exit
         await new Promise(resolve => setTimeout(resolve, 150))
       }
     } catch (err) {
       // Ignore permission errors, continue navigation
     }
-    
+
     // Navigate regardless of fullscreen status
     router.push(path)
   }
@@ -155,7 +155,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-blue-200/30 rounded-full blur-3xl translate-x-1/2 translate-y-1/2"></div>
         <div className="absolute top-1/3 right-1/4 w-64 h-64 bg-indigo-200/20 rounded-full blur-3xl"></div>
       </div>
-      
+
       <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 max-w-2xl w-full relative z-10 border border-white/50">
         {/* Header - Nộp bài thành công */}
         <div className="text-center mb-4">
@@ -195,7 +195,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
                   </div>
                 </div>
               )}
-              
+
               {studentName && (
                 <div className="col-span-2 p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-start gap-3">
                   <div className="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -209,7 +209,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
                   </div>
                 </div>
               )}
-              
+
               <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-start gap-3">
                 <div className="flex-shrink-0 w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
                   <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -221,7 +221,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
                   <p className="font-semibold text-gray-800">{formatTime(timeSpent)}</p>
                 </div>
               </div>
-              
+
               <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-start gap-3">
                 <div className="flex-shrink-0 w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
                   <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,7 +241,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
           <>
             <div className="mb-4 p-4 bg-blue-50 rounded-xl border border-blue-200 text-center">
               <p className="text-sm text-gray-700">
-                Kết quả sẽ được hiển thị sau khi giáo viên chấm bài
+                Kết quả sẽ được hiển thị sau khi giảng viên chấm bài
               </p>
             </div>
 
@@ -260,7 +260,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
                   </div>
                 </div>
               )}
-              
+
               {studentName && (
                 <div className="col-span-2 p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-start gap-3">
                   <div className="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -274,7 +274,7 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
                   </div>
                 </div>
               )}
-              
+
               <div className="col-span-2 p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-start gap-3">
                 <div className="flex-shrink-0 w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
                   <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -307,9 +307,8 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
           {canRetake && (
             <button
               onClick={handleRetake}
-              className={`py-2.5 px-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg font-medium hover:from-green-700 hover:to-emerald-700 transition-all flex items-center justify-center gap-2 text-sm shadow-md hover:shadow-lg ${
-                hasEssayQuestions && !canRetake ? 'col-span-2' : ''
-              }`}
+              className={`py-2.5 px-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg font-medium hover:from-green-700 hover:to-emerald-700 transition-all flex items-center justify-center gap-2 text-sm shadow-md hover:shadow-lg ${hasEssayQuestions && !canRetake ? 'col-span-2' : ''
+                }`}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -317,13 +316,12 @@ const TestSubmissionResult: React.FC<TestSubmissionResultProps> = ({
               Làm lại
             </button>
           )}
-          
+
           <button
             onClick={() => handleNavigateWithExitFullscreen('/dashboard')}
-            className={`py-2.5 px-4 bg-gray-600 text-white rounded-lg font-medium hover:bg-gray-700 transition-colors flex items-center justify-center gap-2 text-sm ${
-              !hasEssayQuestions && !canRetake ? 'col-span-2' : 
-              hasEssayQuestions && canRetake ? 'col-span-2' : ''
-            }`}
+            className={`py-2.5 px-4 bg-gray-600 text-white rounded-lg font-medium hover:bg-gray-700 transition-colors flex items-center justify-center gap-2 text-sm ${!hasEssayQuestions && !canRetake ? 'col-span-2' :
+                hasEssayQuestions && canRetake ? 'col-span-2' : ''
+              }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />

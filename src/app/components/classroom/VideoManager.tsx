@@ -351,8 +351,8 @@ export default function VideoManager({ lessonId, className = '' }: VideoManagerP
           <h4 className="text-lg font-medium text-gray-900 mb-2">Chưa có video nào</h4>
           <p className="text-gray-600">
             {user?.role === 'teacher'
-              ? 'Đăng video bài giảng đầu tiên để học sinh có thể xem'
-              : 'Giáo viên chưa đăng video bài giảng nào'
+              ? 'Đăng video bài giảng đầu tiên để sinh viên có thể xem'
+              : 'Giảng viên chưa đăng video bài giảng nào'
             }
           </p>
         </div>

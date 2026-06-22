@@ -32,7 +32,7 @@ export async function PATCH(
 
     if (!teacherId) {
       return NextResponse.json(
-        { message: 'Thiếu thông tin giáo viên' },
+        { message: 'Thiếu thông tin giảng viên' },
         { status: 400 }
       )
     }
@@ -61,11 +61,11 @@ export async function PATCH(
     // Toggle isPublic
     const result = await questionSetsCollection.updateOne(
       { _id: new ObjectId(id), teacherId: teacherId },
-      { 
-        $set: { 
+      {
+        $set: {
           isPublic: !questionSet.isPublic,
           updatedAt: new Date()
-        } 
+        }
       }
     )
 

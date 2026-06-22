@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { 
-  MdChevronLeft, 
-  MdChevronRight, 
-  MdCalendarToday, 
-  MdTimer, 
-  MdAssignment, 
-  MdAccessTime, 
-  MdPlayArrow, 
-  MdFilterList, 
+import {
+  MdChevronLeft,
+  MdChevronRight,
+  MdCalendarToday,
+  MdTimer,
+  MdAssignment,
+  MdAccessTime,
+  MdPlayArrow,
+  MdFilterList,
   MdRefresh,
   MdClass
 } from 'react-icons/md'
@@ -105,8 +105,8 @@ export default function ExamSchedulePage() {
       if (!test.startDate) return false
       const startDateObj = new Date(test.startDate)
       return startDateObj.getDate() === selectedDate.getDate() &&
-             startDateObj.getMonth() === selectedDate.getMonth() &&
-             startDateObj.getFullYear() === selectedDate.getFullYear()
+        startDateObj.getMonth() === selectedDate.getMonth() &&
+        startDateObj.getFullYear() === selectedDate.getFullYear()
     })
   }, [tests, selectedDate])
 
@@ -114,7 +114,7 @@ export default function ExamSchedulePage() {
   const calendarDays = useMemo(() => {
     const year = currentMonth.getFullYear()
     const month = currentMonth.getMonth()
-    
+
     // First day of current month
     const firstDayOfMonth = new Date(year, month, 1)
     // Day of the week of first day (0=Sun, 1=Mon, ..., 6=Sat). Map Monday to 0
@@ -160,8 +160,8 @@ export default function ExamSchedulePage() {
       if (!test.startDate) return false
       const start = new Date(test.startDate)
       return start.getDate() === date.getDate() &&
-             start.getMonth() === date.getMonth() &&
-             start.getFullYear() === date.getFullYear()
+        start.getMonth() === date.getMonth() &&
+        start.getFullYear() === date.getFullYear()
     })
   }
 
@@ -201,8 +201,8 @@ export default function ExamSchedulePage() {
   const isSameDay = (d1: Date, d2: Date | null) => {
     if (!d2) return false
     return d1.getDate() === d2.getDate() &&
-           d1.getMonth() === d2.getMonth() &&
-           d1.getFullYear() === d2.getFullYear()
+      d1.getMonth() === d2.getMonth() &&
+      d1.getFullYear() === d2.getFullYear()
   }
 
 
@@ -236,7 +236,7 @@ export default function ExamSchedulePage() {
               Xem và tham gia các kỳ kiểm tra được sắp xếp theo thời gian biểu của lớp học
             </p>
           </div>
-          
+
           <button
             onClick={fetchSchedule}
             className="flex items-center gap-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-xl shadow-sm transition font-medium self-start md:self-auto"
@@ -253,7 +253,7 @@ export default function ExamSchedulePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 lg:flex-1 lg:min-h-0">
-            
+
             {/* Left Side: Calendar View (Takes 5 columns on desktop) */}
             <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden p-6 flex flex-col h-fit flex-shrink-0">
               <div className="flex items-center justify-between mb-6">
@@ -261,7 +261,7 @@ export default function ExamSchedulePage() {
                   <MdCalendarToday className="text-blue-600" size={22} />
                   {currentMonth.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}
                 </h2>
-                
+
                 <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                   <button
                     onClick={handlePrevMonth}
@@ -303,7 +303,7 @@ export default function ExamSchedulePage() {
                   const testsOnDay = getTestsForDay(day.date)
                   const isSelected = isSameDay(day.date, selectedDate)
                   const isCurrent = isSameDay(day.date, new Date())
-                  
+
                   // Color dot matching exam urgency
                   let dotColor = null
                   if (testsOnDay.length > 0) {
@@ -324,15 +324,15 @@ export default function ExamSchedulePage() {
                       className={`
                         aspect-square flex flex-col justify-between items-center p-1.5 rounded-2xl relative transition-all group
                         ${day.isCurrentMonth ? 'text-slate-800' : 'text-slate-300'}
-                        ${isSelected 
-                          ? 'bg-blue-600 text-white font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 scale-105 z-10' 
+                        ${isSelected
+                          ? 'bg-blue-600 text-white font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 scale-105 z-10'
                           : 'hover:bg-slate-50'
                         }
                         ${isCurrent && !isSelected ? 'border border-blue-500 font-semibold' : ''}
                       `}
                     >
                       <span className="text-sm mt-0.5">{day.date.getDate()}</span>
-                      
+
                       {/* Exam dot indicator */}
                       {dotColor && (
                         <span className={`
@@ -364,10 +364,10 @@ export default function ExamSchedulePage() {
 
             {/* Right Side: Status & List View (Takes 7 columns on desktop) */}
             <div className="lg:col-span-7 flex flex-col gap-6 lg:h-full lg:min-h-0">
-              
+
               {/* Header inside List side */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden p-6 flex flex-col lg:h-full lg:min-h-0 flex-1">
-                
+
                 {selectedDate ? (
                   /* Date-filtered header */
                   <div className="flex items-center justify-between mb-4">
@@ -400,8 +400,8 @@ export default function ExamSchedulePage() {
                           onClick={() => setActiveTab(tab.id as any)}
                           className={`
                             pb-3 text-sm font-semibold border-b-2 transition relative flex items-center gap-2
-                            ${activeTab === tab.id 
-                              ? 'border-blue-600 text-blue-600 font-bold' 
+                            ${activeTab === tab.id
+                              ? 'border-blue-600 text-blue-600 font-bold'
                               : 'border-transparent text-slate-500 hover:text-slate-800'
                             }
                           `}
@@ -425,7 +425,7 @@ export default function ExamSchedulePage() {
                 {/* Exams List */}
                 <div className="space-y-4 lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-1">
                   {(() => {
-                    const listToRender = selectedDate 
+                    const listToRender = selectedDate
                       ? filteredTestsByDate || []
                       : categorizedTests[activeTab]
 
@@ -435,9 +435,9 @@ export default function ExamSchedulePage() {
                           <MdAssignment size={48} className="text-slate-200 mb-3" />
                           <p className="font-semibold text-slate-500">Không có bài kiểm tra nào</p>
                           <p className="text-xs text-slate-400 mt-1">
-                            {selectedDate 
+                            {selectedDate
                               ? 'Chọn một ngày khác trên lịch hoặc nhấp "Xem tất cả" để xem thêm'
-                              : 'Các bài thi mới sẽ hiển thị tại đây khi giáo viên chỉ định'
+                              : 'Các bài thi mới sẽ hiển thị tại đây khi giảng viên chỉ định'
                             }
                           </p>
                         </div>
@@ -451,8 +451,8 @@ export default function ExamSchedulePage() {
                       const isOverdue = examStatus === 'overdue'
 
                       return (
-                        <div 
-                          key={test.id} 
+                        <div
+                          key={test.id}
                           className="bg-slate-50 hover:bg-slate-100/70 border border-slate-100 hover:border-slate-200 rounded-2xl p-5 transition flex flex-col md:flex-row md:items-center md:justify-between gap-4"
                         >
                           <div className="flex-1">
@@ -528,7 +528,7 @@ export default function ExamSchedulePage() {
                 </div>
               </div>
             </div>
-            
+
           </div>
         )}
       </div>

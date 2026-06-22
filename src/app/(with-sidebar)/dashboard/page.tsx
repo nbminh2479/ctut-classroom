@@ -23,9 +23,9 @@ export default function DashboardPage() {
   const [stats, setStats] = useState({
     testsCreated: 0,
     questionSets: 0,
-    testsCompleted: 0, // Cho học sinh
-    averageScore: 0, // Cho học sinh
-    availableTests: 0 // Cho học sinh
+    testsCompleted: 0, // Cho sinh viên
+    averageScore: 0, // Cho sinh viên
+    availableTests: 0 // Cho sinh viên
   })
   const [loading, setLoading] = useState(true)
 
@@ -33,22 +33,22 @@ export default function DashboardPage() {
   useEffect(() => {
     const loadStats = async () => {
       if (!user) return
-      
+
       try {
         setLoading(true)
-        
+
         if (user.role === 'teacher') {
-          // Load dữ liệu cho giáo viên
+          // Load dữ liệu cho giảng viên
           const [testsResponse, questionSetsResponse] = await Promise.all([
             fetch(`/api/test?createdBy=${user.id}`),
             fetch(`/api/question-set?teacherId=${user.id}`)
           ])
-          
+
           console.log('API responses:', {
             testsStatus: testsResponse.status,
             questionSetsStatus: questionSetsResponse.status
           })
-          
+
           if (testsResponse.ok) {
             const testsData = await testsResponse.json()
             setStats(prev => ({ ...prev, testsCreated: testsData.tests?.length || 0 }))
@@ -56,7 +56,7 @@ export default function DashboardPage() {
           } else {
             console.error('Tests API error:', await testsResponse.text())
           }
-          
+
           if (questionSetsResponse.ok) {
             const questionSetsData = await questionSetsResponse.json()
             // API trả về trực tiếp array, không phải object với property questionSets
@@ -66,29 +66,29 @@ export default function DashboardPage() {
             console.error('Question sets API error:', await questionSetsResponse.text())
           }
         } else if (user.role === 'student') {
-          // Load dữ liệu cho học sinh từ testAttempt
+          // Load dữ liệu cho sinh viên từ testAttempt
           try {
             const response = await fetch(`/api/test-attempt/history?userId=${user.id}`)
-            
+
             if (response.ok) {
               const data = await response.json()
               console.log('Student test history:', data) // Debug log
-              
+
               const attemptsData = data.attempts || []
-              
+
               // Lọc các attempt đã hoàn thành và có điểm
               const completedAttempts = attemptsData.filter((attempt: any) => {
                 return typeof attempt.score === 'number'
               })
-              
+
               // Tính điểm trung bình
-              const totalScore = completedAttempts.reduce((sum: number, attempt: any) => 
+              const totalScore = completedAttempts.reduce((sum: number, attempt: any) =>
                 sum + (attempt.score || 0), 0
               )
-              const averageScore = completedAttempts.length > 0 
-                ? Math.round((totalScore / completedAttempts.length) * 10) / 10 
+              const averageScore = completedAttempts.length > 0
+                ? Math.round((totalScore / completedAttempts.length) * 10) / 10
                 : 0
-              
+
               setStats(prev => ({
                 ...prev,
                 testsCompleted: completedAttempts.length,
@@ -108,7 +108,7 @@ export default function DashboardPage() {
         setLoading(false)
       }
     }
-    
+
     loadStats()
   }, [user])
 
@@ -118,17 +118,17 @@ export default function DashboardPage() {
         <div className="bg-white p-8 rounded-lg shadow-md max-w-md">
           <h1 className="text-2xl font-bold text-gray-800 mb-4">Yêu cầu đăng nhập</h1>
           <p className="text-gray-600 mb-4">
-            Bạn cần đăng nhập để truy cập trang này. 
-            Vui lòng đăng nhập với tài khoản giáo viên hoặc học sinh.
+            Bạn cần đăng nhập để truy cập trang này.
+            Vui lòng đăng nhập với tài khoản giảng viên hoặc sinh viên.
           </p>
           <div className="space-y-3">
-            <Link 
+            <Link
               href="/login"
               className="block w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-center"
             >
               Đăng nhập
             </Link>
-            <Link 
+            <Link
               href="/"
               className="block w-full bg-gray-100 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-200 text-center"
             >
@@ -220,7 +220,7 @@ export default function DashboardPage() {
               <MdDashboard className="text-blue-600 flex-shrink-0" size={28} />
               <div className="min-w-0">
                 <h1 className="text-xl md:text-2xl font-bold text-gray-800 leading-tight">
-                  Dashboard {isTeacher ? 'Giáo viên' : 'Học sinh'}
+                  Dashboard {isTeacher ? 'Giảng viên' : 'Sinh viên'}
                 </h1>
                 <p className="text-gray-600 text-sm md:text-base truncate">Xin chào, {user.fullName}</p>
               </div>
@@ -256,7 +256,7 @@ export default function DashboardPage() {
                 </div>
               )
             }
-            
+
             return (
               <Link
                 key={index}
@@ -313,11 +313,11 @@ export default function DashboardPage() {
                 <p>1. Nhấp vào &ldquo;Tạo bài kiểm tra&rdquo; để bắt đầu</p>
                 <p>2. Tải lên file Excel chứa câu hỏi hoặc chọn từ bộ câu hỏi</p>
                 <p>3. Cấu hình thời gian, số câu hỏi và các tùy chọn khác</p>
-                <p>4. Chia sẻ mã bài kiểm tra với học sinh</p>
+                <p>4. Chia sẻ mã bài kiểm tra với sinh viên</p>
               </>
             ) : (
               <>
-                <p>1. Nhận mã bài kiểm tra từ giáo viên</p>
+                <p>1. Nhận mã bài kiểm tra từ giảng viên</p>
                 <p>2. Nhấp vào &ldquo;Làm bài kiểm tra&rdquo; và nhập mã</p>
                 <p>3. Hoàn thành bài kiểm tra trong thời gian qui định</p>
                 <p>4. Xem kết quả và lịch sử bài kiểm tra trong &ldquo;Lịch sử&rdquo;</p>

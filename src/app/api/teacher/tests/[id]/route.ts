@@ -50,7 +50,7 @@ export async function GET(
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
     }
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     if (test.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only view your own tests' }, { status: 403 })
     }
@@ -68,7 +68,7 @@ export async function GET(
             { testId: new ObjectId(id) }
           ]
         },
-        { studentId: { $ne: test.createdBy } },  // Loại bỏ attempt của giáo viên ra đề
+        { studentId: { $ne: test.createdBy } },  // Loại bỏ attempt của giảng viên ra đề
         {
           $or: [
             { status: 'completed' },
@@ -105,7 +105,7 @@ export async function GET(
 
     console.log('Expanded to total attempts:', allAttempts.length)
 
-    
+
 
     const getAttemptAnswer = (attempt: any, index: number) => {
       const answers = attempt.answers || {}
@@ -164,7 +164,7 @@ export async function GET(
       answerReview: buildAnswerReview(attempt)
     }))
 
-    // Đếm số học sinh duy nhất (để thống kê chính xác)
+    // Đếm số sinh viên duy nhất (để thống kê chính xác)
     const uniqueStudents = new Set(formattedAttempts.map(a => a.studentId)).size
 
     // Debug violations data
@@ -180,7 +180,7 @@ export async function GET(
 
     // Thống kê
     const stats = {
-      totalStudents: uniqueStudents, // Số học sinh duy nhất
+      totalStudents: uniqueStudents, // Số sinh viên duy nhất
       inProgress: formattedAttempts.filter(a => a.status === 'in-progress').length,
       completed: formattedAttempts.filter(a => a.status === 'completed').length,
       timeUp: formattedAttempts.filter(a => a.status === 'time-up').length,
@@ -298,7 +298,7 @@ export async function PUT(
 
     const db = await connectDB()
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     const existingTest = await db.collection('test').findOne({ _id: new ObjectId(id) })
 
     if (!existingTest) {
@@ -417,23 +417,23 @@ export async function DELETE(
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
     }
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     if (test.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only delete your own tests' }, { status: 403 })
     }
 
-    // Kiểm tra xem có học sinh nào (không phải giáo viên tạo bài) đã làm bài này chưa
+    // Kiểm tra xem có sinh viên nào (không phải giảng viên tạo bài) đã làm bài này chưa
     const attemptCount = await db.collection('testAttempt').countDocuments({
       $or: [
         { testId: id },
         { testId: new ObjectId(id) }
       ],
-      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giáo viên ra đề
+      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giảng viên ra đề
     })
     console.log('Found attempts count (excluding test creator):', attemptCount)
 
     if (attemptCount === 0) {
-      // Không có học sinh nào làm (chỉ có giáo viên hoặc không ai làm) -> xóa hoàn toàn
+      // Không có sinh viên nào làm (chỉ có giảng viên hoặc không ai làm) -> xóa hoàn toàn
       const result = await db.collection('test').deleteOne({ _id: new ObjectId(id) })
 
       if (result.deletedCount === 0) {
@@ -446,7 +446,7 @@ export async function DELETE(
         type: 'deleted'
       })
     } else {
-      // Có học sinh đã làm -> chỉ ẩn đi
+      // Có sinh viên đã làm -> chỉ ẩn đi
       const result = await db.collection('test').updateOne(
         { _id: new ObjectId(id) },
         {

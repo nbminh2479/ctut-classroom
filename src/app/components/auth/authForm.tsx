@@ -315,7 +315,7 @@ Cảm ơn!`)
                     onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value as 'student' | 'teacher' }))}
                     className="w-4 h-4 text-blue-600"
                   />
-                  <span className="text-sm">Học sinh</span>
+                  <span className="text-sm">Sinh viên</span>
                 </label>
                 <label className="flex items-center gap-2 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
                   <input
@@ -326,7 +326,7 @@ Cảm ơn!`)
                     onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value as 'student' | 'teacher' }))}
                     className="w-4 h-4 text-blue-600"
                   />
-                  <span className="text-sm">Giáo viên</span>
+                  <span className="text-sm">Giảng viên</span>
                 </label>
               </div>
             </div>

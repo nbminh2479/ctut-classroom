@@ -22,7 +22,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
   if (!isOpen) return null
 
   const testUrl = `${window.location.origin}/take-test/${testId}`
-  // URL xem thử cho giáo viên với teacherOverride và userId
+  // URL xem thử cho giảng viên với teacherOverride và userId
   const teacherPreviewUrl = user ?
     `${window.location.origin}/take-test/${testId}?teacherOverride=true&userId=${user.id}&password=${encodeURIComponent(password)}` :
     testUrl
@@ -140,8 +140,8 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
                 <button
                   onClick={() => copyToClipboard(testUrl, true)}
                   className={`px-4 py-2 rounded-lg transition-all duration-200 text-sm font-medium ${copiedLink
-                      ? 'bg-green-600 text-white'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-green-600 text-white'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
                     }`}
                 >
                   {copiedLink ? '✓ Đã copy!' : 'Copy'}
@@ -173,7 +173,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
                 </div>
               </div>
               <p className="text-xs text-gray-500 text-center">
-                Học sinh có thể quét mã QR để truy cập bài kiểm tra
+                Sinh viên có thể quét mã QR để truy cập bài kiểm tra
               </p>
             </div>
 
@@ -192,8 +192,8 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
               <button
                 onClick={() => copyToClipboard(shareInfo)}
                 className={`w-full py-2 rounded-lg transition-all duration-200 font-medium ${copied
-                    ? 'bg-green-600 text-white'
-                    : 'bg-green-600 text-white hover:bg-green-700'
+                  ? 'bg-green-600 text-white'
+                  : 'bg-green-600 text-white hover:bg-green-700'
                   }`}
               >
                 {copied ? '✓ Đã copy thông tin!' : 'Copy thông tin đầy đủ'}
@@ -212,7 +212,7 @@ export default function TestLinkModal({ isOpen, onClose, testId, password, title
             <div className="bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-lg p-4">
               <h3 className="font-bold text-yellow-800 mb-3 flex items-center gap-2">
                 <span className="bg-yellow-100 p-1 rounded">📋</span>
-                Hướng dẫn cho học sinh
+                Hướng dẫn cho sinh viên
               </h3>
               <ul className="text-sm text-yellow-700 space-y-2">
                 <li className="flex items-start gap-2">

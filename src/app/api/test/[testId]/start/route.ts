@@ -20,7 +20,7 @@ export async function POST(
     if (!studentId || !ObjectId.isValid(studentId)) {
       return NextResponse.json({
         error: 'Invalid student ID',
-        message: 'ID học sinh không hợp lệ'
+        message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
     }
 
@@ -372,7 +372,7 @@ export async function POST(
         console.log(' Some questions are invalid, using available valid questions')
       }
 
-      // Trộn thứ tự câu hỏi cho học sinh (với true randomness)
+      // Trộn thứ tự câu hỏi cho sinh viên (với true randomness)
       const shuffledQuestions = testConfig.randomizeQuestions
         ? shuffleArrayRandom(selectedQuestions)
         : selectedQuestions
@@ -450,8 +450,8 @@ export async function POST(
         testMaxAttempts: testConfig?.maxAttempts || 1,
         testPassword: testPassword, // *** Lưu mật khẩu để tự load lại ***
 
-        // *** Thông tin học sinh ***
-        studentName: studentName || 'Học sinh',
+        // *** Thông tin sinh viên ***
+        studentName: studentName || 'Sinh viên',
 
         // *** Trạng thái làm bài ***
         status: 'ACTIVE', // ACTIVE, PAUSED, COMPLETED
@@ -470,7 +470,7 @@ export async function POST(
         remainingTime: (testConfig?.duration || 30) * 60, // minutes to seconds
         lastAccessTime: new Date(), // *** Để tính thời gian đã trôi qua ***
 
-        // *** Đáp án học sinh đã chọn (real-time) ***
+        // *** Đáp án sinh viên đã chọn (real-time) ***
         selectedAnswers: {}, // { questionIndex: selectedAnswer }
 
         // *** Thứ tự câu hỏi và đáp án cố định ***

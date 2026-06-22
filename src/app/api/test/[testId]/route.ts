@@ -41,12 +41,12 @@ export async function GET(
       )
     }
 
-    // Kiểm tra thời gian (trừ giáo viên tạo bài test)
+    // Kiểm tra thời gian (trừ giảng viên tạo bài test)
     const now = new Date()
     const teacherOverride = searchParams.get('teacherOverride') === 'true'
     const requestingUserId = searchParams.get('userId')
 
-    // Chỉ cho phép giáo viên tạo bài test bypass thời gian
+    // Chỉ cho phép giảng viên tạo bài test bypass thời gian
     const canBypassTime = teacherOverride && requestingUserId === test.createdBy
 
     if (!canBypassTime) {
@@ -250,7 +250,7 @@ export async function GET(
     }
 
     // *** THÊM ATTEMPT COUNT CHO FRONTEND ***
-    if (!canBypassTime) { // Chỉ tính attempt count cho học sinh, không phải teacher
+    if (!canBypassTime) { // Chỉ tính attempt count cho sinh viên, không phải teacher
       try {
         const attemptsCollection = db.collection('testAttempt')
         const clientFingerprint = request.headers.get('X-Device-Fingerprint') ||
@@ -348,7 +348,7 @@ export async function PUT(
   }
 }
 
-// DELETE - Xóa bài kiểm tra (xóa thật nếu chưa có ai làm, ẩn nếu đã có học sinh làm)
+// DELETE - Xóa bài kiểm tra (xóa thật nếu chưa có ai làm, ẩn nếu đã có sinh viên làm)
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ testId: string }> }
@@ -377,19 +377,19 @@ export async function DELETE(
       )
     }
 
-    // Kiểm tra xem có học sinh nào (đừợc định nghĩa là không phải giáo viên tạo bài) đã làm bài này chưa
+    // Kiểm tra xem có sinh viên nào (đừợc định nghĩa là không phải giảng viên tạo bài) đã làm bài này chưa
     const attemptCount = await attemptsCollection.countDocuments({
       $or: [
         { testId: testId },
         { testId: new ObjectId(testId) }
       ],
-      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giáo viên ra đề
+      studentId: { $ne: test.createdBy }  // Loại bỏ attempt của giảng viên ra đề
     })
 
     console.log('Found attempts count (excluding test creator):', attemptCount)
 
     if (attemptCount === 0) {
-      // Không có học sinh nào làm (chỉ có giáo viên hoặc không ai làm) -> xóa hoàn toàn
+      // Không có sinh viên nào làm (chỉ có giảng viên hoặc không ai làm) -> xóa hoàn toàn
       const result = await testsCollection.deleteOne({ _id: new ObjectId(testId) })
 
       if (result.deletedCount === 0) {
@@ -405,7 +405,7 @@ export async function DELETE(
         type: 'deleted'
       }, { status: 200 })
     } else {
-      // Có học sinh đã làm -> chỉ ẩn đi
+      // Có sinh viên đã làm -> chỉ ẩn đi
       const result = await testsCollection.updateOne(
         { _id: new ObjectId(testId) },
         {
@@ -426,7 +426,7 @@ export async function DELETE(
 
       console.log('Test hidden from view (has student attempts)')
       return NextResponse.json({
-        message: 'Bài kiểm tra đã được ẩn vì có học sinh đã làm bài',
+        message: 'Bài kiểm tra đã được ẩn vì có sinh viên đã làm bài',
         type: 'hidden',
         attemptCount
       }, { status: 200 })

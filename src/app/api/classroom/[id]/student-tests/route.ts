@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 
-// GET - Lấy danh sách bài kiểm tra của lớp học và lịch sử làm bài của học sinh
+// GET - Lấy danh sách bài kiểm tra của lớp học và lịch sử làm bài của sinh viên
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -13,7 +13,7 @@ export async function GET(
 
     if (!userId) {
       return NextResponse.json(
-        { message: 'Thiếu thông tin học sinh' },
+        { message: 'Thiếu thông tin sinh viên' },
         { status: 401 }
       )
     }
@@ -24,7 +24,7 @@ export async function GET(
 
     // Lấy danh sách bài kiểm tra của lớp học
     const tests = await testsCollection
-      .find({ 
+      .find({
         $or: [
           { classroomId: new ObjectId(classroomId) },
           { classroomId: classroomId }
@@ -35,7 +35,7 @@ export async function GET(
       .sort({ createdAt: -1 })
       .toArray()
 
-    // Lấy lịch sử làm bài của học sinh cho từng bài test
+    // Lấy lịch sử làm bài của sinh viên cho từng bài test
     const testsWithHistory = await Promise.all(
       tests.map(async (test) => {
         const attempts = await attemptsCollection
@@ -73,7 +73,7 @@ export async function GET(
           attempts: attempts.map((attempt, index) => {
             const timeTaken = attempt.timeSpent || 0
             const correctAnswers = attempt.correctAnswers || 0
-            
+
             let status = 'completed'
             if (attempt.submissionType === 'timeout' || attempt.submissionType === 'AUTO_TIMEOUT') {
               status = 'terminated-time'

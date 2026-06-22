@@ -364,7 +364,7 @@ export default function AdvancedTestConfig({
               placeholder="Nhập mật khẩu..."
             />
             <p className="text-[11px] text-gray-400 mt-1">
-              Học sinh cần nhập mật khẩu để làm bài
+              Sinh viên cần nhập mật khẩu để làm bài
             </p>
           </div>
         </div>
@@ -600,7 +600,7 @@ export default function AdvancedTestConfig({
                 })}
               </p>
               <p className="text-blue-700 text-xs mt-1">
-                💡 <strong>Lưu ý:</strong> Hệ thống sử dụng múi giờ Việt Nam (UTC+7). Học sinh chỉ có thể làm bài từ thời gian bắt đầu đến thời gian kết thúc.
+                💡 <strong>Lưu ý:</strong> Hệ thống sử dụng múi giờ Việt Nam (UTC+7). Sinh viên chỉ có thể làm bài từ thời gian bắt đầu đến thời gian kết thúc.
               </p>
             </div>
 

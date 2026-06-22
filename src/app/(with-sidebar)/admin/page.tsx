@@ -90,13 +90,13 @@ export default function AdminDashboardPage() {
     try {
       setLoading(true)
       setError(null)
-      
+
       const response = await fetch('/api/admin/stats')
-      
+
       if (!response.ok) {
         throw new Error('Failed to fetch statistics')
       }
-      
+
       const data = await response.json()
       setStats(data)
     } catch (error) {
@@ -156,7 +156,7 @@ export default function AdminDashboardPage() {
     {
       icon: <MdPeople size={24} />,
       title: 'Quản lý tài khoản',
-      description: 'Quản lý tài khoản giáo viên và học sinh',
+      description: 'Quản lý tài khoản giảng viên và sinh viên',
       href: '/admin/account-management',
       color: 'bg-blue-500'
     },
@@ -170,7 +170,7 @@ export default function AdminDashboardPage() {
     {
       icon: <MdClass size={24} />,
       title: 'Quản lý lớp học',
-      description: 'Theo dõi lớp học, giáo viên phụ trách và sĩ số',
+      description: 'Theo dõi lớp học, giảng viên phụ trách và sĩ số',
       href: '/admin/classrooms',
       color: 'bg-purple-500'
     },
@@ -260,7 +260,7 @@ export default function AdminDashboardPage() {
           ) : error ? (
             <div className="text-center py-8">
               <p className="text-red-600">{error}</p>
-              <button 
+              <button
                 onClick={fetchStats}
                 className="mt-2 text-blue-600 hover:text-blue-800 text-sm"
               >
@@ -271,11 +271,11 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               <div className="text-center">
                 <div className="text-3xl font-bold text-blue-600">{stats.users.teachers}</div>
-                <div className="text-gray-600 text-sm">Tổng số giáo viên</div>
+                <div className="text-gray-600 text-sm">Tổng số giảng viên</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-green-600">{stats.users.students}</div>
-                <div className="text-gray-600 text-sm">Tổng số học sinh</div>
+                <div className="text-gray-600 text-sm">Tổng số sinh viên</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-purple-600">{stats.content.tests}</div>
@@ -306,11 +306,11 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
               <div className="text-center">
                 <div className="text-3xl font-bold text-blue-600">0</div>
-                <div className="text-gray-600 text-sm">Tổng số giáo viên</div>
+                <div className="text-gray-600 text-sm">Tổng số giảng viên</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-green-600">0</div>
-                <div className="text-gray-600 text-sm">Tổng số học sinh</div>
+                <div className="text-gray-600 text-sm">Tổng số sinh viên</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-purple-600">0</div>
@@ -332,7 +332,7 @@ export default function AdminDashboardPage() {
                 Học liệu LMS
               </h2>
               <div className="space-y-3 text-sm">
-               
+
                 <div className="flex justify-between"><span className="text-gray-600">Tài liệu học tập</span><span className="font-bold">{stats.content.materials}</span></div>
                 <div className="flex justify-between"><span className="text-gray-600">Video bài học</span><span className="font-bold">{stats.content.videos}</span></div>
               </div>
@@ -499,7 +499,7 @@ function AcademicPeriodsManager() {
     academicYear: '',
     semester: '1'
   })
-  
+
   // Modal states
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -538,7 +538,7 @@ function AcademicPeriodsManager() {
 
   const handleCreatePeriod = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!newPeriod.academicYear.trim()) {
       setModal({
         isOpen: true,
@@ -550,8 +550,8 @@ function AcademicPeriodsManager() {
     }
 
     // Check if this combination already exists
-    const exists = periods.some(p => 
-      p.academicYear === newPeriod.academicYear && 
+    const exists = periods.some(p =>
+      p.academicYear === newPeriod.academicYear &&
       p.semester === newPeriod.semester
     )
 
@@ -681,11 +681,10 @@ function AcademicPeriodsManager() {
                   <MdExitToApp size={16} />
                 </button>
               </div>
-              <div className={`mt-2 text-xs px-2 py-1 rounded-full inline-block ${
-                period.isActive 
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-gray-100 text-gray-600'
-              }`}>
+              <div className={`mt-2 text-xs px-2 py-1 rounded-full inline-block ${period.isActive
+                ? 'bg-green-100 text-green-800'
+                : 'bg-gray-100 text-gray-600'
+                }`}>
                 {period.isActive ? 'Đang hoạt động' : 'Không hoạt động'}
               </div>
             </div>
@@ -707,13 +706,13 @@ function AcademicPeriodsManager() {
           <div className="absolute top-20 left-20 w-32 h-32 bg-white/20 rounded-full blur-3xl animate-pulse"></div>
           <div className="absolute bottom-20 right-20 w-40 h-40 bg-blue-400/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
           <div className="absolute top-1/2 left-1/3 w-24 h-24 bg-purple-400/20 rounded-full blur-2xl animate-pulse delay-500"></div>
-          
+
           <div className="relative bg-white/90 backdrop-blur-xl rounded-2xl w-full max-w-md p-8 shadow-2xl border border-white/30 transform transition-all">
             {/* Glass shine effects */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
             <div className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-white/60 via-white/20 to-transparent"></div>
-            
+
             <div className="relative z-10">
               <h3 className="text-2xl font-bold mb-6 text-center bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                 Thêm năm học và học kỳ mới
@@ -723,7 +722,7 @@ function AcademicPeriodsManager() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Năm học *
                   </label>
-                  
+
                   {/* Toggle between existing year and new year */}
                   <div className="flex items-center gap-2 mb-2">
                     <button
@@ -732,11 +731,10 @@ function AcademicPeriodsManager() {
                         setIsNewYear(false)
                         setNewPeriod({ ...newPeriod, academicYear: existingYears[0] || '' })
                       }}
-                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
-                        !isNewYear 
-                          ? 'bg-blue-600 text-white shadow-md' 
-                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
-                      }`}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${!isNewYear
+                        ? 'bg-blue-600 text-white shadow-md'
+                        : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                        }`}
                     >
                       Chọn có sẵn
                     </button>
@@ -746,11 +744,10 @@ function AcademicPeriodsManager() {
                         setIsNewYear(true)
                         setNewPeriod({ ...newPeriod, academicYear: '' })
                       }}
-                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
-                        isNewYear 
-                          ? 'bg-green-600 text-white shadow-md' 
-                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
-                      }`}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${isNewYear
+                        ? 'bg-green-600 text-white shadow-md'
+                        : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                        }`}
                     >
                       Tạo mới
                     </button>
@@ -787,7 +784,7 @@ function AcademicPeriodsManager() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Học kỳ *
                   </label>
-                  
+
                   {/* Toggle between preset semester and custom semester */}
                   <div className="flex items-center gap-2 mb-2">
                     <button
@@ -796,11 +793,10 @@ function AcademicPeriodsManager() {
                         setIsNewSemester(false)
                         setNewPeriod({ ...newPeriod, semester: '1' })
                       }}
-                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
-                        !isNewSemester 
-                          ? 'bg-blue-600 text-white shadow-md' 
-                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
-                      }`}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${!isNewSemester
+                        ? 'bg-blue-600 text-white shadow-md'
+                        : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                        }`}
                     >
                       Chọn có sẵn
                     </button>
@@ -810,11 +806,10 @@ function AcademicPeriodsManager() {
                         setIsNewSemester(true)
                         setNewPeriod({ ...newPeriod, semester: '' })
                       }}
-                      className={`px-3 py-1 text-xs rounded-lg transition-all ${
-                        isNewSemester 
-                          ? 'bg-green-600 text-white shadow-md' 
-                          : 'bg-white/60 text-gray-600 hover:bg-white/80'
-                      }`}
+                      className={`px-3 py-1 text-xs rounded-lg transition-all ${isNewSemester
+                        ? 'bg-green-600 text-white shadow-md'
+                        : 'bg-white/60 text-gray-600 hover:bg-white/80'
+                        }`}
                     >
                       Tạo mới
                     </button>
@@ -874,12 +869,12 @@ function AcademicPeriodsManager() {
           {/* Glassmorphism floating elements */}
           <div className="absolute top-20 left-20 w-32 h-32 bg-green-400/20 rounded-full blur-3xl animate-pulse"></div>
           <div className="absolute bottom-20 right-20 w-40 h-40 bg-blue-400/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
-          
+
           <div className="relative bg-white/90 backdrop-blur-xl rounded-2xl w-full max-w-md p-8 shadow-2xl border border-white/30 transform transition-all animate-scale-in">
             {/* Glass shine effects */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
-            
+
             <div className="relative z-10 text-center">
               {/* Success Icon */}
               <div className="mx-auto w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-green-500/30 animate-bounce-in">
@@ -887,14 +882,14 @@ function AcademicPeriodsManager() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              
+
               <h3 className="text-2xl font-bold text-gray-900 mb-3">
                 Tạo năm học và học kỳ thành công!
               </h3>
               <p className="text-gray-600 mb-6">
                 Năm học và học kỳ đã được thêm vào hệ thống
               </p>
-              
+
               <button
                 onClick={() => setShowSuccessModal(false)}
                 className="w-full bg-gradient-to-r from-green-600 to-blue-600 text-white font-medium px-6 py-3 rounded-xl hover:from-green-700 hover:to-blue-700 transition-all shadow-lg shadow-green-500/30"

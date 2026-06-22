@@ -129,7 +129,7 @@ export async function GET(
 
     // Xử lý mỗi document
     for (const doc of attemptDocuments) {
-      // Bỏ qua attempts của giáo viên tạo bài test
+      // Bỏ qua attempts của giảng viên tạo bài test
       const studentIdStr = doc.studentId ? doc.studentId.toString() : null
       if (studentIdStr === teacherId) {
         console.log('Skipping teacher attempt:', studentIdStr)
@@ -140,9 +140,9 @@ export async function GET(
       if (doc.attempts && typeof doc.attempts === 'object') {
         // Cấu trúc mới: attempts là object với keys là index
         const attemptEntries = Object.entries(doc.attempts)
-        
+
         console.log(`Processing student ${doc.studentName}: ${attemptEntries.length} attempts`)
-        
+
         // Sắp xếp theo attemptCount
         attemptEntries.sort((a: any, b: any) => {
           const attemptA = a[1] as any
@@ -153,9 +153,9 @@ export async function GET(
         // Thêm từng attempt vào export data
         attemptEntries.forEach(([index, attemptData]: [string, any]) => {
           const attempt = attemptData as any
-          
+
           console.log(`  Attempt ${attempt.attemptCount}: score=${attempt.score}`)
-          
+
           exportData.push({
             stt: sttCounter++,
             studentName: doc.studentName || 'N/A',

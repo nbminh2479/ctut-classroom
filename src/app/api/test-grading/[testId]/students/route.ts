@@ -46,7 +46,7 @@ export async function GET(
       )
     }
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     if (test.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only grade your own tests' }, { status: 403 })
     }
@@ -60,7 +60,7 @@ export async function GET(
     // Fetch all attempts for this test
     // Try both ObjectId and string format for backward compatibility
     const attempts = await db.collection('testAttempt')
-      .find({ 
+      .find({
         $or: [
           { testId: new ObjectId(testId) },
           { testId: testId }
@@ -69,7 +69,7 @@ export async function GET(
       .toArray()
 
     console.log('📊 Attempts found:', attempts.length)
-    
+
     if (attempts.length > 0) {
       console.log('Sample attempt:', {
         _id: attempts[0]._id,
@@ -107,7 +107,7 @@ export async function GET(
     // Process each attempt
     const students = attempts.map(attempt => {
       const user = userMap.get(attempt.studentId.toString())
-      const studentName = user?.name || attempt.studentName || 'Học sinh không rõ'
+      const studentName = user?.name || attempt.studentName || 'Sinh viên không rõ'
 
       // Calculate scores
       let autoScore = 0
@@ -115,21 +115,21 @@ export async function GET(
 
       // Use shuffledQuestions (from submit API) or questions (fallback)
       const questionsList = attempt.shuffledQuestions || attempt.questions || []
-      
+
       // Calculate default points per question if not specified
       const totalQuestionsCount = questionsList.length
       const defaultPointsPerQuestion = totalQuestionsCount > 0 ? 10 / totalQuestionsCount : 0
-      
+
       questionsList.forEach((question: any, index: number) => {
         const questionType = (question.type || question.questionType || '1A').toUpperCase()
         // Use question.points if available, otherwise use default points
         const questionPoints = question.points || defaultPointsPerQuestion
-        
+
         if (questionType === 'WRITING' || questionType === 'FORM') {
           hasEssayQuestions = true
         } else if (questionType === 'MULTIPLE_CHOICE' || questionType === '1A' || questionType === '2A') {
           const studentAnswer = attempt.answers?.[index]
-          
+
           // Handle 2A with partial scoring
           if (questionType === '2A' && Array.isArray(question.correctAnswer) && question.correctAnswer.length > 1) {
             const result = compare2AAnswers(studentAnswer, question.correctAnswer)
@@ -210,9 +210,9 @@ export async function GET(
       stack: (error as Error).stack
     })
     return NextResponse.json(
-      { 
-        message: 'Lỗi server khi tải danh sách học sinh',
-        error: (error as Error).message 
+      {
+        message: 'Lỗi server khi tải danh sách sinh viên',
+        error: (error as Error).message
       },
       { status: 500 }
     )

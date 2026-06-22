@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/authContext'
 import GlassModal from '../common/GlassModal'
-import { 
-  Plus, 
-  BookOpen, 
-  Users, 
-  Clock, 
-  MoreVertical, 
-  Eye, 
+import {
+  Plus,
+  BookOpen,
+  Users,
+  Clock,
+  MoreVertical,
+  Eye,
   MessageCircle,
   Upload,
   UserPlus,
@@ -54,7 +54,7 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [showJoinClassroom, setShowJoinClassroom] = useState(false)
   const [loading, setLoading] = useState(true)
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -135,7 +135,7 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
       const joinRes = await fetch(`/api/classroom/${verifyData.classroom._id}/students`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           userId: user?.id,
           email: user?.email
         })
@@ -215,11 +215,10 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
                 classrooms.map((classroom) => (
                   <div
                     key={classroom._id}
-                    className={`p-3 rounded-lg cursor-pointer transition-colors group ${
-                      selectedClassroom?._id === classroom._id
-                        ? 'bg-blue-50 border border-blue-200'
-                        : 'hover:bg-gray-50 border border-transparent'
-                    }`}
+                    className={`p-3 rounded-lg cursor-pointer transition-colors group ${selectedClassroom?._id === classroom._id
+                      ? 'bg-blue-50 border border-blue-200'
+                      : 'hover:bg-gray-50 border border-transparent'
+                      }`}
                     onClick={() => {
                       setSelectedClassroom(classroom)
                       onClassroomSelect(classroom)
@@ -237,11 +236,11 @@ export default function StudentClassroomManager({ onClassroomSelect, onLessonSel
                             {classroom.academicYear} - {classroom.semester}
                           </p>
                         )}
-                        <p className="text-xs text-gray-500 mb-1">Giáo viên: {classroom.teacherName}</p>
+                        <p className="text-xs text-gray-500 mb-1">Giảng viên: {classroom.teacherName}</p>
                         <div className="flex items-center gap-4 text-xs text-gray-500">
                           <span className="flex items-center gap-1">
                             <Users className="w-3 h-3" />
-                            {classroom.students?.length || 0} học sinh
+                            {classroom.students?.length || 0} sinh viên
                           </span>
                           <span>Mã: {classroom.classCode}</span>
                         </div>
@@ -360,7 +359,7 @@ function JoinClassroomModal({ onClose, onSubmit }: {
   const [formData, setFormData] = useState({
     classCode: ''
   })
-  
+
   const [modal, setModal] = useState<{
     isOpen: boolean
     type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
@@ -409,7 +408,7 @@ function JoinClassroomModal({ onClose, onSubmit }: {
               />
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              Hỏi giáo viên để lấy mã lớp học
+              Hỏi giảng viên để lấy mã lớp học
             </p>
           </div>
           <div className="flex gap-3 pt-4">
@@ -428,7 +427,7 @@ function JoinClassroomModal({ onClose, onSubmit }: {
             </button>
           </div>
         </form>
-        
+
         {/* Glass Modal */}
         <GlassModal
           isOpen={modal.isOpen}

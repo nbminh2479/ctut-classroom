@@ -404,7 +404,7 @@ function NewTestContent() {
                   <span className="text-sm text-gray-600">Xin chào, </span>
                   <span className="font-medium text-blue-800">{user.fullName}</span>
                   <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                    {user.role === 'teacher' ? 'Giáo viên' : 'Học sinh'}
+                    {user.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}
                   </span>
                 </div>
               )}
@@ -426,8 +426,8 @@ function NewTestContent() {
               {!user && (
                 <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                   <p className="text-yellow-800 text-sm">
-                    <strong>Lưu ý:</strong> Bạn cần đăng nhập với vai trò <strong>Giáo viên</strong> để tạo bài kiểm tra.
-                    Học sinh chỉ có thể làm bài kiểm tra.
+                    <strong>Lưu ý:</strong> Bạn cần đăng nhập với vai trò <strong>Giảng viên</strong> để tạo bài kiểm tra.
+                    Sinh viên chỉ có thể làm bài kiểm tra.
                   </p>
                 </div>
               )}

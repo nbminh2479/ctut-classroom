@@ -42,11 +42,11 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
   const [isSaving, setIsSaving] = useState(false)
 
   // Question editing state
-  const [editingQuestions, setEditingQuestions] = useState<{[key: string]: any}>({})
-  const [savingQuestions, setSavingQuestions] = useState<{[key: string]: boolean}>({})
-  const [uploadingImages, setUploadingImages] = useState<{[key: string]: boolean}>({})
-  const [imageUploadSuccess, setImageUploadSuccess] = useState<{[key: string]: boolean}>({})
-  const [loadingDetails, setLoadingDetails] = useState<{[key: string]: boolean}>({})
+  const [editingQuestions, setEditingQuestions] = useState<{ [key: string]: any }>({})
+  const [savingQuestions, setSavingQuestions] = useState<{ [key: string]: boolean }>({})
+  const [uploadingImages, setUploadingImages] = useState<{ [key: string]: boolean }>({})
+  const [imageUploadSuccess, setImageUploadSuccess] = useState<{ [key: string]: boolean }>({})
+  const [loadingDetails, setLoadingDetails] = useState<{ [key: string]: boolean }>({})
 
   const [questionSetsPerPage] = useState(6) // Phân trang cho danh sách bộ câu hỏi
   const [currentQuestionSetPage, setCurrentQuestionSetPage] = useState(1) // Trang hiện tại cho bộ câu hỏi
@@ -61,7 +61,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
   // FileUploadModal state
   const [showFileUploadModal, setShowFileUploadModal] = useState(false)
   const [uploadedQuestions, setUploadedQuestions] = useState<Question[]>([])
-  
+
   // Modal state
   const [modal, setModal] = useState<{
     isOpen: boolean
@@ -82,7 +82,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
       configType,
       hasWritingQuestions
     })
-    
+
     if (!user) {
       setModal({
         isOpen: true,
@@ -175,11 +175,11 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
 
   const fetchQuestionSets = async () => {
     if (!user) return
-    
+
     try {
       setLoading(true)
       let allData: any[] = []
-      
+
       if (filterOwner === 'mine') {
         // Chỉ lấy bộ câu hỏi của mình (bao gồm cả private)
         const params = new URLSearchParams()
@@ -187,13 +187,13 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         if (filterSubject) {
           params.set('subject', filterSubject)
         }
-        
+
         const response = await fetch(`/api/question-set?${params}`)
         if (!response.ok) {
           throw new Error('Lỗi khi tải dữ liệu')
         }
         allData = await response.json()
-        
+
       } else if (filterOwner === 'public') {
         // Chỉ lấy bộ câu hỏi public của tất cả người dùng
         const params = new URLSearchParams()
@@ -201,15 +201,15 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         if (filterSubject) {
           params.set('subject', filterSubject)
         }
-        
+
         const response = await fetch(`/api/question-set?${params}`)
         if (!response.ok) {
           throw new Error('Lỗi khi tải dữ liệu')
         }
         allData = await response.json()
-        
-      } 
-      
+
+      }
+
       // Convert API data to our internal format
       const convertedData: QuestionSet[] = allData.map((set: any) => ({
         id: set._id,
@@ -229,7 +229,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
         updatedAt: new Date(set.updatedAt),
         tags: set.tags || []
       }))
-      
+
       setQuestionSets(convertedData)
     } catch (error) {
       console.error('Error fetching question sets:', error)
@@ -250,7 +250,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
 
     // Filter by search term
     if (searchTerm) {
-      filtered = filtered.filter(set => 
+      filtered = filtered.filter(set =>
         set.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         set.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         set.tags?.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -452,14 +452,14 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
       const reader = new FileReader()
       reader.onload = async () => {
         const base64Image = reader.result?.toString() || ''
-        
+
         // Update question in database with base64 image
         const updatedQuestion = {
           questionId: questionId,
           image: base64Image,
           teacherId: user?.id
         }
-        
+
         const response = await fetch(`/api/question-set/${selectedQuestionSet.id}/question`, {
           method: 'PUT',
           headers: {
@@ -488,13 +488,13 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
           setImageUploadSuccess(prev => ({ ...prev, [questionId]: false }))
         }, 3000) // Hide after 3 seconds
       }
-      
+
       reader.onerror = () => {
         throw new Error('Không thể đọc file ảnh')
       }
-      
+
       reader.readAsDataURL(file)
-      
+
     } catch (error: any) {
       console.error('Error uploading image:', error)
       setModal({
@@ -584,7 +584,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
             const startIndex = (currentQuestionSetPage - 1) * questionSetsPerPage
             const endIndex = Math.min(startIndex + questionSetsPerPage, totalSets)
             const currentSets = filteredSets.slice(startIndex, endIndex)
-            
+
             return (
               <>
                 {/* Grid danh sách bộ câu hỏi */}
@@ -680,12 +680,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                               onClick={async () => {
                                 try {
                                   setLoadingDetails(prev => ({ ...prev, [questionSet.id]: true }))
-                                  
+
                                   // Fetch full question set details with all questions and images
                                   const response = await fetch(`/api/question-set/${questionSet.id}`)
                                   if (response.ok) {
                                     const fullQuestionSetData = await response.json()
-                                    
+
                                     // Navigate with full data loaded (images will be in the fetched data)
                                     window.location.href = `/new-test?importQuestionSet=${questionSet.id}`
                                   } else {
@@ -702,16 +702,15 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                 }
                               }}
                               disabled={loadingDetails[questionSet.id] || questionSet.isLocked}
-                              className={`flex-1 px-3 py-2 rounded text-xs sm:text-sm transition font-medium disabled:opacity-50 disabled:cursor-not-allowed text-center ${
-                                questionSet.isLocked 
-                                  ? 'bg-gray-400 text-white' 
+                              className={`flex-1 px-3 py-2 rounded text-xs sm:text-sm transition font-medium disabled:opacity-50 disabled:cursor-not-allowed text-center ${questionSet.isLocked
+                                  ? 'bg-gray-400 text-white'
                                   : 'bg-blue-600 text-white hover:bg-blue-700'
-                              }`}
+                                }`}
                               title={questionSet.isLocked ? "Bộ câu hỏi đã bị khóa" : "Chọn bộ câu hỏi này"}
                             >
                               {loadingDetails[questionSet.id] ? 'Đang tải...' : (questionSet.isLocked ? 'Đã khóa' : 'Chọn')}
                             </button>
-                           
+
                             <button
                               onClick={async () => {
                                 setLoadingDetails(prev => ({ ...prev, [questionSet.id]: true }))
@@ -720,7 +719,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   const response = await fetch(`/api/question-set/${questionSet.id}`)
                                   if (response.ok) {
                                     const fullQuestionSetData = await response.json()
-                                    
+
                                     // Convert to our format with full question processing
                                     const fullQuestionSet: QuestionSet = {
                                       ...questionSet,
@@ -736,7 +735,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                         }
                                       }) || []
                                     }
-                                    
+
                                     setSelectedQuestionSet(fullQuestionSet)
                                     setShowDetailsModal(true)
                                   } else {
@@ -774,13 +773,12 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                 <button
                                   onClick={() => handleTogglePublic(questionSet.id, questionSet.isPublic)}
                                   disabled={questionSet.isLocked}
-                                  className={`p-2 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center ${
-                                    questionSet.isLocked 
-                                      ? 'text-gray-400 bg-gray-100' 
-                                      : questionSet.isPublic 
-                                        ? 'text-green-600 bg-green-50 hover:bg-green-100' 
+                                  className={`p-2 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center ${questionSet.isLocked
+                                      ? 'text-gray-400 bg-gray-100'
+                                      : questionSet.isPublic
+                                        ? 'text-green-600 bg-green-50 hover:bg-green-100'
                                         : 'text-gray-600 bg-gray-50 hover:bg-gray-100'
-                                  }`}
+                                    }`}
                                   title={questionSet.isLocked ? 'Không thể thay đổi vì đã bị khóa' : questionSet.isPublic ? 'Chuyển về riêng tư' : 'Chia sẻ công khai'}
                                 >
                                   {questionSet.isPublic ? <MdPublic size={16} /> : <MdLock size={16} />}
@@ -788,9 +786,8 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                 <button
                                   onClick={() => handleDeleteQuestionSet(questionSet.id)}
                                   disabled={questionSet.isLocked}
-                                  className={`p-2 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center ${
-                                    questionSet.isLocked ? 'text-gray-400 bg-gray-100' : 'text-red-600 bg-red-50 hover:bg-red-100'
-                                  }`}
+                                  className={`p-2 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center ${questionSet.isLocked ? 'text-gray-400 bg-gray-100' : 'text-red-600 bg-red-50 hover:bg-red-100'
+                                    }`}
                                   title={questionSet.isLocked ? 'Không thể xóa vì đã bị khóa' : 'Xóa bộ câu hỏi'}
                                 >
                                   <MdDelete size={16} />
@@ -822,11 +819,11 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                       >
                         ‹ Trước
                       </button>
-                      
+
                       <span className="text-sm text-gray-600">
                         Trang {currentQuestionSetPage} / {totalPages}
                       </span>
-                      
+
                       <button
                         onClick={() => setCurrentQuestionSetPage(prev => Math.min(prev + 1, totalPages))}
                         disabled={currentQuestionSetPage === totalPages}
@@ -845,7 +842,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                       >
                         ‹ Trước
                       </button>
-                      
+
                       <div className="flex items-center gap-1">
                         {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
                           let page;
@@ -858,23 +855,22 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                           } else {
                             page = currentQuestionSetPage - 2 + i;
                           }
-                          
+
                           return (
                             <button
                               key={page}
                               onClick={() => setCurrentQuestionSetPage(page)}
-                              className={`px-3 py-2 text-sm rounded-lg transition ${
-                                page === currentQuestionSetPage 
-                                  ? 'bg-blue-600 text-white' 
+                              className={`px-3 py-2 text-sm rounded-lg transition ${page === currentQuestionSetPage
+                                  ? 'bg-blue-600 text-white'
                                   : 'border hover:bg-gray-50'
-                              }`}
+                                }`}
                             >
                               {page}
                             </button>
                           );
                         })}
                       </div>
-                      
+
                       <button
                         onClick={() => setCurrentQuestionSetPage(prev => Math.min(prev + 1, totalPages))}
                         disabled={currentQuestionSetPage === totalPages}
@@ -883,7 +879,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                         Sau ›
                       </button>
                     </div>
-                    
+
                     <div className="text-xs sm:text-sm text-gray-500 text-center">
                       Hiển thị {startIndex + 1} - {endIndex} trong tổng số {totalSets} bộ câu hỏi
                     </div>
@@ -915,15 +911,15 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
             <div className="absolute top-20 left-20 w-24 h-24 bg-white/10 rounded-full blur-xl animate-pulse"></div>
             <div className="absolute bottom-20 right-20 w-32 h-32 bg-blue-400/10 rounded-full blur-xl animate-pulse delay-1000"></div>
           </div>
-          
+
           <div className="relative bg-white/80 backdrop-blur-xl rounded-2xl p-4 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-white/30">
             {/* Glass shine effect - hiệu ứng ánh sáng glass */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
             <div className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-white/60 via-white/20 to-transparent"></div>
-            
+
             <h3 className="relative text-lg sm:text-xl font-bold mb-4 text-gray-800 z-10">Tải lên bộ câu hỏi mới</h3>
-            
+
             <div className="relative space-y-4 z-10">
               <div>
                 <label className="block text-sm font-medium text-gray-800 mb-2">
@@ -1010,7 +1006,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
                 <label htmlFor="isPublic" className="text-sm text-gray-800">
-                  Chia sẻ công khai (các giáo viên khác có thể sử dụng)
+                  Chia sẻ công khai (các giảng viên khác có thể sử dụng)
                 </label>
               </div>
             </div>
@@ -1058,14 +1054,14 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
             <div className="absolute bottom-20 left-32 w-40 h-40 bg-white/8 rounded-full blur-xl animate-pulse delay-2000"></div>
             <div className="absolute bottom-32 right-10 w-28 h-28 bg-blue-400/8 rounded-full blur-xl animate-pulse delay-500"></div>
           </div>
-          
+
           {/* Main Modal with Glass Effect */}
           <div className="relative bg-white/80 backdrop-blur-xl rounded-2xl max-w-4xl w-full h-[95vh] sm:h-[90vh] overflow-hidden shadow-2xl border border-white/40 flex flex-col">
             {/* Glass shine effect - hiệu ứng ánh sáng glass */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/10 to-transparent rounded-2xl pointer-events-none"></div>
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"></div>
             <div className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-white/60 via-white/20 to-transparent"></div>
-            
+
             {/* Blue header like in image 2 */}
             <div className="relative bg-gradient-to-r from-blue-600 to-blue-700 text-white p-4 sm:p-6 flex-shrink-0 z-10">
               <div className="flex items-center justify-between">
@@ -1118,11 +1114,10 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                 <div className="flex border-b border-gray-200">
                   <button
                     onClick={() => setActiveTab('overview')}
-                    className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                      activeTab === 'overview'
+                    className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overview'
                         ? 'border-blue-500 text-blue-600'
                         : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
+                      }`}
                   >
                     📋 Tổng quan
                   </button>
@@ -1130,11 +1125,10 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                   {user && selectedQuestionSet.owner === user.id && (
                     <button
                       onClick={() => setActiveTab('edit')}
-                      className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                        activeTab === 'edit'
+                      className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${activeTab === 'edit'
                           ? 'border-blue-500 text-blue-600'
                           : 'border-transparent text-gray-500 hover:text-gray-700'
-                      }`}
+                        }`}
                     >
                       ✏️ Chỉnh sửa
                     </button>
@@ -1152,168 +1146,166 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                     const startIndex = (currentPage - 1) * questionsPerPage
                     const endIndex = Math.min(startIndex + questionsPerPage, totalQuestions)
                     const currentQuestions = selectedQuestionSet.questions.slice(startIndex, endIndex)
-                  
-                  return (
-                    <>
-                      <div className="space-y-3">
-                        {currentQuestions.map((question, index) => {
-                          const questionNumber = startIndex + index + 1
-                          return (
-                            <div key={question.id} className="relative bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 hover:bg-white/80 transition-all duration-200">
-                              {/* Glass shine effect */}
-                              <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-slate-50/10 to-blue-50/10 rounded-xl pointer-events-none"></div>
-                              
-                              {/* Question content */}
-                              <div className="relative z-10">
-                                <div className="flex items-start gap-3 mb-3">
-                                  <span className="bg-blue-600 text-white text-sm font-medium px-3 py-1 rounded-full flex-shrink-0">
-                                    {questionNumber}
-                                  </span>
-                                  <div className="flex-1">
-                                    <h6 className="font-medium text-gray-800 text-sm sm:text-base mb-2">
-                                      {question.question}
-                                    </h6>
-                                    {question.image && (
-                                      <div className="mb-3 flex justify-center">
-                                        <img 
-                                          src={question.image} 
-                                          alt={`Câu ${questionNumber}`}
-                                          loading="lazy"
-                                          decoding="async"
-                                          fetchPriority="low"
-                                          className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
-                                          style={{ 
-                                            maxHeight: '120px',
-                                            width: 'auto' 
-                                          }}
-                                        />
-                                      </div>
-                                    )}
+
+                    return (
+                      <>
+                        <div className="space-y-3">
+                          {currentQuestions.map((question, index) => {
+                            const questionNumber = startIndex + index + 1
+                            return (
+                              <div key={question.id} className="relative bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 hover:bg-white/80 transition-all duration-200">
+                                {/* Glass shine effect */}
+                                <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-slate-50/10 to-blue-50/10 rounded-xl pointer-events-none"></div>
+
+                                {/* Question content */}
+                                <div className="relative z-10">
+                                  <div className="flex items-start gap-3 mb-3">
+                                    <span className="bg-blue-600 text-white text-sm font-medium px-3 py-1 rounded-full flex-shrink-0">
+                                      {questionNumber}
+                                    </span>
+                                    <div className="flex-1">
+                                      <h6 className="font-medium text-gray-800 text-sm sm:text-base mb-2">
+                                        {question.question}
+                                      </h6>
+                                      {question.image && (
+                                        <div className="mb-3 flex justify-center">
+                                          <img
+                                            src={question.image}
+                                            alt={`Câu ${questionNumber}`}
+                                            loading="lazy"
+                                            decoding="async"
+                                            fetchPriority="low"
+                                            className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
+                                            style={{
+                                              maxHeight: '120px',
+                                              width: 'auto'
+                                            }}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 gap-2 ml-12">
+                                    {question.answer.map((answer, ansIndex) => {
+                                      const isCorrect = question.correctAnswer &&
+                                        (typeof question.correctAnswer === 'string'
+                                          ? answer.trim() === question.correctAnswer.trim()
+                                          : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
+                                        )
+
+                                      return (
+                                        <div
+                                          key={ansIndex}
+                                          className={`p-3 rounded-lg text-sm border backdrop-blur-sm transition-all duration-200 ${isCorrect
+                                              ? 'bg-green-50/90 text-green-800 border-green-200/80 shadow-sm'
+                                              : 'bg-white/50 text-gray-700 border-white/50 hover:bg-white/60'
+                                            }`}
+                                        >
+                                          <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                              <span className="break-words">{answer}</span>
+                                            </div>
+                                            {isCorrect && (
+                                              <span className="text-green-600 font-bold">✓</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )
+                                    })}
                                   </div>
                                 </div>
-                                
-                                <div className="grid grid-cols-1 gap-2 ml-12">
-                                  {question.answer.map((answer, ansIndex) => {
-                                    const isCorrect = question.correctAnswer && 
-                                      (typeof question.correctAnswer === 'string' 
-                                        ? answer.trim() === question.correctAnswer.trim()
-                                        : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
-                                      )
-                                    
-                                    return (
-                                      <div 
-                                        key={ansIndex} 
-                                        className={`p-3 rounded-lg text-sm border backdrop-blur-sm transition-all duration-200 ${
-                                          isCorrect
-                                            ? 'bg-green-50/90 text-green-800 border-green-200/80 shadow-sm' 
-                                            : 'bg-white/50 text-gray-700 border-white/50 hover:bg-white/60'
-                                        }`}
-                                      >
-                                        <div className="flex items-center justify-between">
-                                          <div className="flex items-center gap-2">
-                                            <span className="break-words">{answer}</span>
-                                          </div>
-                                          {isCorrect && (
-                                            <span className="text-green-600 font-bold">✓</span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )
-                                  })}
-                                </div>
                               </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      {/* Pagination */}
-                      {totalPages > 1 && (
-                        <div className="flex flex-col items-center gap-4 mt-6">
-                          {/* Mobile pagination */}
-                          <div className="sm:hidden flex items-center justify-between w-full">
-                            <button
-                              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                              disabled={currentPage === 1}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              ‹ Trước
-                            </button>
-                            <span className="text-sm text-gray-600 bg-white/40 px-3 py-2 rounded-lg backdrop-blur-sm">
-                              {currentPage} / {totalPages}
-                            </span>
-                            <button
-                              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                              disabled={currentPage === totalPages}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              Sau ›
-                            </button>
-                          </div>
-
-                          {/* Desktop pagination */}
-                          <div className="hidden sm:flex items-center gap-2">
-                            <button
-                              onClick={() => setCurrentPage(1)}
-                              disabled={currentPage === 1}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              ‹‹ Đầu
-                            </button>
-                            <button
-                              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                              disabled={currentPage === 1}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              ‹ Trước
-                            </button>
-                            
-                            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                              let page = i + 1;
-                              if (totalPages > 5) {
-                                if (currentPage <= 3) {
-                                  page = i + 1;
-                                } else if (currentPage >= totalPages - 2) {
-                                  page = totalPages - 4 + i;
-                                } else {
-                                  page = currentPage - 2 + i;
-                                }
-                              }
-                              
-                              return (
-                                <button
-                                  key={page}
-                                  onClick={() => setCurrentPage(page)}
-                                  className={`px-3 py-2 text-sm rounded-lg transition backdrop-blur-sm border ${
-                                    page === currentPage 
-                                      ? 'bg-blue-600 text-white border-blue-500' 
-                                      : 'bg-white/60 border-white/50 hover:bg-white/70'
-                                  }`}
-                                >
-                                  {page}
-                                </button>
-                              );
-                            })}
-                            
-                            <button
-                              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                              disabled={currentPage === totalPages}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              Sau ›
-                            </button>
-                            <button
-                              onClick={() => setCurrentPage(totalPages)}
-                              disabled={currentPage === totalPages}
-                              className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
-                            >
-                              Cuối ››
-                            </button>
-                          </div>
+                            )
+                          })}
                         </div>
-                      )}
-                    </>
-                  )
-                })() ) : (
+                        {/* Pagination */}
+                        {totalPages > 1 && (
+                          <div className="flex flex-col items-center gap-4 mt-6">
+                            {/* Mobile pagination */}
+                            <div className="sm:hidden flex items-center justify-between w-full">
+                              <button
+                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                ‹ Trước
+                              </button>
+                              <span className="text-sm text-gray-600 bg-white/40 px-3 py-2 rounded-lg backdrop-blur-sm">
+                                {currentPage} / {totalPages}
+                              </span>
+                              <button
+                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                Sau ›
+                              </button>
+                            </div>
+
+                            {/* Desktop pagination */}
+                            <div className="hidden sm:flex items-center gap-2">
+                              <button
+                                onClick={() => setCurrentPage(1)}
+                                disabled={currentPage === 1}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                ‹‹ Đầu
+                              </button>
+                              <button
+                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                ‹ Trước
+                              </button>
+
+                              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                                let page = i + 1;
+                                if (totalPages > 5) {
+                                  if (currentPage <= 3) {
+                                    page = i + 1;
+                                  } else if (currentPage >= totalPages - 2) {
+                                    page = totalPages - 4 + i;
+                                  } else {
+                                    page = currentPage - 2 + i;
+                                  }
+                                }
+
+                                return (
+                                  <button
+                                    key={page}
+                                    onClick={() => setCurrentPage(page)}
+                                    className={`px-3 py-2 text-sm rounded-lg transition backdrop-blur-sm border ${page === currentPage
+                                        ? 'bg-blue-600 text-white border-blue-500'
+                                        : 'bg-white/60 border-white/50 hover:bg-white/70'
+                                      }`}
+                                  >
+                                    {page}
+                                  </button>
+                                );
+                              })}
+
+                              <button
+                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                Sau ›
+                              </button>
+                              <button
+                                onClick={() => setCurrentPage(totalPages)}
+                                disabled={currentPage === totalPages}
+                                className="px-3 py-2 text-sm bg-white/60 backdrop-blur-sm border border-white/50 rounded-lg disabled:opacity-50 hover:bg-white/70 transition"
+                              >
+                                Cuối ››
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )
+                  })()) : (
                   // Edit tab - Question set metadata editing
                   <div className="space-y-6">
                     {/* Basic info edit form */}
@@ -1322,7 +1314,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                         <MdEdit className="mr-2" />
                         Chỉnh sửa thông tin bộ câu hỏi
                       </h3>
-                      
+
                       <div className="space-y-4">
                         {/* Title */}
                         <div>
@@ -1337,7 +1329,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                             placeholder="Nhập tiêu đề bộ câu hỏi"
                           />
                         </div>
-                        
+
                         {/* Description */}
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1351,7 +1343,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                             placeholder="Nhập mô tả chi tiết"
                           />
                         </div>
-                        
+
                         {/* Subject */}
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1365,7 +1357,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                             placeholder="Nhập tên môn học"
                           />
                         </div>
-                        
+
                         {/* Tags */}
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1379,7 +1371,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                             placeholder="Nhập các tag cách nhau bằng dấu phẩy"
                           />
                         </div>
-                        
+
                         {/* Public/Private */}
                         <div>
                           <label className="flex items-center space-x-2">
@@ -1394,7 +1386,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                             </span>
                           </label>
                         </div>
-                        
+
                         {/* Save button */}
                         <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
                           <button
@@ -1423,7 +1415,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   isPublic: editForm.isPublic !== undefined ? editForm.isPublic : selectedQuestionSet.isPublic,
                                   teacherId: user?.id
                                 }
-                                
+
                                 const response = await fetch(`/api/question-set/${selectedQuestionSet.id}`, {
                                   method: 'PUT',
                                   headers: {
@@ -1431,7 +1423,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   },
                                   body: JSON.stringify(updatedData),
                                 })
-                                
+
                                 if (response.ok) {
                                   // Update local state
                                   setSelectedQuestionSet(prev => prev ? { ...prev, ...updatedData } : null)
@@ -1479,13 +1471,13 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                         <MdEdit className="mr-2" />
                         Chỉnh sửa từng câu hỏi
                       </h3>
-                      
+
                       <div className="space-y-4">
                         {selectedQuestionSet.questions.map((question, questionIndex) => {
                           const questionId = question.id || `question-${questionIndex}`
                           const isEditing = editingQuestions[questionId]
                           const isSavingQuestion = savingQuestions[questionId]
-                          
+
                           return (
                             <div key={questionId} className="border border-gray-200 rounded-lg p-4">
                               <div className="flex items-center justify-between mb-3">
@@ -1514,16 +1506,15 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                       }))
                                     }
                                   }}
-                                  className={`px-3 py-1 rounded text-sm transition-colors ${
-                                    isEditing 
-                                      ? 'bg-gray-500 text-white hover:bg-gray-600' 
+                                  className={`px-3 py-1 rounded text-sm transition-colors ${isEditing
+                                      ? 'bg-gray-500 text-white hover:bg-gray-600'
                                       : 'bg-blue-500 text-white hover:bg-blue-600'
-                                  }`}
+                                    }`}
                                 >
                                   {isEditing ? 'Hủy' : 'Chỉnh sửa'}
                                 </button>
                               </div>
-                              
+
                               {isEditing ? (
                                 // Edit mode
                                 <div className="space-y-3">
@@ -1563,9 +1554,8 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                         />
                                         <label
                                           htmlFor={`image-upload-${questionId}`}
-                                          className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/90 text-gray-900 cursor-pointer flex items-center justify-center text-sm ${
-                                            uploadingImages[questionId] ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50'
-                                          }`}
+                                          className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/90 text-gray-900 cursor-pointer flex items-center justify-center text-sm ${uploadingImages[questionId] ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50'
+                                            }`}
                                         >
                                           {uploadingImages[questionId] ? 'Đang tải...' : 'Chọn ảnh để tải lên'}
                                         </label>
@@ -1582,8 +1572,8 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                       )}
                                       {(isEditing.image || question.image) && (
                                         <div className="mt-2">
-                                          <img 
-                                            src={isEditing.image || question.image} 
+                                          <img
+                                            src={isEditing.image || question.image}
                                             alt="Question image"
                                             loading="lazy"
                                             decoding="async"
@@ -1609,7 +1599,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                       )}
                                     </div>
                                   </div>
-                                  
+
                                   {/* Answers */}
                                   <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1625,7 +1615,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                               ...prev,
                                               [questionId]: {
                                                 ...prev[questionId],
-                                                answers: prev[questionId].answers.map((a: string, i: number) => 
+                                                answers: prev[questionId].answers.map((a: string, i: number) =>
                                                   i === answerIndex ? e.target.value : a
                                                 )
                                               }
@@ -1650,7 +1640,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                       ))}
                                     </div>
                                   </div>
-                                  
+
                                   {/* Save button */}
                                   <div className="flex justify-end">
                                     <button
@@ -1668,7 +1658,7 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                             image: isEditing.image || '',
                                             teacherId: user?.id
                                           }
-                                          
+
                                           const response = await fetch(`/api/question-set/${selectedQuestionSet.id}/question`, {
                                             method: 'PUT',
                                             headers: {
@@ -1676,44 +1666,44 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                             },
                                             body: JSON.stringify(updatedQuestion),
                                           })
-                                          
+
                                           if (response.ok) {
                                             // Update local state
                                             setSelectedQuestionSet(prev => {
                                               if (!prev) return null
                                               return {
                                                 ...prev,
-                                                questions: prev.questions.map(q => 
-                                                  (q.id || `question-${prev.questions.indexOf(q)}`) === questionId 
+                                                questions: prev.questions.map(q =>
+                                                  (q.id || `question-${prev.questions.indexOf(q)}`) === questionId
                                                     ? {
-                                                        ...q,
-                                                        question: isEditing.question,
-                                                        answer: isEditing.answers,
-                                                        correctAnswer: isEditing.correctAnswer,
-                                                        image: isEditing.image || ''
-                                                      }
+                                                      ...q,
+                                                      question: isEditing.question,
+                                                      answer: isEditing.answers,
+                                                      correctAnswer: isEditing.correctAnswer,
+                                                      image: isEditing.image || ''
+                                                    }
                                                     : q
                                                 )
                                               }
                                             })
-                                            
+
                                             // Exit edit mode
                                             setEditingQuestions(prev => {
                                               const newState = { ...prev }
                                               delete newState[questionId]
                                               return newState
                                             })
-                                            
+
                                             // Refresh question sets list and update selectedQuestionSet
                                             await fetchQuestionSets()
-                                            
+
                                             // Refetch the updated question set details to refresh modal
                                             if (selectedQuestionSet?.id) {
                                               try {
                                                 const response = await fetch(`/api/question-set/${selectedQuestionSet.id}`)
                                                 if (response.ok) {
                                                   const updatedQuestionSetData = await response.json()
-                                                  
+
                                                   // Convert API data format to match our component
                                                   const convertedQuestionSet: QuestionSet = {
                                                     id: updatedQuestionSetData._id,
@@ -1735,14 +1725,14 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                                     createdAt: new Date(updatedQuestionSetData.createdAt || Date.now()),
                                                     updatedAt: new Date(updatedQuestionSetData.updatedAt || Date.now())
                                                   }
-                                                  
+
                                                   setSelectedQuestionSet(convertedQuestionSet)
                                                 }
                                               } catch (error) {
                                                 console.error('Error refetching question set:', error)
                                               }
                                             }
-                                            
+
                                             setModal({
                                               isOpen: true,
                                               type: 'success',
@@ -1785,8 +1775,8 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   </div>
                                   {question.image && typeof question.image === 'string' && question.image.trim() && (
                                     <div className="mb-3">
-                                      <img 
-                                        src={question.image} 
+                                      <img
+                                        src={question.image}
                                         alt="Question image"
                                         loading="lazy"
                                         decoding="async"
@@ -1800,20 +1790,19 @@ export default function QuestionBankManager({ onQuestionSetSelect, onQuestionSet
                                   )}
                                   <div className="grid grid-cols-1 gap-2">
                                     {question.answer.map((answer, ansIndex) => {
-                                      const isCorrect = question.correctAnswer && 
-                                        (typeof question.correctAnswer === 'string' 
+                                      const isCorrect = question.correctAnswer &&
+                                        (typeof question.correctAnswer === 'string'
                                           ? answer.trim() === question.correctAnswer.trim()
                                           : Array.isArray(question.correctAnswer) && question.correctAnswer.includes(answer.trim())
                                         )
-                                      
+
                                       return (
-                                        <div 
-                                          key={ansIndex} 
-                                          className={`p-2 rounded text-sm ${
-                                            isCorrect
-                                              ? 'bg-green-50 text-green-800 border border-green-200' 
+                                        <div
+                                          key={ansIndex}
+                                          className={`p-2 rounded text-sm ${isCorrect
+                                              ? 'bg-green-50 text-green-800 border border-green-200'
                                               : 'bg-gray-50 text-gray-700 border border-gray-200'
-                                          }`}
+                                            }`}
                                         >
                                           <span className="ml-2">{answer}</span>
                                           {isCorrect && (

@@ -31,14 +31,14 @@ export class ConversationMemory {
   private sessionTimeoutMinutes = 60 // Session expires after 1 hour
 
   async getOrCreateSession(
-    classroomId: string, 
-    userId: string, 
+    classroomId: string,
+    userId: string,
     userName: string,
     lessonId?: string
   ): Promise<ConversationSession> {
     try {
       const db = await connectDB()
-      
+
       // Try to find an active recent session
       const recentSession = await db.collection(this.collectionName).findOne({
         classroomId,
@@ -95,7 +95,7 @@ export class ConversationMemory {
   ): Promise<void> {
     try {
       const db = await connectDB()
-      
+
       const messageWithId: ConversationMessage = {
         ...message,
         id: new ObjectId().toString(),
@@ -118,7 +118,7 @@ export class ConversationMemory {
   async getConversationContext(sessionId: string): Promise<ConversationMessage[]> {
     try {
       const db = await connectDB()
-      
+
       const session = await db.collection(this.collectionName).findOne({
         _id: new ObjectId(sessionId)
       })
@@ -136,13 +136,13 @@ export class ConversationMemory {
   }
 
   async getFullConversationHistory(
-    classroomId: string, 
-    userId: string, 
+    classroomId: string,
+    userId: string,
     limit: number = 50
   ): Promise<ConversationMessage[]> {
     try {
       const db = await connectDB()
-      
+
       const sessions = await db.collection(this.collectionName)
         .find({ classroomId, userId })
         .sort({ updatedAt: -1 })
@@ -171,7 +171,7 @@ export class ConversationMemory {
     ragContext: string
   ): Promise<string> {
     const conversationHistory = await this.getConversationContext(sessionId)
-    
+
     let contextPrompt = `Bạn là trợ lý AI thông minh cho lớp học. Hãy trả lời câu hỏi dựa trên tài liệu và ngữ cảnh cuộc hội thoại.
 
 TÀI LIỆU LIÊN QUAN:
@@ -181,12 +181,12 @@ ${ragContext}
 
     if (conversationHistory.length > 0) {
       contextPrompt += `LỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n`
-      
+
       conversationHistory.forEach((msg, index) => {
-        const role = msg.role === 'user' ? 'Học sinh' : 'AI'
+        const role = msg.role === 'user' ? 'Sinh viên' : 'AI'
         contextPrompt += `${role}: ${msg.content}\n`
       })
-      
+
       contextPrompt += `\n`
     }
 
@@ -200,11 +200,11 @@ Hãy trả lời một cách tự nhiên, tham khảo cả tài liệu và ngữ
   async endSession(sessionId: string): Promise<void> {
     try {
       const db = await connectDB()
-      
+
       await db.collection(this.collectionName).updateOne(
         { _id: new ObjectId(sessionId) },
         {
-          $set: { 
+          $set: {
             isActive: false,
             updatedAt: new Date().toISOString()
           }

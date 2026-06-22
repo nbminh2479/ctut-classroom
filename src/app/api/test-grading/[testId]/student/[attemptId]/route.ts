@@ -54,7 +54,7 @@ export async function GET(
       )
     }
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     if (test.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only grade your own tests' }, { status: 403 })
     }
@@ -64,22 +64,22 @@ export async function GET(
       _id: new ObjectId(attempt.studentId)
     })
 
-    const studentName = user?.name || attempt.studentName || 'Học sinh không rõ'
+    const studentName = user?.name || attempt.studentName || 'Sinh viên không rõ'
 
     // Process questions and answers
     // Use shuffledQuestions from the attempt (this is what submit API saves)
     const questionsList = attempt.shuffledQuestions || attempt.questions || []
-    
+
     // Calculate default points per question if not specified
     const totalQuestionsCount = questionsList.length
     const defaultPointsPerQuestion = totalQuestionsCount > 0 ? 10 / totalQuestionsCount : 0
-    
+
     const questions = questionsList.map((question: any, index: number) => {
       const studentAnswer = attempt.answers?.[index]
       const questionType = (question.type || question.questionType || '1A').toUpperCase()
       // Use question.points if available, otherwise use default points
       const questionPoints = question.points || defaultPointsPerQuestion
-      
+
       let isCorrect = false
       let autoScore = 0
 

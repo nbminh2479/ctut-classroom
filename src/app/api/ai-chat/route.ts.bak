@@ -17,13 +17,13 @@ const chatbotResponseSchema = {
   properties: {
     answer: {
       type: "string",
-      description: "Nội dung câu trả lời chi tiết cho học sinh dựa trên tài liệu bài học (RAG) hoặc kiến thức chung."
+      description: "Nội dung câu trả lời chi tiết cho sinh viên dựa trên tài liệu bài học (RAG) hoặc kiến thức chung."
     },
     suggestedQuestions: {
       type: "array",
       items: {
         type: "string",
-        description: "Câu hỏi gợi ý tiếp theo giúp học sinh tư duy sâu hoặc khám phá thêm về chủ đề bài học."
+        description: "Câu hỏi gợi ý tiếp theo giúp sinh viên tư duy sâu hoặc khám phá thêm về chủ đề bài học."
       },
       description: "Mảng gồm đúng 3 câu hỏi gợi ý tiếp theo liên quan đến chủ đề bài học."
     }
@@ -214,20 +214,20 @@ Bạn là trợ lý AI hỗ trợ học tập. Hiện tại chưa có tài liệ
 KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 
 1. KIỂM TRA TÍNH PHÙ HỢP & AN TOÀN (LẠC ĐỀ & XÚC PHẠM):
-   - Nếu câu hỏi của học sinh chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
-   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn học sinh quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
+   - Nếu câu hỏi của sinh viên chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
+   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn sinh viên quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
 
 2. NỘI DUNG NGOÀI BÀI HỌC:
    - Do chưa có tài liệu nào được tải lên lớp học, mọi câu trả lời về mặt học tập của bạn đều dựa trên kiến thức chung.
-   - Bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để học sinh biết rõ.
+   - Bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để sinh viên biết rõ.
 
-Câu hỏi của học sinh:
+Câu hỏi của sinh viên:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
 Hãy trả lời dưới định dạng JSON với cấu trúc:
 {
-  "answer": "Nội dung câu trả lời hữu ích tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn thân thiện. Độ dài khoảng 100-200 từ. Hãy nhắc giáo viên tải tài liệu học tập lên lớp.",
+  "answer": "Nội dung câu trả lời hữu ích tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn thân thiện. Độ dài khoảng 100-200 từ. Hãy nhắc giảng viên tải tài liệu học tập lên lớp.",
   "suggestedQuestions": ["câu gợi ý 1", "câu gợi ý 2", "câu gợi ý 3"]
 }
 `
@@ -273,29 +273,29 @@ Hãy trả lời dưới định dạng JSON với cấu trúc:
       console.log(`[RAG] Found ${filteredChunks.length} relevant chunks (threshold >= ${MIN_SIMILARITY_THRESHOLD}), top similarity: ${filteredChunks[0].similarity.toFixed(4)}`)
     } else {
       // No chunks found above threshold — fallback to general knowledge
-      context_text = 'Không tìm thấy đoạn tài liệu nào thực sự liên quan trong bài học (tất cả đều dưới ngưỡng tương đồng 0.45). Hãy trả lời lịch sự và thân thiện dựa trên kiến thức chung, đồng thời lưu ý cho học sinh là thông tin này không nằm trong tài liệu bài học.'
+      context_text = 'Không tìm thấy đoạn tài liệu nào thực sự liên quan trong bài học (tất cả đều dưới ngưỡng tương đồng 0.45). Hãy trả lời lịch sự và thân thiện dựa trên kiến thức chung, đồng thời lưu ý cho sinh viên là thông tin này không nằm trong tài liệu bài học.'
       confidence = 0.6
       console.log(`[RAG] No chunks matched the similarity threshold >= ${MIN_SIMILARITY_THRESHOLD}, using general knowledge fallback`)
     }
 
     // Step 4: Generate AI response using Gemini with RAG context
     const prompt = `
-Bạn là trợ lý AI hỗ trợ học tập, giúp học sinh hiểu bài và giải đáp thắc mắc.
+Bạn là trợ lý AI hỗ trợ học tập, giúp sinh viên hiểu bài và giải đáp thắc mắc.
 
 KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 
 1. KIỂM TRA TÍNH PHÙ HỢP & AN TOÀN (LẠC ĐỀ & XÚC PHẠM):
-   - Nếu câu hỏi của học sinh chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
-   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn học sinh quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
+   - Nếu câu hỏi của sinh viên chứa các từ ngữ thô tục, xúc phạm hoặc công kích, hãy từ chối trả lời một cách lịch sự nhưng nghiêm túc. Ví dụ: "Xin lỗi, tôi không thể trả lời những câu hỏi sử dụng ngôn ngữ thiếu phù hợp."
+   - Nếu câu hỏi hoàn toàn lạc đề, không liên quan đến học tập/khoa học hoặc môn học (ví dụ: công thức nấu ăn, đời sống cá nhân, game, giải trí, tán gẫu...), hãy từ chối trả lời và hướng dẫn sinh viên quay lại chủ đề bài học. Ví dụ: "Xin lỗi, tôi là trợ lý học tập và chỉ có thể hỗ trợ các câu hỏi liên quan đến nội dung học tập của lớp học."
 
 2. NỘI DUNG NGOÀI BÀI HỌC (NGOÀI TÀI LIỆU BÀI HỌC):
    - Nếu câu hỏi mang tính chất học tập/học thuật nhưng thông tin đó **không nằm trong các đoạn tài liệu bài học được cung cấp** (hoặc độ tương đồng RAG quá thấp), bạn CÓ THỂ trả lời dựa trên kiến thức chung của mình.
-   - TUY NHIÊN, bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để học sinh biết rõ thông tin này không thuộc tài liệu bài học gốc.
+   - TUY NHIÊN, bạn **BẮT BUỘC phải đặt ghi chú ở NGAY ĐẦU câu trả lời**: "*(Chú ý: Đây là nội dung ngoài bài học được bổ sung thêm)*" để sinh viên biết rõ thông tin này không thuộc tài liệu bài học gốc.
 
 3. QUY TẮC SƯ PHẠM VỚI BÀI TẬP VÀ ĐỀ MỤC LIÊN QUAN ĐẾN BÀI TẬP:
-   - Nếu câu hỏi của học sinh liên quan đến **bài tập, câu hỏi ôn tập, câu hỏi thảo luận, đề thi, bài thực hành** trong tài liệu (hoặc khi các đoạn tài liệu có chứa các đề mục như "Bài tập", "Câu hỏi ôn tập", "Exercise", "Assignment", "Homework"...):
-   - **TUYỆT ĐỐI KHÔNG cung cấp đáp án trực tiếp** hoặc giải hộ bài tập cho học sinh.
-   - Thay vào đó, bạn chỉ được phép: giải thích lý thuyết nền tảng liên quan, đưa ra gợi ý, chỉ ra hướng giải quyết từng bước (step-by-step guidance) hoặc đặt câu hỏi gợi mở để hướng dẫn học sinh tự suy nghĩ và giải bài tập.
+   - Nếu câu hỏi của sinh viên liên quan đến **bài tập, câu hỏi ôn tập, câu hỏi thảo luận, đề thi, bài thực hành** trong tài liệu (hoặc khi các đoạn tài liệu có chứa các đề mục như "Bài tập", "Câu hỏi ôn tập", "Exercise", "Assignment", "Homework"...):
+   - **TUYỆT ĐỐI KHÔNG cung cấp đáp án trực tiếp** hoặc giải hộ bài tập cho sinh viên.
+   - Thay vào đó, bạn chỉ được phép: giải thích lý thuyết nền tảng liên quan, đưa ra gợi ý, chỉ ra hướng giải quyết từng bước (step-by-step guidance) hoặc đặt câu hỏi gợi mở để hướng dẫn sinh viên tự suy nghĩ và giải bài tập.
 
 Nguyên tắc trả lời chung:
 - Ưu tiên thông tin từ các đoạn tài liệu bên dưới (RAG). Trích dẫn chính xác và nêu rõ nguồn tài liệu nào.
@@ -305,14 +305,14 @@ Nguyên tắc trả lời chung:
 Các đoạn tài liệu liên quan (tìm bằng vector search):
 ${context_text}
 
-Câu hỏi của học sinh:
+Câu hỏi của sinh viên:
 "${displayQuery}"
 ${enhancedQuery !== query ? `\n(Hiểu là: "${enhancedQuery}")` : ''}
 
 Định dạng câu trả lời:
 Hãy trả lời dưới định dạng JSON với cấu trúc bắt buộc:
 {
-  "answer": "Nội dung câu trả lời tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện, ngắn gọn và súc tích. Kết thúc bằng một câu hỏi gợi mở để học sinh suy nghĩ thêm.",
+  "answer": "Nội dung câu trả lời tuân thủ tất cả các nguyên tắc trên. BỎ QUA CÁC CÂU CHÀO HỎI. Đi thẳng vào vấn đề. Giọng văn tự nhiên, thân thiện, ngắn gọn và súc tích. Kết thúc bằng một câu hỏi gợi mở để sinh viên suy nghĩ thêm.",
   "suggestedQuestions": ["Câu hỏi gợi ý 1 liên quan", "Câu hỏi gợi ý 2 liên quan", "Câu hỏi gợi ý 3 liên quan"]
 }
 `

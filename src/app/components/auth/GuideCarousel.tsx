@@ -17,7 +17,7 @@ const slides: Slide[] = [
   {
     icon: <FaGraduationCap size={32} />,
     title: 'Chào mừng đến với CTUT-CLASSROOM',
-    description: 'Hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giáo viên và học sinh.',
+    description: 'Hệ thống tạo và quản lý bài kiểm tra trắc nghiệm trực tuyến dành cho giảng viên và sinh viên.',
     image: '/assets/login/slide-welcome.png',
     gradient: 'from-slate-600 to-blue-800/80',
     accentColor: 'text-blue-200',

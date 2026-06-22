@@ -729,8 +729,8 @@ export default function AdminQuestionBankPage() {
                         {questionSet.subject}
                       </p>
                       <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${questionSet.isPublic
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-gray-100 text-gray-800'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-100 text-gray-800'
                         }`}>
                         {questionSet.isPublic ? 'Công khai' : 'Riêng tư'}
                       </div>
@@ -879,8 +879,8 @@ export default function AdminQuestionBankPage() {
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
-                              ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                              : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                            ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
                             }`}
                         >
                           {page}
@@ -923,8 +923,8 @@ export default function AdminQuestionBankPage() {
                     <button
                       onClick={() => handleTogglePublic(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isPublic)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isPublic
-                          ? 'bg-green-500 hover:bg-green-600 text-white'
-                          : 'bg-gray-500 hover:bg-gray-600 text-white'
+                        ? 'bg-green-500 hover:bg-green-600 text-white'
+                        : 'bg-gray-500 hover:bg-gray-600 text-white'
                         }`}
                       title="Thay đổi quyền truy cập"
                     >
@@ -948,8 +948,8 @@ export default function AdminQuestionBankPage() {
                     <button
                       onClick={() => handleToggleLock(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isLocked)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isLocked
-                          ? 'bg-red-500 hover:bg-red-600 text-white'
-                          : 'bg-orange-500 hover:bg-orange-600 text-white'
+                        ? 'bg-red-500 hover:bg-red-600 text-white'
+                        : 'bg-orange-500 hover:bg-orange-600 text-white'
                         }`}
                       title={selectedQuestionSetDetail.isLocked ? "Mở khóa bộ câu hỏi" : "Khóa bộ câu hỏi"}
                     >
@@ -1003,8 +1003,8 @@ export default function AdminQuestionBankPage() {
                       <div>
                         <span className="font-medium text-gray-600">Khóa:</span>
                         <span className={`ml-2 px-2 py-1 rounded text-xs ${selectedQuestionSetDetail.isLocked
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-orange-100 text-orange-800'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-orange-100 text-orange-800'
                           }`}>
                           {selectedQuestionSetDetail.isLocked ? 'Đã khóa' : 'Mở khóa'}
                         </span>
@@ -1063,16 +1063,16 @@ export default function AdminQuestionBankPage() {
                                         {/* Image - exactly like questionBankManager */}
                                         {question.image && (
                                           <div className="mb-3 flex justify-center">
-                                        <img 
-                                          src={question.image} 
-                                          alt={`Câu ${questionNumber}`}
-                                          loading="lazy"
-                                          decoding="async"
-                                          fetchPriority="low"
-                                          className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
-                                          style={{ 
-                                            maxHeight: '120px',
-                                            width: 'auto' 
+                                            <img
+                                              src={question.image}
+                                              alt={`Câu ${questionNumber}`}
+                                              loading="lazy"
+                                              decoding="async"
+                                              fetchPriority="low"
+                                              className="max-w-xs sm:max-w-sm max-h-32 object-contain rounded-lg shadow-sm border"
+                                              style={{
+                                                maxHeight: '120px',
+                                                width: 'auto'
                                               }}
                                             />
                                           </div>
@@ -1095,8 +1095,8 @@ export default function AdminQuestionBankPage() {
                                             <div
                                               key={ansIndex}
                                               className={`p-3 rounded-lg text-sm border-2 transition-all ${isCorrect
-                                                  ? 'bg-green-50 border-green-300 text-green-900 font-medium'
-                                                  : 'bg-gray-50 border-gray-200 text-gray-700'
+                                                ? 'bg-green-50 border-green-300 text-green-900 font-medium'
+                                                : 'bg-gray-50 border-gray-200 text-gray-700'
                                                 }`}
                                             >
                                               <div className="flex items-center justify-between">
@@ -1262,7 +1262,7 @@ export default function AdminQuestionBankPage() {
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
                 <label htmlFor="isPublic" className="text-sm text-gray-800">
-                  Chia sẻ công khai (các giáo viên khác có thể sử dụng)
+                  Chia sẻ công khai (các giảng viên khác có thể sử dụng)
                 </label>
               </div>
             </div>

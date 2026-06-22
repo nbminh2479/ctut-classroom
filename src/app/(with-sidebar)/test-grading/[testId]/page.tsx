@@ -52,7 +52,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
         setTestInfo(data.testInfo || null)
         setAttempts(data.attempts || [])
       } else {
-        alert('Không thể tải danh sách học sinh')
+        alert('Không thể tải danh sách sinh viên')
         setAttempts([])
       }
     } catch (error) {
@@ -101,7 +101,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
     const isPublished = testInfo?.scoresPublished || false
     const action = isPublished ? 'ẩn' : 'hiển thị'
 
-    if (!confirm(`Bạn có chắc muốn ${action} điểm cho học sinh?`)) {
+    if (!confirm(`Bạn có chắc muốn ${action} điểm cho sinh viên?`)) {
       return
     }
 
@@ -217,10 +217,10 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                     onClick={handlePublishScores}
                     disabled={!allGraded || publishing}
                     className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${allGraded && !publishing
-                        ? testInfo?.scoresPublished
-                          ? 'bg-orange-600 hover:bg-orange-700 text-white'
-                          : 'bg-green-600 hover:bg-green-700 text-white'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      ? testInfo?.scoresPublished
+                        ? 'bg-orange-600 hover:bg-orange-700 text-white'
+                        : 'bg-green-600 hover:bg-green-700 text-white'
+                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                       }`}
                     title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
                   >
@@ -241,8 +241,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
                     onClick={handleExportExcel}
                     disabled={!allGraded || exporting}
                     className={`flex items-center justify-center gap-2 px-5 py-3 rounded-lg font-semibold transition ${allGraded && !exporting
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                       }`}
                     title={!allGraded ? 'Cần chấm hết tất cả bài có câu tự luận trước' : ''}
                   >
@@ -260,7 +260,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
           <div className="bg-white rounded-xl shadow-lg p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600 mb-1">Tổng số học sinh</p>
+                <p className="text-sm text-gray-600 mb-1">Tổng số sinh viên</p>
                 <p className="text-3xl font-bold text-blue-600">{attempts.length}</p>
               </div>
               <div className="bg-blue-100 p-4 rounded-lg">
@@ -305,8 +305,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
               <button
                 onClick={() => setFilter('all')}
                 className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'all'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
               >
                 Tất cả ({attempts.length})
@@ -314,8 +314,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
               <button
                 onClick={() => setFilter('pending')}
                 className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'pending'
-                    ? 'bg-orange-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
               >
                 Chưa chấm ({attempts.filter(a => !a.isGraded && a.needsManualGrading).length})
@@ -323,8 +323,8 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
               <button
                 onClick={() => setFilter('graded')}
                 className={`px-4 py-2 rounded-lg font-medium transition ${filter === 'graded'
-                    ? 'bg-green-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-green-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
               >
                 Đã chấm ({attempts.filter(a => a.isGraded).length})
@@ -355,7 +355,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
               <thead className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b-2 border-blue-200">
                 <tr>
                   <th className="px-6 py-4 text-left text-sm font-bold text-gray-700">STT</th>
-                  <th className="px-6 py-4 text-left text-sm font-bold text-gray-700">Tên học sinh</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-gray-700">Tên sinh viên</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Thời gian</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Đã làm</th>
                   <th className="px-6 py-4 text-center text-sm font-bold text-gray-700">Điểm tổng</th>
@@ -429,7 +429,7 @@ export default function TestGradingPage({ params }: { params: Promise<{ testId: 
 
           {filteredAttempts.length === 0 && (
             <div className="text-center py-12 text-gray-500">
-              <p>Không có học sinh nào {filter === 'graded' ? 'đã chấm' : filter === 'pending' ? 'cần chấm' : ''}</p>
+              <p>Không có sinh viên nào {filter === 'graded' ? 'đã chấm' : filter === 'pending' ? 'cần chấm' : ''}</p>
             </div>
           )}
         </div>

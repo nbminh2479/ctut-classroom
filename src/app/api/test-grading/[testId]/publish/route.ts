@@ -27,11 +27,11 @@ export async function POST(
 
     const { testId } = await params
     const { publish } = await request.json() // true = hiển thị, false = ẩn
-    
+
     const client = await clientPromise
     const db = client.db('CTUT-TEST')
 
-    // Kiểm tra test có phải của giáo viên này không
+    // Kiểm tra test có phải của giảng viên này không
     const test = await db.collection('test').findOne({ _id: new ObjectId(testId) })
     if (!test) {
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
@@ -43,17 +43,17 @@ export async function POST(
     // Cập nhật tất cả attempts của test này
     const result = await db.collection('testAttempt').updateMany(
       { testId: new ObjectId(testId) },
-      { 
-        $set: { 
+      {
+        $set: {
           scoresPublished: publish,
           publishedAt: publish ? new Date() : null
-        } 
+        }
       }
     )
 
     return NextResponse.json({
       success: true,
-      message: publish 
+      message: publish
         ? `Đã hiển thị điểm cho ${result.modifiedCount} bài làm`
         : `Đã ẩn điểm cho ${result.modifiedCount} bài làm`,
       modifiedCount: result.modifiedCount,

@@ -2,13 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/authContext'
-import { 
-  Plus, 
-  BookOpen, 
-  Users, 
-  Clock, 
-  MoreVertical, 
-  Edit, 
+import {
+  Plus,
+  BookOpen,
+  Users,
+  Clock,
+  MoreVertical,
+  Edit,
   Trash2,
   FileText,
   Upload,
@@ -225,11 +225,10 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
               {classrooms.map((classroom) => (
                 <div
                   key={classroom._id}
-                  className={`p-3 rounded-lg cursor-pointer transition-colors group ${
-                    selectedClassroom?._id === classroom._id
+                  className={`p-3 rounded-lg cursor-pointer transition-colors group ${selectedClassroom?._id === classroom._id
                       ? 'bg-blue-50 border border-blue-200'
                       : 'hover:bg-gray-50 border border-transparent'
-                  }`}
+                    }`}
                   onClick={() => {
                     setSelectedClassroom(classroom)
                     onClassroomSelect(classroom)
@@ -250,7 +249,7 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
                       <div className="flex items-center gap-4 text-xs text-gray-500">
                         <span className="flex items-center gap-1">
                           <Users className="w-3 h-3" />
-                          {classroom.students?.length || 0} học sinh
+                          {classroom.students?.length || 0} sinh viên
                         </span>
                         <span>Mã: {classroom.classCode}</span>
                       </div>
@@ -264,7 +263,7 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
                           <Edit className="w-3 h-3" />
                           Chỉnh sửa
                         </button>
-                        <button 
+                        <button
                           onClick={(e) => {
                             e.stopPropagation()
                             handleDeleteClassroom(classroom._id)
@@ -321,11 +320,10 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
                             <Upload className="w-3 h-3" />
                             {lesson.materials.length} tài liệu
                           </span>
-                          <span className={`px-2 py-1 rounded-full ${
-                            lesson.isPublished 
-                              ? 'bg-green-100 text-green-700' 
+                          <span className={`px-2 py-1 rounded-full ${lesson.isPublished
+                              ? 'bg-green-100 text-green-700'
                               : 'bg-yellow-100 text-yellow-700'
-                          }`}>
+                            }`}>
                             {lesson.isPublished ? 'Đã xuất bản' : 'Nháp'}
                           </span>
                         </div>
@@ -343,7 +341,7 @@ export default function ClassroomManager({ onClassroomSelect, onLessonSelect }: 
                             <MessageCircle className="w-3 h-3" />
                             Xem chat
                           </button>
-                          <button 
+                          <button
                             onClick={(e) => {
                               e.stopPropagation()
                               handleDeleteLesson(lesson._id)
@@ -430,7 +428,7 @@ function CreateClassroomModal({ onClose, onSubmit }: {
         const periods = data.periods || []
         console.log('Periods array:', periods)
         setAcademicPeriods(periods)
-        
+
         // Set default values to first active period if available
         const activePeriod = periods.find((p: any) => p.isActive) || periods[0]
         console.log('Active period:', activePeriod)
@@ -454,12 +452,12 @@ function CreateClassroomModal({ onClose, onSubmit }: {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!formData.academicYear || !formData.semester) {
       alert('Vui lòng chọn năm học và học kỳ')
       return
     }
-    
+
     onSubmit(formData)
   }
 
@@ -506,7 +504,7 @@ function CreateClassroomModal({ onClose, onSubmit }: {
               placeholder="Mô tả về lớp học..."
             />
           </div>
-          
+
           {/* Academic Year and Semester Selection */}
           {loading ? (
             <div className="text-center py-4">
@@ -564,7 +562,7 @@ function CreateClassroomModal({ onClose, onSubmit }: {
           ) : (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
               <p className="text-sm text-yellow-800">
-                <strong>Chưa có năm học và học kỳ nào!</strong><br/>
+                <strong>Chưa có năm học và học kỳ nào!</strong><br />
                 Vui lòng liên hệ admin để tạo năm học và học kỳ trước khi tạo lớp học.
               </p>
             </div>

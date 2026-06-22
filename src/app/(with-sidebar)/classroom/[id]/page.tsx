@@ -8,8 +8,8 @@ import ClassroomMaterialManager from '../../../components/classroom/ClassroomMat
 import AIChat from '../../../components/classroom/AIChat'
 import JitsiMeeting from '../../../components/classroom/JitsiMeeting'
 import StudentTestsTab from '../../../components/classroom/StudentTestsTab'
-import { 
-  BookOpen, 
+import {
+  BookOpen,
   Users,
   Bell,
   Video,
@@ -369,16 +369,16 @@ export default function StudentClassroomDetailPage() {
     return tests.filter(test => {
       // Kiểm tra đã làm chưa
       if (test.attempts.length > 0) return false
-      
+
       // Kiểm tra trạng thái active
       if (!test.isActive) return false
-      
+
       // Kiểm tra thời gian kết thúc (chỉ loại bỏ bài đã hết hạn)
       if (test.endDate) {
         const endDate = new Date(test.endDate)
         if (now > endDate) return false
       }
-      
+
       // Không kiểm tra startDate - cho phép hiển thị cả bài chưa bắt đầu
       return true
     }).length
@@ -473,10 +473,10 @@ export default function StudentClassroomDetailPage() {
                   <h1 className="text-2xl font-bold text-gray-900 mb-1">{classroom.name}</h1>
                   <p className="text-gray-600 mb-2">{classroom.subject}</p>
                   <div className="flex items-center gap-4 text-sm text-gray-500">
-                    <span>Giáo viên: {classroom.teacherName}</span>
+                    <span>Giảng viên: {classroom.teacherName}</span>
                     <span className="flex items-center gap-1">
                       <Users className="w-4 h-4" />
-                      {(classroom.students || []).length} học sinh
+                      {(classroom.students || []).length} sinh viên
                     </span>
                     <span>Mã: {classroom.classCode}</span>
                   </div>
@@ -503,18 +503,17 @@ export default function StudentClassroomDetailPage() {
                 { id: 'materials', label: 'Tài liệu chung', icon: FileText, count: getTabCount('materials') },
                 { id: 'tests', label: 'Kiểm tra', icon: MdAssignment, count: getTabCount('tests') },
                 { id: 'meetings', label: 'Phòng họp', icon: Video, count: getTabCount('meetings') },
-                { id: 'students', label: 'Học sinh', icon: Users, count: getTabCount('students') },
+                { id: 'students', label: 'Sinh viên', icon: Users, count: getTabCount('students') },
               ].map((tab) => {
                 const Icon = tab.icon
                 return (
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
-                      activeTab === tab.id
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
+                    className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${activeTab === tab.id
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      }`}
                   >
                     <Icon className="w-4 h-4" />
                     {tab.label} ({tab.count})
@@ -533,174 +532,172 @@ export default function StudentClassroomDetailPage() {
             ) : (
               <>
                 {activeTab === 'lessons' && (
-              <div className="space-y-4">
-                {lessons.length === 0 ? (
-                  <div className="text-center py-8">
-                    <BookOpen className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                    <p className="text-gray-500">Chưa có bài học nào được công bố</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {lessons.map((lesson) => (
-                      <div
-                        key={lesson._id}
-                        className="border rounded-lg p-4 cursor-pointer transition-colors border-gray-200 hover:border-gray-300 hover:bg-gray-50"
-                        onClick={() => handleLessonSelect(lesson)}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="bg-green-100 p-2 rounded">
-                            <FileText className="w-5 h-5 text-green-600" />
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="font-medium text-gray-900 mb-1">{lesson.title}</h4>
-                            <p className="text-sm text-gray-600 mb-2">{lesson.description || 'Không có mô tả'}</p>
-                            <span className="text-xs text-gray-500">
-                              Bài {lesson.order}
-                            </span>
-                          </div>
-                        </div>
+                  <div className="space-y-4">
+                    {lessons.length === 0 ? (
+                      <div className="text-center py-8">
+                        <BookOpen className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                        <p className="text-gray-500">Chưa có bài học nào được công bố</p>
                       </div>
-                    ))}
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {lessons.map((lesson) => (
+                          <div
+                            key={lesson._id}
+                            className="border rounded-lg p-4 cursor-pointer transition-colors border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                            onClick={() => handleLessonSelect(lesson)}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="bg-green-100 p-2 rounded">
+                                <FileText className="w-5 h-5 text-green-600" />
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="font-medium text-gray-900 mb-1">{lesson.title}</h4>
+                                <p className="text-sm text-gray-600 mb-2">{lesson.description || 'Không có mô tả'}</p>
+                                <span className="text-xs text-gray-500">
+                                  Bài {lesson.order}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
 
-            {activeTab === 'students' && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {students.map((student) => (
-                    <div key={student._id} className="border border-gray-200 rounded-lg p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="bg-purple-100 p-2 rounded-full">
-                          <Users className="w-5 h-5 text-purple-600" />
+                {activeTab === 'students' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {students.map((student) => (
+                        <div key={student._id} className="border border-gray-200 rounded-lg p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="bg-purple-100 p-2 rounded-full">
+                              <Users className="w-5 h-5 text-purple-600" />
+                            </div>
+                            <div>
+                              <h4 className="font-medium text-gray-900">{student.fullName}</h4>
+                              <p className="text-sm text-gray-600">{student.email}</p>
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${student.status === 'active'
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-gray-100 text-gray-800'
+                                }`}>
+                                {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-medium text-gray-900">{student.fullName}</h4>
-                          <p className="text-sm text-gray-600">{student.email}</p>
-                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                            student.status === 'active' 
-                              ? 'bg-green-100 text-green-800' 
-                              : 'bg-gray-100 text-gray-800'
-                          }`}>
-                            {student.status === 'active' ? 'Hoạt động' : 'Không hoạt động'}
-                          </span>
-                        </div>
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'announcements' && (
-              <div className="space-y-4">
-                {announcements.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Bell className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                    <p className="text-gray-500">Chưa có thông báo nào</p>
                   </div>
-                ) : (
-                  announcements.map((announcement) => (
-                    <div key={announcement._id} className="border border-gray-200 rounded-lg p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <h4 className="font-medium text-gray-900">{announcement.title}</h4>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getPriorityColor(announcement.priority)}`}>
-                          {getPriorityText(announcement.priority)}
-                        </span>
-                      </div>
-                      <p className="text-gray-700 mb-3">{announcement.content}</p>
-                      <div className="flex items-center gap-4 text-sm text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-4 h-4" />
-                          {new Date(announcement.createdAt).toLocaleDateString('vi-VN')}
-                        </span>
-                      </div>
-                    </div>
-                  ))
                 )}
-              </div>
-            )}
 
-            {activeTab === 'meetings' && (
-              <div className="space-y-4">
-                {meetings.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Video className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                    <p className="text-gray-500">Chưa có phòng họp nào</p>
-                  </div>
-                ) : (
-                  meetings.map((meeting) => (
-                    <div key={meeting._id} className="border border-gray-200 rounded-lg p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <h4 className="font-medium text-gray-900 mb-1">{meeting.title}</h4>
-                          <p className="text-gray-600 text-sm mb-2">{meeting.description}</p>
-                          <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-4 h-4" />
-                              {new Date(meeting.scheduledAt).toLocaleString('vi-VN')}
+                {activeTab === 'announcements' && (
+                  <div className="space-y-4">
+                    {announcements.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Bell className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                        <p className="text-gray-500">Chưa có thông báo nào</p>
+                      </div>
+                    ) : (
+                      announcements.map((announcement) => (
+                        <div key={announcement._id} className="border border-gray-200 rounded-lg p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <h4 className="font-medium text-gray-900">{announcement.title}</h4>
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getPriorityColor(announcement.priority)}`}>
+                              {getPriorityText(announcement.priority)}
                             </span>
+                          </div>
+                          <p className="text-gray-700 mb-3">{announcement.content}</p>
+                          <div className="flex items-center gap-4 text-sm text-gray-500">
                             <span className="flex items-center gap-1">
                               <Clock className="w-4 h-4" />
-                              {meeting.duration} phút
+                              {new Date(announcement.createdAt).toLocaleDateString('vi-VN')}
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            meeting.isActive 
-                              ? 'bg-green-100 text-green-800' 
-                              : 'bg-gray-100 text-gray-800'
-                          }`}>
-                            {meeting.isActive ? 'Đang hoạt động' : 'Chưa bắt đầu'}
-                          </span>
-                          {meeting.meetingType === 'jitsi' ? (
-                            <button
-                              onClick={() => {
-                                setActiveJitsiRoom(meeting.meetLink)
-                                setActiveJitsiMeeting(meeting)
-                                setShowJitsiModal(true)
-                              }}
-                              className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                            >
-                              <Video className="w-3 h-3" />
-                              Tham gia
-                            </button>
-                          ) : (
-                            <a
-                              href={meeting.meetLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              Tham gia
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))
+                      ))
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
 
-            {activeTab === 'materials' && (
-              <ClassroomMaterialManager
-                classroomId={classroomId}
-                materials={classroomMaterials}
-                onMaterialsUpdate={fetchClassroomMaterials}
-                isTeacherView={false}
-              />
-            )}
+                {activeTab === 'meetings' && (
+                  <div className="space-y-4">
+                    {meetings.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Video className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                        <p className="text-gray-500">Chưa có phòng họp nào</p>
+                      </div>
+                    ) : (
+                      meetings.map((meeting) => (
+                        <div key={meeting._id} className="border border-gray-200 rounded-lg p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <div>
+                              <h4 className="font-medium text-gray-900 mb-1">{meeting.title}</h4>
+                              <p className="text-gray-600 text-sm mb-2">{meeting.description}</p>
+                              <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
+                                <span className="flex items-center gap-1">
+                                  <Calendar className="w-4 h-4" />
+                                  {new Date(meeting.scheduledAt).toLocaleString('vi-VN')}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Clock className="w-4 h-4" />
+                                  {meeting.duration} phút
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${meeting.isActive
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-gray-100 text-gray-800'
+                                }`}>
+                                {meeting.isActive ? 'Đang hoạt động' : 'Chưa bắt đầu'}
+                              </span>
+                              {meeting.meetingType === 'jitsi' ? (
+                                <button
+                                  onClick={() => {
+                                    setActiveJitsiRoom(meeting.meetLink)
+                                    setActiveJitsiMeeting(meeting)
+                                    setShowJitsiModal(true)
+                                  }}
+                                  className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                                >
+                                  <Video className="w-3 h-3" />
+                                  Tham gia
+                                </button>
+                              ) : (
+                                <a
+                                  href={meeting.meetLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  Tham gia
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
 
-            {activeTab === 'tests' && (
-              <StudentTestsTab
-                tests={tests}
-                loading={testsLoading}
-              />
-            )}
+                {activeTab === 'materials' && (
+                  <ClassroomMaterialManager
+                    classroomId={classroomId}
+                    materials={classroomMaterials}
+                    onMaterialsUpdate={fetchClassroomMaterials}
+                    isTeacherView={false}
+                  />
+                )}
+
+                {activeTab === 'tests' && (
+                  <StudentTestsTab
+                    tests={tests}
+                    loading={testsLoading}
+                  />
+                )}
               </>
             )}
           </div>
@@ -713,7 +710,7 @@ export default function StudentClassroomDetailPage() {
           <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl border border-white/20 relative overflow-hidden">
             {/* Glass morphism gradient overlay */}
             <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-white/10 pointer-events-none"></div>
-            
+
             {/* Content */}
             <div className="relative z-10">
               <div className="flex items-center gap-3 mb-6">
@@ -725,7 +722,7 @@ export default function StudentClassroomDetailPage() {
                   <p className="text-sm text-gray-600">Bạn có thể tham gia lại sau</p>
                 </div>
               </div>
-              
+
               <div className="mb-6">
                 <p className="text-gray-700 mb-4">
                   Bạn có chắc chắn muốn rời khỏi lớp học <strong>"{classroom?.name}"</strong>?

@@ -356,7 +356,7 @@ function TestResultContent() {
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="text"
-                  placeholder="Tìm kiếm theo tên học sinh..."
+                  placeholder="Tìm kiếm theo tên sinh viên..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -394,7 +394,7 @@ function TestResultContent() {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Học sinh
+                    Sinh viên
                   </th>
                   {showMultipleAttempts && (
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -527,10 +527,10 @@ function TestResultContent() {
                             {/* Display question type for teacher */}
                             {user?.role === 'teacher' && answer.questionType && (
                               <span className={`px-2 py-1 rounded-full text-xs ${answer.questionType === '1A' ? 'bg-blue-100 text-blue-800' :
-                                  answer.questionType === '2A' ? 'bg-purple-100 text-purple-800' :
-                                    answer.questionType === 'FORM' ? 'bg-yellow-100 text-yellow-800' :
-                                      answer.questionType === 'WRITING' ? 'bg-red-100 text-red-800' :
-                                        'bg-gray-100 text-gray-800'
+                                answer.questionType === '2A' ? 'bg-purple-100 text-purple-800' :
+                                  answer.questionType === 'FORM' ? 'bg-yellow-100 text-yellow-800' :
+                                    answer.questionType === 'WRITING' ? 'bg-red-100 text-red-800' :
+                                      'bg-gray-100 text-gray-800'
                                 }`}>
                                 {answer.questionType === '1A' ? '1 đáp án' :
                                   answer.questionType === '2A' ? 'Nhiều đáp án' :
@@ -566,7 +566,7 @@ function TestResultContent() {
                         )}
 
                         <div className="bg-gray-50 rounded p-3 mb-2">
-                          <p className="text-sm text-gray-600 mb-1">Câu trả lời của học sinh:</p>
+                          <p className="text-sm text-gray-600 mb-1">Câu trả lời của sinh viên:</p>
                           {answer.questionType === '2A' && Array.isArray(answer.selectedAnswer) ? (
                             <div className="space-y-1">
                               {answer.selectedAnswer.map((ans: string, idx: number) => (
@@ -644,7 +644,7 @@ function TestResultContent() {
                                   <textarea
                                     rows={3}
                                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    placeholder="Nhận xét của giáo viên..."
+                                    placeholder="Nhận xét của giảng viên..."
                                     defaultValue={answer.teacherComment || ''}
                                     onChange={(e) => {
                                       setEditingGrades(prev => ({

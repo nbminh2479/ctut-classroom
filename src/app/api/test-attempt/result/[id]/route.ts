@@ -29,17 +29,17 @@ export async function GET(
     const db = await connectDB()
     const attemptsCollection = db.collection('testAttempt')
     const testsCollection = db.collection('test')
-    
+
     // Lấy thông tin user để kiểm tra role
     const usersCollection = db.collection('users')
     const currentUser = await usersCollection.findOne({ _id: new ObjectId(userId) })
-    
+
     // Lấy thông tin bài làm
     let attemptQuery: any = {
       _id: new ObjectId(attemptId)
     }
-    
-    // Chỉ học sinh mới bị giới hạn xem kết quả của chính mình
+
+    // Chỉ sinh viên mới bị giới hạn xem kết quả của chính mình
     if (currentUser?.role === 'student') {
       attemptQuery.$or = [
         { registeredUserId: userId },
@@ -58,16 +58,16 @@ export async function GET(
 
     // *** XỬ LÝ: Lấy attempt data từ field attempts ***
     let attempt: any
-    
+
     if (attemptDoc.attempts && typeof attemptDoc.attempts === 'object') {
       // Document có field attempts
       const attemptEntries = Object.entries(attemptDoc.attempts)
-      
+
       if (attemptNumber) {
         // Lấy attempt cụ thể theo attemptNumber
         const attemptKey = (parseInt(attemptNumber) - 1).toString() // attempts indexed from 0
         attempt = attemptDoc.attempts[attemptKey]
-        
+
         if (!attempt) {
           return NextResponse.json(
             { message: `Không tìm thấy lần làm bài thứ ${attemptNumber}` },
@@ -78,7 +78,7 @@ export async function GET(
         // Không có attemptNumber - lấy attempt mới nhất (attemptCount cao nhất)
         let latestAttempt: any = null
         let latestAttemptNumber = 0
-        
+
         for (const [index, attemptData] of attemptEntries) {
           const attemptCount = (attemptData as any).attemptCount || parseInt(index) + 1
           if (attemptCount > latestAttemptNumber) {
@@ -86,10 +86,10 @@ export async function GET(
             latestAttempt = attemptData
           }
         }
-        
+
         attempt = latestAttempt
       }
-      
+
       // Merge với thông tin document gốc
       attempt = {
         ...attempt,
@@ -129,16 +129,16 @@ export async function GET(
     }
 
     // Tính thời gian làm bài
-    const timeTaken = attempt.submitTime && attempt.startTime 
+    const timeTaken = attempt.submitTime && attempt.startTime
       ? Math.floor((new Date(attempt.submitTime).getTime() - new Date(attempt.startTime).getTime()) / 1000)
       : 0
 
     // Chuyển đổi answers từ object sang array format nếu cần
     let answersArray = []
-    
+
     // *** QUAN TRỌNG: Sử dụng shuffledQuestions để map đúng questionId ***
     const questionsSource = attempt.shuffledQuestions || test.questions || []
-    
+
     if (attempt.answers) {
       if (Array.isArray(attempt.answers)) {
         answersArray = attempt.answers
@@ -157,14 +157,14 @@ export async function GET(
 
     // *** SỬ DỤNG SHUFFLED QUESTIONS TỪ ATTEMPT (nếu có) ***
     let questionsToShow = []
-    
+
     if (attempt.shuffledQuestions && Array.isArray(attempt.shuffledQuestions)) {
       // Có shuffledQuestions - dùng câu hỏi đã random
       questionsToShow = attempt.shuffledQuestions
     } else {
       // Không có shuffledQuestions - fallback về cách cũ
       const answeredQuestionIds = answersArray.length > 0 ? answersArray.map((answer: any) => answer.questionId) : []
-      questionsToShow = test.questions ? test.questions.filter((question: any) => 
+      questionsToShow = test.questions ? test.questions.filter((question: any) =>
         answeredQuestionIds.includes(question._id.toString())
       ) : []
     }
@@ -199,7 +199,7 @@ export async function GET(
 
     // *** LẤY TẤT CẢ ATTEMPTS CỦA SINH VIÊN CHO BÀI TEST NÀY ***
     let attemptHistory: any[] = []
-    
+
     if (attemptDoc.attempts && typeof attemptDoc.attempts === 'object') {
       // Document có field attempts - expand tất cả attempts
       const attemptEntries = Object.entries(attemptDoc.attempts)

@@ -11,7 +11,7 @@ export async function DELETE(
 
     if (!classroomId || !studentId) {
       return NextResponse.json(
-        { success: false, message: 'Thiếu thông tin lớp học hoặc học sinh' },
+        { success: false, message: 'Thiếu thông tin lớp học hoặc sinh viên' },
         { status: 400 }
       )
     }
@@ -31,7 +31,7 @@ export async function DELETE(
 
     if (!user) {
       return NextResponse.json(
-        { success: false, message: 'Không tìm thấy học sinh' },
+        { success: false, message: 'Không tìm thấy sinh viên' },
         { status: 404 }
       )
     }
@@ -48,7 +48,7 @@ export async function DELETE(
     // Remove student from classroom
     await classrooms.updateOne(
       { _id: new ObjectId(classroomId) },
-      { 
+      {
         $pull: { students: user._id.toString() } as any,
         $set: { updatedAt: new Date().toISOString() }
       }
@@ -56,7 +56,7 @@ export async function DELETE(
 
     return NextResponse.json({
       success: true,
-      message: 'Học sinh đã rời khỏi lớp học thành công'
+      message: 'Sinh viên đã rời khỏi lớp học thành công'
     })
   } catch (error) {
     console.error('Error removing student from classroom:', error)

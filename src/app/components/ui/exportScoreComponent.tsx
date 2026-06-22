@@ -38,7 +38,7 @@ interface Props {
 export default function ExportScoreComponent({ testId, teacherId, testTitle, onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [exportData, setExportData] = useState<ExportData | null>(null)
-  
+
   const [modal, setModal] = useState<{
     isOpen: boolean
     type: 'success' | 'error' | 'warning' | 'info' | 'confirm'
@@ -59,9 +59,9 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
     try {
       console.log('Fetching export data for:', { testId, teacherId })
       const response = await fetch(`/api/teacher/tests/${testId}/export?teacherId=${teacherId}`)
-      
+
       console.log('Export API response status:', response.status)
-      
+
       if (response.ok) {
         const data = await response.json()
         console.log('Export data received:', data)
@@ -111,7 +111,7 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
         [''],
         ['DANH SÁCH ĐIỂM'],
         [''],
-        ['Tổng số học sinh đã làm bài:', `${new Set(data.students.map((s: ExportDataItem) => s.studentId)).size} (không bao gồm giáo viên)`],
+        ['Tổng số sinh viên đã làm bài:', `${new Set(data.students.map((s: ExportDataItem) => s.studentId)).size} (không bao gồm giảng viên)`],
         ['Tổng số lượt làm bài:', `${data.students.length}`]
       ]
 
@@ -121,8 +121,8 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
       // Sheet 2: Điểm chi tiết - hiển thị tất cả lần làm bài
       const headers = [
         'STT',
-        'Tên học sinh',
-        'ID học sinh',
+        'Tên sinh viên',
+        'ID sinh viên',
         'Lần làm',
         'Điểm số (0-10)',
         'Thời gian bắt đầu',
@@ -138,8 +138,8 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
         student.score,
         new Date(student.startTime).toLocaleString('vi-VN'),
         student.endTime ? new Date(student.endTime).toLocaleString('vi-VN') : 'Chưa hoàn thành',
-        student.status === 'completed' ? 'Hoàn thành' : 
-        student.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'
+        student.status === 'completed' ? 'Hoàn thành' :
+          student.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'
       ])
 
       const scoresData = [headers, ...rows]
@@ -148,8 +148,8 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
       // Set column widths
       const columnWidths = [
         { wch: 5 },   // STT
-        { wch: 25 },  // Tên học sinh
-        { wch: 15 },  // ID học sinh
+        { wch: 25 },  // Tên sinh viên
+        { wch: 15 },  // ID sinh viên
         { wch: 10 },  // Lần làm
         { wch: 15 },  // Điểm số
         { wch: 20 },  // Thời gian bắt đầu
@@ -195,42 +195,42 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
         new TableRow({
           children: [
             new TableCell({
-              children: [new Paragraph({ 
+              children: [new Paragraph({
                 children: [new TextRun({ text: "STT", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
               width: { size: 800, type: WidthType.DXA }
             }),
             new TableCell({
-              children: [new Paragraph({ 
-                children: [new TextRun({ text: "Tên học sinh", bold: true })],
+              children: [new Paragraph({
+                children: [new TextRun({ text: "Tên sinh viên", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
               width: { size: 3000, type: WidthType.DXA }
             }),
             new TableCell({
-              children: [new Paragraph({ 
-                children: [new TextRun({ text: "ID học sinh", bold: true })],
+              children: [new Paragraph({
+                children: [new TextRun({ text: "ID sinh viên", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
               width: { size: 1500, type: WidthType.DXA }
             }),
             new TableCell({
-              children: [new Paragraph({ 
+              children: [new Paragraph({
                 children: [new TextRun({ text: "Lần làm", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
               width: { size: 1000, type: WidthType.DXA }
             }),
             new TableCell({
-              children: [new Paragraph({ 
+              children: [new Paragraph({
                 children: [new TextRun({ text: "Điểm số", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
               width: { size: 1200, type: WidthType.DXA }
             }),
             new TableCell({
-              children: [new Paragraph({ 
+              children: [new Paragraph({
                 children: [new TextRun({ text: "Trạng thái", bold: true })],
                 alignment: AlignmentType.CENTER
               })],
@@ -239,44 +239,44 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
           ],
         }),
         // Data rows
-        ...data.students.map((student: ExportDataItem) => 
+        ...data.students.map((student: ExportDataItem) =>
           new TableRow({
             children: [
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(student.stt.toString())],
                   alignment: AlignmentType.CENTER
                 })],
               }),
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(student.studentName)],
                   alignment: AlignmentType.LEFT
                 })],
               }),
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(student.studentId)],
                   alignment: AlignmentType.CENTER
                 })],
               }),
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(student.attemptNumber.toString())],
                   alignment: AlignmentType.CENTER
                 })],
               }),
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(student.score.toString())],
                   alignment: AlignmentType.CENTER
                 })],
               }),
               new TableCell({
-                children: [new Paragraph({ 
+                children: [new Paragraph({
                   children: [new TextRun(
-                    student.status === 'completed' ? 'Hoàn thành' : 
-                    student.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'
+                    student.status === 'completed' ? 'Hoàn thành' :
+                      student.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'
                   )],
                   alignment: AlignmentType.CENTER
                 })],
@@ -292,7 +292,7 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
           children: [
             // Title
             new Paragraph({
-              children: [new TextRun({ 
+              children: [new TextRun({
                 text: "BẢNG ĐIỂM BÀI KIỂM TRA",
                 bold: true,
                 size: 32
@@ -300,35 +300,35 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
               alignment: AlignmentType.CENTER,
               spacing: { after: 400 }
             }),
-            
+
             // Test info
             new Paragraph({
-              children: [new TextRun({ 
+              children: [new TextRun({
                 text: `Tên bài kiểm tra: ${data.test.title}`,
                 size: 24
               })],
               spacing: { after: 200 }
             }),
-            
+
             new Paragraph({
-              children: [new TextRun({ 
+              children: [new TextRun({
                 text: `Số câu hỏi: ${data.test.totalQuestions} | Thời gian: ${data.test.duration} phút`,
                 size: 24
               })],
               spacing: { after: 200 }
             }),
-            
+
             new Paragraph({
-              children: [new TextRun({ 
+              children: [new TextRun({
                 text: `Ngày tạo: ${new Date(data.test.createdAt).toLocaleString('vi-VN')}`,
                 size: 24
               })],
               spacing: { after: 200 }
             }),
-            
+
             new Paragraph({
-              children: [new TextRun({ 
-                text: `Tổng số học sinh đã làm bài: ${data.students.length} (không bao gồm giáo viên)`,
+              children: [new TextRun({
+                text: `Tổng số sinh viên đã làm bài: ${data.students.length} (không bao gồm giảng viên)`,
                 size: 24
               })],
               spacing: { after: 400 }
@@ -442,7 +442,7 @@ export default function ExportScoreComponent({ testId, teacherId, testTitle, onC
         <div className="mt-6 p-4 bg-gray-50 rounded-lg">
           <h4 className="font-medium text-gray-800 mb-2">Thông tin xuất khẩu:</h4>
           <div className="text-sm text-gray-600 space-y-1">
-            <p>• Tổng số học sinh đã làm bài: {exportData.students.length} (không bao gồm giáo viên)</p>
+            <p>• Tổng số sinh viên đã làm bài: {exportData.students.length} (không bao gồm giảng viên)</p>
             <p>• Bài kiểm tra: {exportData.test.title}</p>
             <p>• Số câu hỏi: {exportData.test.totalQuestions}</p>
           </div>

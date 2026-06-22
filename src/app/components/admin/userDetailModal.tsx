@@ -345,8 +345,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
   const getRoleDisplay = (role: string) => {
     switch (role) {
-      case 'teacher': return 'Giáo viên'
-      case 'student': return 'Học sinh'
+      case 'teacher': return 'Giảng viên'
+      case 'student': return 'Sinh viên'
       case 'admin': return 'Quản trị viên'
       default: return role
     }
@@ -419,8 +419,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
               <button
                 onClick={() => setActiveTab('info')}
                 className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'info'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
               >
                 <div className="flex items-center gap-2">
@@ -434,8 +434,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                   <button
                     onClick={() => setActiveTab('question-sets')}
                     className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'question-sets'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
                       }`}
                   >
                     <div className="flex items-center gap-2">
@@ -446,8 +446,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                   <button
                     onClick={() => setActiveTab('tests')}
                     className={`px-6 py-3 text-sm font-medium border-b-2 transition ${activeTab === 'tests'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
                       }`}
                   >
                     <div className="flex items-center gap-2">
@@ -486,8 +486,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                     <button
                       onClick={() => handleToggleLock(selectedQuestionSetDetail._id, selectedQuestionSetDetail.isLocked)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedQuestionSetDetail.isLocked
-                          ? 'bg-red-500 hover:bg-red-600 text-white'
-                          : 'bg-orange-500 hover:bg-orange-600 text-white'
+                        ? 'bg-red-500 hover:bg-red-600 text-white'
+                        : 'bg-orange-500 hover:bg-orange-600 text-white'
                         }`}
                       title={selectedQuestionSetDetail.isLocked ? "Mở khóa bộ câu hỏi" : "Khóa bộ câu hỏi"}
                     >
@@ -541,8 +541,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                       <div>
                         <span className="font-medium text-gray-600">Khóa:</span>
                         <span className={`ml-2 px-2 py-1 rounded text-xs ${selectedQuestionSetDetail.isLocked
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-orange-100 text-orange-800'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-orange-100 text-orange-800'
                           }`}>
                           {selectedQuestionSetDetail.isLocked ? 'Đã khóa' : 'Mở khóa'}
                         </span>
@@ -609,8 +609,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                           <div
                                             key={ansIndex}
                                             className={`p-3 rounded-lg text-sm border ${isCorrect
-                                                ? 'bg-green-50 text-green-800 border-green-200'
-                                                : 'bg-gray-50 text-gray-700 border-gray-200'
+                                              ? 'bg-green-50 text-green-800 border-green-200'
+                                              : 'bg-gray-50 text-gray-700 border-gray-200'
                                               }`}
                                           >
                                             <div className="flex items-center justify-between">
@@ -668,8 +668,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                         key={page}
                                         onClick={() => setCurrentQuestionPage(page)}
                                         className={`px-3 py-2 text-sm rounded-lg ${page === currentQuestionPage
-                                            ? 'bg-blue-600 text-white'
-                                            : 'border hover:bg-gray-50'
+                                          ? 'bg-blue-600 text-white'
+                                          : 'border hover:bg-gray-50'
                                           }`}
                                       >
                                         {page}
@@ -747,8 +747,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 <button
                   onClick={() => setTestModalActiveTab('info')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'info'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
                   <div className="flex items-center gap-2">
@@ -759,18 +759,18 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 <button
                   onClick={() => setTestModalActiveTab('students')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'students'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
-                  title="Danh sách học sinh đã làm bài (không bao gồm giáo viên ra đề)"
+                  title="Danh sách sinh viên đã làm bài (không bao gồm giảng viên ra đề)"
                 >
-                  Học sinh ({selectedTestDetail.stats.totalStudents})
+                  Sinh viên ({selectedTestDetail.stats.totalStudents})
                 </button>
                 <button
                   onClick={() => setTestModalActiveTab('violations')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition ${testModalActiveTab === 'violations'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
                   <div className="flex items-center gap-2">
@@ -800,8 +800,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             <MdPeople className="text-blue-600" size={24} />
                             <div>
                               <div className="text-2xl font-bold text-blue-600">{selectedTestDetail.stats.totalStudents}</div>
-                              <div className="text-sm text-gray-600">Học sinh làm bài</div>
-                              <div className="text-xs text-gray-500">(Không bao gồm giáo viên)</div>
+                              <div className="text-sm text-gray-600">Sinh viên làm bài</div>
+                              <div className="text-xs text-gray-500">(Không bao gồm giảng viên)</div>
                             </div>
                           </div>
                         </div>
@@ -898,12 +898,12 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
 
                   {testModalActiveTab === 'students' && (
                     <div className="space-y-4">
-                      <h3 className="text-lg font-semibold">Danh sách học sinh ({selectedTestDetail.stats.totalStudents})</h3>
+                      <h3 className="text-lg font-semibold">Danh sách sinh viên ({selectedTestDetail.stats.totalStudents})</h3>
 
                       {selectedTestDetail.attempts.length === 0 ? (
                         <div className="text-center py-12 text-gray-500">
                           <MdPeople size={48} className="mx-auto mb-4 text-gray-300" />
-                          <p>Chưa có học sinh nào làm bài</p>
+                          <p>Chưa có sinh viên nào làm bài</p>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -920,8 +920,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                 </div>
                                 <div className="text-right">
                                   <div className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${attempt.status === 'completed' ? 'bg-green-100 text-green-800' :
-                                      attempt.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                                        'bg-red-100 text-red-800'
+                                    attempt.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
+                                      'bg-red-100 text-red-800'
                                     }`}>
                                     {attempt.status === 'completed' ? 'Đã hoàn thành' :
                                       attempt.status === 'in-progress' ? 'Đang làm bài' : 'Hết thời gian'}
@@ -964,7 +964,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                             <div className="text-center py-12 text-gray-500">
                               <MdCheckCircle size={48} className="mx-auto mb-4 text-green-300" />
                               <p>Không có vi phạm nào được ghi nhận</p>
-                              <p className="text-sm mt-2">Tất cả học sinh đều tuân thủ quy định làm bài</p>
+                              <p className="text-sm mt-2">Tất cả sinh viên đều tuân thủ quy định làm bài</p>
                             </div>
                           )
                         }
@@ -994,9 +994,9 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                     <ul className="text-sm text-red-700 space-y-1">
                                       {attempt.violations.map((violation: any, idx: number) => {
                                         const rawType = typeof violation === 'string' ? violation : violation.type || 'Vi phạm không xác định';
-                                        const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' : 
-                                                               rawType === 'SCREENSHOT' ? 'Chụp màn hình' : 
-                                                               rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
+                                        const translatedType = rawType === 'TAB_SWITCH' ? 'Chuyển tab/cửa sổ' :
+                                          rawType === 'SCREENSHOT' ? 'Chụp màn hình' :
+                                            rawType === 'BROWSER_CLOSE' ? 'Tắt trình duyệt/Tải lại trang' : rawType;
                                         return (
                                           <li key={idx} className="flex items-start gap-2">
                                             <span className="text-red-500">•</span>
@@ -1006,7 +1006,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                                       })}
                                     </ul>
                                   </div>
-                                  
+
                                 )}
                               </div>
                             ))}
@@ -1148,7 +1148,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
       return (
         <div className="text-center py-12 text-gray-500">
           <MdQuiz size={48} className="mx-auto mb-4 text-gray-300" />
-          <p>Chức năng này chỉ dành cho giáo viên</p>
+          <p>Chức năng này chỉ dành cho giảng viên</p>
         </div>
       )
     }
@@ -1306,8 +1306,8 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
                 <button
                   onClick={() => handleToggleLock(questionSet.id, questionSet.isLocked)}
                   className={`px-4 py-2 rounded-lg transition font-medium text-sm ${questionSet.isLocked
-                      ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                      : 'bg-green-100 text-green-700 hover:bg-green-200'
+                    ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                    : 'bg-green-100 text-green-700 hover:bg-green-200'
                     }`}
                   title={questionSet.isLocked ? 'Mở khóa' : 'Khóa'}
                 >
@@ -1332,7 +1332,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
           <div className="text-center py-12 text-gray-500">
             <MdQuiz size={48} className="mx-auto mb-4 text-gray-300" />
             <p className="text-lg mb-2">Chưa có bộ câu hỏi nào</p>
-            <p className="text-sm">Giáo viên này chưa tạo bộ câu hỏi nào</p>
+            <p className="text-sm">Giảng viên này chưa tạo bộ câu hỏi nào</p>
           </div>
         )}
       </div>
@@ -1344,7 +1344,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
       return (
         <div className="text-center py-12 text-gray-500">
           <MdAssignment size={48} className="mx-auto mb-4 text-gray-300" />
-          <p>Chức năng này chỉ dành cho giáo viên</p>
+          <p>Chức năng này chỉ dành cho giảng viên</p>
         </div>
       )
     }
@@ -1534,7 +1534,7 @@ export default function UserDetailModal({ user, isOpen, onClose }: Props) {
           <div className="text-center py-12 text-gray-500">
             <MdAssignment size={48} className="mx-auto mb-4 text-gray-300" />
             <p className="text-lg mb-2">Chưa có bài kiểm tra nào</p>
-            <p className="text-sm">Giáo viên này chưa tạo bài kiểm tra nào</p>
+            <p className="text-sm">Giảng viên này chưa tạo bài kiểm tra nào</p>
           </div>
         )}
       </div>

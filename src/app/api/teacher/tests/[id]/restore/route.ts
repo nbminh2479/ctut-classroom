@@ -27,16 +27,16 @@ export async function POST(
 
     const { id } = await params
     console.log('Restoring test with ID:', id)
-    
+
     if (!ObjectId.isValid(id)) {
       return NextResponse.json({ message: 'Invalid test ID' }, { status: 400 })
     }
 
     const db = await connectDB()
-    
-    // Kiểm tra test có phải của giáo viên này không
+
+    // Kiểm tra test có phải của giảng viên này không
     const test = await db.collection('test').findOne({ _id: new ObjectId(id) })
-    
+
     if (!test) {
       return NextResponse.json({ message: 'Test not found' }, { status: 404 })
     }
@@ -44,11 +44,11 @@ export async function POST(
     if (test.createdBy !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only restore your own tests' }, { status: 403 })
     }
-    
+
     // Khôi phục bài kiểm tra bị ẩn
     const result = await db.collection('test').updateOne(
       { _id: new ObjectId(id) },
-      { 
+      {
         $unset: {
           isHidden: "",
           hiddenAt: ""
@@ -64,7 +64,7 @@ export async function POST(
     }
 
     console.log('Test restored successfully')
-    return NextResponse.json({ 
+    return NextResponse.json({
       message: 'Test restored successfully',
       type: 'restored'
     })
