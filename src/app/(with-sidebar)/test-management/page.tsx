@@ -291,14 +291,15 @@ function Page() {
   }
 
   const checkIfTestNeedsGrading = (test: TestConfig): boolean => {
-    // Kiểm tra xem test có câu tự luận không và đã kết thúc chưa
-    const now = new Date()
-    const endDate = test.endDate ? new Date(test.endDate) : null
-    const isExpired = endDate && now > endDate
+    // Nếu không có hạn kết thúc -> luôn hiển thị nút chấm bài
+    if (!test.endDate) return true;
 
-    // Giả định: nếu có questions trong test config, kiểm tra type
-    // Nếu không có, phải fetch từ API hoặc dựa vào flag hasWritingQuestions
-    return Boolean(isExpired) // Chuyển về boolean rõ ràng
+    // Kiểm tra xem test đã kết thúc chưa
+    const now = new Date()
+    const endDate = new Date(test.endDate)
+    const isExpired = now > endDate
+
+    return isExpired
   }
 
   const getTestStatus = (test: TestConfig) => {

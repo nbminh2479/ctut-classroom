@@ -27,6 +27,10 @@ export function cleanupExamSecurityState() {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => { })
     }
+
+    // 6. Remove any file picker overlay
+    const overlay = document.getElementById('exam-file-picker-overlay')
+    if (overlay) overlay.remove()
   } catch (err) {
     console.error('Error cleaning up exam security state:', err)
   }
@@ -417,8 +421,10 @@ export default function ExamSecurityMonitor({
     const handleFocus = () => {
       console.log(' Window regained focus')
 
-      // Clear file dialog flag
+      // Clear file dialog flag and hide overlay
       isFileDialogOpenRef.current = false
+      const overlay = document.getElementById('exam-file-picker-overlay')
+      if (overlay) overlay.remove()
 
       // Clear blur timeout nếu focus về nhanh (không phải real tab switch)
       if (blurTimeoutRef.current) {
@@ -441,11 +447,44 @@ export default function ExamSecurityMonitor({
         console.log(' File input clicked - marking file dialog as open')
         isFileDialogOpenRef.current = true
 
+        // SHOW SECURITY OVERLAY
+        let overlay = document.getElementById('exam-file-picker-overlay')
+        if (!overlay) {
+          overlay = document.createElement('div')
+          overlay.id = 'exam-file-picker-overlay'
+          overlay.style.position = 'fixed'
+          overlay.style.top = '0'
+          overlay.style.left = '0'
+          overlay.style.width = '100vw'
+          overlay.style.height = '100vh'
+          overlay.style.backgroundColor = 'rgba(255, 255, 255, 0.95)'
+          overlay.style.backdropFilter = 'blur(10px)'
+          overlay.style.zIndex = '999999'
+          overlay.style.display = 'flex'
+          overlay.style.flexDirection = 'column'
+          overlay.style.alignItems = 'center'
+          overlay.style.justifyContent = 'center'
+          overlay.innerHTML = `
+            <div style="width: 80px; height: 80px; background-color: #E0E7FF; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 24px;">
+              <svg style="width: 40px; height: 40px; color: #4F46E5;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+            </div>
+            <h2 style="font-size: 24px; font-weight: bold; color: #1F2937; margin-bottom: 12px; font-family: sans-serif;">Đang chọn file nộp bài</h2>
+            <p style="color: #4B5563; font-size: 16px; font-family: sans-serif; text-align: center; max-width: 400px;">
+              Nội dung bài thi tạm thời bị ẩn để bảo mật trong quá trình bạn chọn file.
+            </p>
+          `
+          document.body.appendChild(overlay)
+        }
+
         // Reset flag after 30 seconds (in case dialog is closed without selection)
         setTimeout(() => {
           if (isFileDialogOpenRef.current) {
             console.log(' File dialog timeout - resetting flag')
             isFileDialogOpenRef.current = false
+            const ov = document.getElementById('exam-file-picker-overlay')
+            if (ov) ov.remove()
           }
         }, 30000)
       }
@@ -456,6 +495,8 @@ export default function ExamSecurityMonitor({
       if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'file') {
         console.log(' File selected or dialog closed - clearing flag')
         isFileDialogOpenRef.current = false
+        const overlay = document.getElementById('exam-file-picker-overlay')
+        if (overlay) overlay.remove()
       }
     }
 

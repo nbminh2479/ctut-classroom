@@ -42,6 +42,7 @@ interface Test {
   startDate: string | null
   endDate: string | null
   createdAt: string
+  showResults?: boolean
   attempts: TestAttempt[]
 }
 
@@ -209,15 +210,27 @@ export default function StudentTestsTab({ tests, loading }: StudentTestsTabProps
   }
 
   // Tính toán thống kê
-  const completedTestsCount = completedTests.length
-  const totalScore = completedTests.reduce((sum, test) => {
-    // Lấy attempt mới nhất có điểm
+  const validTestsForStats = completedTests.filter(test => {
+    // Không thống kê nếu giảng viên không cho hiển thị điểm
+    if (test.showResults === false) return false;
+
+    // Chỉ thống kê những bài có ít nhất 1 lần làm bài đã được chấm điểm hợp lệ
+    const validAttempts = test.attempts.filter(a => 
+      a.score !== null && (!a.hasEssayQuestions || a.scoresPublished)
+    );
+    
+    return validAttempts.length > 0;
+  });
+
+  const completedTestsCount = validTestsForStats.length;
+  const totalScore = validTestsForStats.reduce((sum, test) => {
+    // Lấy attempt mới nhất có điểm hợp lệ
     const latestAttempt = test.attempts
       .filter(a => a.score !== null && (!a.hasEssayQuestions || a.scoresPublished))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
-    return sum + (latestAttempt?.score || 0)
-  }, 0)
-  const averageScore = completedTestsCount > 0 ? totalScore / completedTestsCount : 0
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+    return sum + (latestAttempt?.score || 0);
+  }, 0);
+  const averageScore = completedTestsCount > 0 ? totalScore / completedTestsCount : 0;
 
   return (
     <div className="space-y-6">

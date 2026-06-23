@@ -65,6 +65,7 @@ export async function GET(
           passScore: test.passScore || 0,
           allowReview: test.allowReview !== undefined ? test.allowReview : true,
           allowRetake: test.allowRetake !== undefined ? test.allowRetake : true,
+          showResults: test.showResults !== undefined ? test.showResults : true,
           maxAttempts: test.maxAttempts || -1,
           isActive: test.isActive !== undefined ? test.isActive : true,
           startDate: test.startDate || null,

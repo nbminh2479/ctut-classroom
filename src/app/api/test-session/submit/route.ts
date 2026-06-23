@@ -305,7 +305,10 @@ export async function POST(request: NextRequest) {
       const questionType = (question.type || '1A').toUpperCase()
 
       // Lấy điểm gốc của câu hỏi
-      const questionPoints = question.points !== undefined ? question.points : defaultPointsPerQuestion
+      let rawPoints = question.points;
+      if (typeof rawPoints === 'string' && rawPoints.trim() === '') rawPoints = undefined;
+      const parsedPoints = Number(rawPoints !== undefined && rawPoints !== null ? rawPoints : defaultPointsPerQuestion);
+      const questionPoints = isNaN(parsedPoints) ? defaultPointsPerQuestion : parsedPoints;
       maxRawScore += questionPoints
 
       console.log(`\n📝 Question ${index} (Type: ${questionType}, Points: ${questionPoints}):`)

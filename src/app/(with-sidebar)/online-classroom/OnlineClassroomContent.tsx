@@ -26,6 +26,7 @@ import {
   Trash2,
   UserPlus,
   Copy,
+  Check,
   Calendar,
   AlertTriangle,
   Search,
@@ -171,6 +172,7 @@ export default function OnlineClassroomContent() {
   const [importMode, setImportMode] = useState<'single' | 'excel'>('single')
   const [excelFile, setExcelFile] = useState<File | null>(null)
   const [isUploadingExcel, setIsUploadingExcel] = useState(false)
+  const [copiedClassCode, setCopiedClassCode] = useState(false)
   const [showEditLessonModal, setShowEditLessonModal] = useState(false)
   const [showDeleteLessonModal, setShowDeleteLessonModal] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
@@ -2021,8 +2023,8 @@ export default function OnlineClassroomContent() {
                                         <MdFileDownload size={16} />
                                       </button>
 
-                                      {/* Chỉ hiển thị nút chấm điểm khi bài kiểm tra đã đóng */}
-                                      {status.status === 'expired' && (
+                                      {/* Hiển thị nút chấm điểm khi bài kiểm tra đã đóng hoặc không có hạn kết thúc */}
+                                      {(status.status === 'expired' || !test.endDate) && (
                                         <button
                                           onClick={() => handleGradeTest(test)}
                                           className="text-orange-600 hover:text-orange-800 p-1.5 rounded hover:bg-orange-50 transition"
@@ -2086,12 +2088,16 @@ export default function OnlineClassroomContent() {
                             <span className="sm:hidden">Thêm</span>
                           </button>
                           <button
-                            onClick={() => navigator.clipboard.writeText(selectedClassroom.classCode)}
-                            className="bg-gray-100 text-gray-700 px-3 sm:px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                            onClick={() => {
+                              navigator.clipboard.writeText(selectedClassroom.classCode)
+                              setCopiedClassCode(true)
+                              setTimeout(() => setCopiedClassCode(false), 2000)
+                            }}
+                            className={`${copiedClassCode ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'} px-3 sm:px-4 py-2 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm sm:text-base`}
                           >
-                            <Copy className="w-4 h-4" />
-                            <span className="hidden sm:inline">Sao chép mã lớp</span>
-                            <span className="sm:hidden">Sao chép</span>
+                            {copiedClassCode ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                            <span className="hidden sm:inline">{copiedClassCode ? 'Đã sao chép' : 'Sao chép mã lớp'}</span>
+                            <span className="sm:hidden">{copiedClassCode ? 'Đã chép' : 'Sao chép'}</span>
                           </button>
                         </div>
                       </div>
@@ -2103,10 +2109,15 @@ export default function OnlineClassroomContent() {
                             {selectedClassroom.classCode}
                           </code>
                           <button
-                            onClick={() => navigator.clipboard.writeText(selectedClassroom.classCode)}
-                            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors text-sm"
+                            onClick={() => {
+                              navigator.clipboard.writeText(selectedClassroom.classCode)
+                              setCopiedClassCode(true)
+                              setTimeout(() => setCopiedClassCode(false), 2000)
+                            }}
+                            className={`${copiedClassCode ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'} text-white px-4 py-2 rounded transition-colors text-sm flex items-center gap-2`}
                           >
-                            Sao chép
+                            {copiedClassCode && <Check className="w-4 h-4" />}
+                            {copiedClassCode ? 'Đã sao chép' : 'Sao chép'}
                           </button>
                         </div>
                         <p className="text-sm text-blue-700 mt-2">
@@ -2483,7 +2494,7 @@ export default function OnlineClassroomContent() {
 
       {/* Edit Classroom Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 transition-all duration-300">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Chỉnh sửa thông tin lớp học</h3>
             <form onSubmit={(e) => {

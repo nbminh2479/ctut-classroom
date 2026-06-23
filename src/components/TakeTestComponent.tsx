@@ -102,6 +102,25 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
     message: ''
   })
 
+  const [isOffline, setIsOffline] = useState(false)
+
+  // Bắt sự kiện mất/có mạng
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false)
+    const handleOffline = () => setIsOffline(true)
+
+    // Set initial state
+    setIsOffline(!navigator.onLine)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
   const questions: Question[] = sessionData.shuffledQuestions || []
   const currentQuestion = questions[currentQuestionIndex]
   const totalQuestions = questions.length
@@ -1870,6 +1889,28 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
           onForceSubmit={handleForceSubmit}
           initialViolationCount={sessionData.violationCount || 0}
         />
+
+        {/* Offline Modal Overlay */}
+        {isOffline && (
+          <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-2xl animate-pulse">
+              <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg className="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <h2 className="text-2xl font-bold text-gray-800 mb-3">Mất kết nối mạng</h2>
+              <p className="text-gray-600 mb-6">
+                Vui lòng kiểm tra lại kết nối internet của bạn. Bạn không thể thao tác khi mất mạng để đảm bảo tính toàn vẹn của bài kiểm tra.
+              </p>
+              <div className="flex justify-center gap-2">
+                <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
