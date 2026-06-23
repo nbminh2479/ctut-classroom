@@ -295,14 +295,24 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
       const materialIds = materials.map((m: any) => m._id.toString())
       console.log(`[RAG] Searching ${materialIds.length} materials for query: "${enhancedQuery.substring(0, 50)}..."`)
 
-      const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 15)
+      const { chunks: relevantChunks } = await findSimilarChunks(enhancedQuery, materialIds, 20)
 
-      // Step 3: Build context from retrieved chunks using standard similarity threshold (0.55)
-      let context_text: string
-      let confidence: number
-      const MIN_SIMILARITY_THRESHOLD = 0.55
+      // Step 3: Build context from retrieved chunks
+      // Determine if query is a general summary request
+      const isGeneralQuery = /tóm tắt|nói về|nội dung chính|tổng quan|là gì|chủ đề gì|học về/i.test(enhancedQuery);
+      
+      let context_text: string;
+      let confidence: number;
+      
+      // Lower threshold significantly for general queries to pull more context
+      const MIN_SIMILARITY_THRESHOLD = isGeneralQuery ? 0.15 : 0.55;
 
-      const filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
+      let filteredChunks = relevantChunks.filter((chunk: any) => chunk.similarity >= MIN_SIMILARITY_THRESHOLD)
+
+      // Fallback: If it's a general query and still no chunks pass the threshold, just grab the top chunks to provide context
+      if (filteredChunks.length === 0 && isGeneralQuery && relevantChunks.length > 0) {
+        filteredChunks = relevantChunks.slice(0, 10);
+      }
 
       if (filteredChunks.length > 0) {
         context_text = filteredChunks
@@ -341,6 +351,7 @@ KHÁC BIỆT CỦA BẠN & CÁC NGUYÊN TẮC BẮT BUỘC:
 
 Nguyên tắc trả lời chung:
 - Ưu tiên thông tin từ các đoạn tài liệu bên dưới (RAG). Trích dẫn chính xác và nêu rõ nguồn tài liệu nào.
+- Nếu sinh viên yêu cầu tóm tắt, tổng quan hoặc hỏi "bài học này nói về cái gì", hãy sử dụng TẤT CẢ các đoạn tài liệu được cung cấp để tổng hợp thành một cái nhìn bao quát nhất về chủ đề chính của bài học.
 - Nếu tiếng Anh: dịch sang tiếng Việt, giữ thuật ngữ gốc trong ngoặc đơn, ví dụ: "Machine Learning (Học máy)".
 - Viết lại công thức toán học/khoa học rõ ràng (sử dụng LaTeX $ hoặc $$), giải thích từng thành phần và đưa ví dụ.
 

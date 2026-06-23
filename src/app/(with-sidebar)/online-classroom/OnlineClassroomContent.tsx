@@ -160,6 +160,13 @@ export default function OnlineClassroomContent() {
   })
 
   const [showEditModal, setShowEditModal] = useState(false)
+  const [editClassroomForm, setEditClassroomForm] = useState({
+    name: '',
+    subject: '',
+    description: '',
+    academicYear: '',
+    semester: ''
+  })
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showCreateClassroomModal, setShowCreateClassroomModal] = useState(false)
   const [showCreateLessonModal, setShowCreateLessonModal] = useState(false)
@@ -579,6 +586,57 @@ export default function OnlineClassroomContent() {
     })
     fetchAcademicPeriods()
     setShowCreateClassroomModal(true)
+  }
+
+  const handleOpenEditModal = () => {
+    if (selectedClassroom) {
+      setEditClassroomForm({
+        name: selectedClassroom.name || '',
+        subject: selectedClassroom.subject || '',
+        description: selectedClassroom.description || '',
+        academicYear: selectedClassroom.academicYear || '',
+        semester: selectedClassroom.semester || ''
+      })
+      fetchAcademicPeriods()
+      setShowEditModal(true)
+    }
+  }
+
+  const handleEditClassroomSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedClassroom) return
+
+    try {
+      const response = await fetch(`/api/classroom/${selectedClassroom._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editClassroomForm)
+      })
+
+      if (response.ok) {
+        setSuccessMessage('Chỉnh sửa thông tin lớp học thành công!')
+        setShowSuccessModal(true)
+        setShowEditModal(false)
+        fetchClassrooms()
+        setSelectedClassroom(prev => prev ? { ...prev, ...editClassroomForm } : prev)
+      } else {
+        const error = await response.json()
+        setModal({
+          isOpen: true,
+          type: 'error',
+          title: 'Lỗi',
+          message: error.message || 'Không thể cập nhật lớp học'
+        })
+      }
+    } catch (error) {
+      console.error('Error updating classroom:', error)
+      setModal({
+        isOpen: true,
+        type: 'error',
+        title: 'Lỗi',
+        message: 'Có lỗi xảy ra khi cập nhật lớp học'
+      })
+    }
   }
 
   const handleSubmitClassroom = async (e: React.FormEvent) => {
@@ -1701,7 +1759,7 @@ export default function OnlineClassroomContent() {
                         </div>
                       </div>
                       <button
-                        onClick={() => setShowEditModal(true)}
+                        onClick={() => handleOpenEditModal()}
                         className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors self-end sm:self-auto"
                         title="Chỉnh sửa lớp học"
                       >
@@ -2353,7 +2411,7 @@ export default function OnlineClassroomContent() {
                                 <p className="text-gray-900">{selectedClassroom.description || 'Chưa có mô tả'}</p>
                               </div>
                               <button
-                                onClick={() => setShowEditModal(true)}
+                                onClick={() => handleOpenEditModal()}
                                 className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
                               >
                                 <Edit3 className="w-4 h-4" />
@@ -2497,18 +2555,15 @@ export default function OnlineClassroomContent() {
         <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 transition-all duration-300">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Chỉnh sửa thông tin lớp học</h3>
-            <form onSubmit={(e) => {
-              e.preventDefault()
-              // Handle form submission
-              setShowEditModal(false)
-            }}>
+            <form onSubmit={handleEditClassroomSubmit}>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Tên lớp học</label>
                   <input
                     type="text"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    defaultValue={selectedClassroom?.name}
+                    value={editClassroomForm.name}
+                    onChange={(e) => setEditClassroomForm({ ...editClassroomForm, name: e.target.value })}
                     required
                   />
                 </div>
@@ -2517,7 +2572,8 @@ export default function OnlineClassroomContent() {
                   <input
                     type="text"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    defaultValue={selectedClassroom?.subject}
+                    value={editClassroomForm.subject}
+                    onChange={(e) => setEditClassroomForm({ ...editClassroomForm, subject: e.target.value })}
                     required
                   />
                 </div>
@@ -2526,9 +2582,69 @@ export default function OnlineClassroomContent() {
                   <textarea
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     rows={3}
-                    defaultValue={selectedClassroom?.description}
+                    value={editClassroomForm.description}
+                    onChange={(e) => setEditClassroomForm({ ...editClassroomForm, description: e.target.value })}
                   />
                 </div>
+
+                {/* Academic Year and Semester Selection */}
+                {loadingAcademicPeriods ? (
+                  <div className="text-center py-4">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="text-sm text-gray-500 mt-2">Đang tải năm học và học kỳ...</p>
+                  </div>
+                ) : academicPeriods.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Năm học</label>
+                      <select
+                        required
+                        value={editClassroomForm.academicYear}
+                        onChange={(e) => {
+                          const selectedYear = e.target.value
+                          const periodsForYear = academicPeriods.filter(p => p.academicYear === selectedYear)
+                          setEditClassroomForm(prev => ({
+                            ...prev,
+                            academicYear: selectedYear,
+                            semester: periodsForYear.length > 0 ? periodsForYear[0].semester : ''
+                          }))
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      >
+                        <option value="">Chọn năm học</option>
+                        {[...new Set(academicPeriods.map(p => p.academicYear))].map(year => (
+                          <option key={year} value={year}>{year}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Học kỳ</label>
+                      <select
+                        required
+                        value={editClassroomForm.semester}
+                        onChange={(e) => setEditClassroomForm({ ...editClassroomForm, semester: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        disabled={!editClassroomForm.academicYear}
+                      >
+                        <option value="">Chọn học kỳ</option>
+                        {academicPeriods
+                          .filter(p => p.academicYear === editClassroomForm.academicYear)
+                          .map(period => (
+                            <option key={`${period.academicYear}-${period.semester}`} value={period.semester}>
+                              {period.semester}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3">
+                    <p className="text-sm text-yellow-800">
+                      <strong>Chưa có năm học và học kỳ nào!</strong><br />
+                      Vui lòng liên hệ Admin để thêm.
+                    </p>
+                  </div>
+                )}
               </div>
               <div className="flex gap-3 mt-6">
                 <button

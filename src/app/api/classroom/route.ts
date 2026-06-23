@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
 
     if (includeStats) {
       const lessonsCollection = db.collection('lessons')
-      const testsCollection = db.collection('tests')
+      const testsCollection = db.collection('test')
 
       resultClassrooms = await Promise.all(resultClassrooms.map(async (classroom) => {
         try {

@@ -127,9 +127,9 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
                 Vui lòng truy cập hệ thống để làm bài kiểm tra đúng giờ quy định.
               </p>
               <div style="text-align: center; margin: 30px 0 10px 0;">
-                <a href="${process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'http://localhost:3000')}/take-test/${testId.toString()}" 
+                <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/online-classroom?classroomId=${classIdObj.toString()}" 
                    style="background-color: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 15px; display: inline-block;">
-                  Vào làm bài kiểm tra ngay
+                  Vào lớp học làm bài
                 </a>
               </div>
             </div>
