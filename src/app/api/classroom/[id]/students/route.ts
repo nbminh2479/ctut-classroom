@@ -129,6 +129,18 @@ export async function POST(
       }
     )
 
+    // Gửi email thông báo (chạy ngầm)
+    if (user.email) {
+      import('@/lib/enrollmentNotification').then(({ sendEnrollmentNotification }) => {
+        sendEnrollmentNotification({
+          classroomName: classroom.name || classroom.className || 'Lớp học',
+          classroomId: id,
+          existingUserEmails: [user.email],
+          newUserEmails: []
+        })
+      }).catch(err => console.error('Failed to send enrollment email:', err))
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Thêm sinh viên thành công'

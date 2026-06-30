@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, ObjectId } from 'mongodb'
-
-const uri = process.env.MONGODB_URI!
-const client = new MongoClient(uri)
+import { ObjectId } from 'mongodb'
+import { connectDB } from '@/lib/mongodb'
 
 export async function PUT(
   request: NextRequest,
@@ -20,8 +18,7 @@ export async function PUT(
       )
     }
 
-    await client.connect()
-    const db = client.db('ctut-exam')
+    const db = await connectDB()
     
     const result = await db.collection('announcements').updateOne(
       { 
@@ -55,8 +52,6 @@ export async function PUT(
       { success: false, message: 'Lỗi khi cập nhật thông báo' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }
 
@@ -66,8 +61,7 @@ export async function DELETE(
 ) {
   try {
     const { id, announcementId } = await params
-    await client.connect()
-    const db = client.db('CTUT-TEST')
+    const db = await connectDB()
     const announcements = db.collection('announcements')
 
     const result = await announcements.deleteOne({
@@ -92,7 +86,5 @@ export async function DELETE(
       { success: false, message: 'Lỗi khi xóa thông báo' },
       { status: 500 }
     )
-  } finally {
-    await client.close()
   }
 }

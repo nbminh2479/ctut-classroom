@@ -64,8 +64,18 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
       return;
     }
 
+    const validStudentObjectIds = studentIds
+      .map((s: any) => {
+        try {
+          return new ObjectId(typeof s === 'string' ? s : (s.studentId || s._id?.toString() || s))
+        } catch (e) {
+          return null
+        }
+      })
+      .filter(Boolean);
+
     const users = await db.collection('user')
-      .find({ _id: { $in: studentIds.map((id: string) => new ObjectId(id)) } })
+      .find({ _id: { $in: validStudentObjectIds } })
       .project({ email: 1, fullName: 1 })
       .toArray();
 
@@ -84,6 +94,17 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
           pass: process.env.EMAIL_PASS
         }
       });
+
+      let appUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!appUrl) {
+        if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+          appUrl = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+        } else if (process.env.VERCEL_URL) {
+          appUrl = `https://${process.env.VERCEL_URL}`;
+        } else {
+          appUrl = 'http://localhost:3000';
+        }
+      }
 
       const mailOptions = {
         from: `"CTUT Classroom" <${process.env.EMAIL_USER}>`,
@@ -127,7 +148,7 @@ Vui lòng chuẩn bị và làm bài thi đúng giờ tại trang Lịch thi ho�
                 Vui lòng truy cập hệ thống để làm bài kiểm tra đúng giờ quy định.
               </p>
               <div style="text-align: center; margin: 30px 0 10px 0;">
-                <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/online-classroom?classroomId=${classIdObj.toString()}" 
+                <a href="${appUrl}/online-classroom?classroomId=${classIdObj.toString()}" 
                    style="background-color: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 15px; display: inline-block;">
                   Vào lớp học làm bài
                 </a>
