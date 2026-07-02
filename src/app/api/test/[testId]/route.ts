@@ -245,6 +245,7 @@ export async function GET(
         answer: q.answer,
         correctAnswer: q.correctAnswer, // *** FIX: THÊM correctAnswer ĐỂ CHẤM ĐIỂM ĐƯỢC LẦN ĐẦU ***
         image: q.image,
+        imageMap: q.imageMap,
         level: q.level
       }))
     }

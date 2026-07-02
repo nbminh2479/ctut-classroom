@@ -253,6 +253,16 @@ export async function POST(
           return q // No images to convert
         }
 
+        let convertedQuestion = q.question
+        if (typeof convertedQuestion === 'string' && convertedQuestion.includes('[IMG:')) {
+          convertedQuestion = convertIdFormatToImgTag(convertedQuestion, q.imageMap)
+        }
+
+        let convertedQuestionText = q.questionText
+        if (typeof convertedQuestionText === 'string' && convertedQuestionText.includes('[IMG:')) {
+          convertedQuestionText = convertIdFormatToImgTag(convertedQuestionText, q.imageMap)
+        }
+
         const convertedAnswers = Array.isArray(q.answer)
           ? q.answer.map((ans: string) =>
             typeof ans === 'string' && ans.includes('[IMG:')
@@ -274,6 +284,8 @@ export async function POST(
 
         return {
           ...q,
+          question: convertedQuestion,
+          questionText: convertedQuestionText,
           answer: convertedAnswers,
           correctAnswer: convertedCorrectAnswer
         }

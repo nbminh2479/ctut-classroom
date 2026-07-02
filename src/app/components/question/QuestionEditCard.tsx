@@ -148,14 +148,14 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete, au
           {(() => {
             const rawQuestion = editedQuestion.questionText || editedQuestion.question || ''
             const imageMarkers = rawQuestion.match(/\[IMG:[^\]]+\]/g) || []
-            const textOnlyQuestion = rawQuestion.replace(/\[IMG:[^\]]+\]/g, '').trim()
+            const textOnlyQuestion = rawQuestion.replace(/\[IMG:[^\]]+\]/g, '')
 
             return (
               <>
                 <MathEditor
                   value={textOnlyQuestion}
                   onChange={(value) => {
-                    const newQuestion = value + (imageMarkers.length > 0 ? ' ' + imageMarkers.join(' ') : '')
+                    const newQuestion = value + imageMarkers.join('')
                     autoSave({
                       questionText: newQuestion,
                       question: newQuestion
@@ -184,7 +184,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete, au
                             <button
                               type="button"
                               onClick={() => {
-                                const updatedQuestion = rawQuestion.replace(marker, '').trim()
+                                const updatedQuestion = rawQuestion.replace(marker, '')
                                 autoSave({
                                   questionText: updatedQuestion,
                                   question: updatedQuestion
@@ -307,7 +307,7 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete, au
                   : answer
 
                 const hasImage = /<img[^>]*>/.test(renderedAnswer)
-                const textOnly = renderedAnswer.replace(/<img[^>]*>/g, '').trim()
+                const textOnly = renderedAnswer.replace(/<img[^>]*>/g, '')
 
                 // Check if this answer is correct
                 const correctAnswers = Array.isArray(editedQuestion.correctAnswer)

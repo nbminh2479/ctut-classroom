@@ -6,14 +6,23 @@ import GlassModal from '../app/components/common/GlassModal'
 import ExamSecurityMonitor from './ExamSecurityMonitor'
 
 // 🖼️ Utility function to render HTML content with images (GridFS + Base64 support) and formatting (superscript, subscript)
-const renderHTMLContent = (content: string) => {
+const renderHTMLContent = (content: string, imageMap?: Record<string, string>) => {
   if (!content) return null;
 
-  // If content contains HTML tags (img, sup, sub), use dangerouslySetInnerHTML for proper rendering
-  if (content.includes('<img') || content.includes('<sup>') || content.includes('<sub>')) {
-    // Process images for GridFS error handling
-    let processedContent = content;
+  let processedContent = content;
 
+  // Process [IMG:uuid] markers using imageMap
+  if (imageMap && Object.keys(imageMap).length > 0) {
+    const markerRegex = /\[IMG:([^\]]+)\]/g;
+    processedContent = processedContent.replace(markerRegex, (match, imageId) => {
+      const imageSrc = imageMap[imageId];
+      if (!imageSrc) return match;
+      return `<img src="${imageSrc}" alt="Embedded Image" data-image-id="${imageId}" class="rounded-lg border shadow-sm my-2" style="max-width:100%; max-height:200px; height:auto; display:block;" />`;
+    });
+  }
+
+  // If content contains HTML tags (img, sup, sub), use dangerouslySetInnerHTML for proper rendering
+  if (processedContent.includes('<img') || processedContent.includes('<sup>') || processedContent.includes('<sub>')) {
     // Add responsive classes to images
     processedContent = processedContent.replace(
       /<img([^>]*)>/gi,
@@ -35,7 +44,7 @@ const renderHTMLContent = (content: string) => {
   }
 
   // For plain text content, return as-is
-  return <span>{content}</span>;
+  return <span>{processedContent}</span>;
 };
 
 interface TakeTestProps {
@@ -58,6 +67,7 @@ interface Question {
   }>
   maxFileSize?: number // For WRITING questions (in MB)
   allowedFileTypes?: string[] // For WRITING questions
+  imageMap?: Record<string, string>
 }
 
 export default function TakeTestComponent({ testId, sessionData }: TakeTestProps) {
@@ -1620,7 +1630,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                     </h3>
                   </div>
                   <div className="text-gray-800 text-base leading-relaxed">
-                    {renderHTMLContent(currentQuestion.question)}
+                    {renderHTMLContent(currentQuestion.questionText || currentQuestion.question || '', currentQuestion.imageMap)}
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 bg-gradient-to-br from-white to-blue-50/30">
@@ -1688,7 +1698,7 @@ export default function TakeTestComponent({ testId, sessionData }: TakeTestProps
                         </h3>
                       </div>
                       <div className="text-sm sm:text-base text-gray-800 leading-relaxed">
-                        {renderHTMLContent(question.question)}
+                        {renderHTMLContent(question.questionText || question.question || '', question.imageMap)}
                       </div>
                     </div>
                     <div className="p-4 sm:p-5 bg-gradient-to-br from-white to-blue-50/30">
