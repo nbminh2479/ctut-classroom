@@ -216,9 +216,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
 
-    // Kiểm tra role phải là teacher
-    if (currentUser.role !== 'teacher') {
-      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    // Kiểm tra role phải là teacher hoặc admin
+    if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
+      return NextResponse.json({ message: 'Forbidden - Access denied' }, { status: 403 })
     }
 
     const contentType = request.headers.get('content-type') || ''

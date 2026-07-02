@@ -158,9 +158,9 @@ export async function DELETE(
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
 
-    // Kiểm tra role phải là teacher
-    if (currentUser.role !== 'teacher') {
-      return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
+    // Kiểm tra role phải là teacher hoặc admin
+    if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
+      return NextResponse.json({ message: 'Forbidden - Access denied' }, { status: 403 })
     }
 
     const { id } = await params
@@ -182,7 +182,7 @@ export async function DELETE(
     if (!existingClassroom) {
       return NextResponse.json({ message: 'Classroom not found' }, { status: 404 })
     }
-    if (existingClassroom.teacherId !== currentUser.id) {
+    if (currentUser.role !== 'admin' && existingClassroom.teacherId !== currentUser.id) {
       return NextResponse.json({ message: 'Forbidden - You can only delete your own classrooms' }, { status: 403 })
     }
 

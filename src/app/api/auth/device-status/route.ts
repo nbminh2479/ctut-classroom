@@ -54,6 +54,17 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    // Kiểm tra xem tài khoản có bị khóa không (isActive = false)
+    const user = await db.collection('user').findOne({ _id: queryUserId })
+    if (user && user.isActive === false) {
+      return NextResponse.json({
+        success: true,
+        status: 'FORCE_LOGOUT',
+        message: 'Tài khoản của bạn đã bị vô hiệu hóa',
+        reason: 'ACCOUNT_SUSPENDED'
+      })
+    }
+
     // Check if data nước ngoài định hạn
     if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
       return NextResponse.json({

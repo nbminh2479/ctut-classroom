@@ -196,6 +196,10 @@ function parseWordContent(content: string) {
     else if (currentQuestion && (/^[A-D]\.\s/.test(line) || line.startsWith('Answer:'))) {
       rawAnswerLines.push(line)
     }
+    // Bất kỳ dòng nào (text, hình ảnh) nằm sau Question: và trước khi có đáp án, thì nối vào đề bài
+    else if (currentQuestion && rawAnswerLines.length === 0) {
+      currentQuestion.question += '\n' + line
+    }
   }
 
   // Add last question

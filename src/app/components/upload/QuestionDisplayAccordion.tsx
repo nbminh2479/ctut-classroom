@@ -66,15 +66,36 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
     return null
   }
 
-  // Extract images from HTML content
-  const extractImagesFromHTML = (html: string) => {
+  // Extract images from HTML content and [IMG:uuid] markers
+  const extractImagesFromHTML = (html: string, imageMap?: Record<string, string>) => {
+    const images: { src: string, alt: string, rawTag: string }[] = []
+    
     const parser = new DOMParser()
     const doc = parser.parseFromString(html, 'text/html')
-    const images = Array.from(doc.querySelectorAll('img'))
-    return images.map(img => ({
-      src: img.src,
-      alt: img.alt || 'Image'
-    }))
+    Array.from(doc.querySelectorAll('img')).forEach(img => {
+      images.push({
+        src: img.src,
+        alt: img.alt || 'Image',
+        rawTag: img.outerHTML
+      })
+    })
+
+    if (imageMap) {
+      const regex = /\[IMG:([^\]]+)\]/g
+      let match
+      while ((match = regex.exec(html)) !== null) {
+        const uuid = match[1]
+        if (imageMap[uuid]) {
+          images.push({
+            src: imageMap[uuid],
+            alt: `Embedded Image`,
+            rawTag: match[0]
+          })
+        }
+      }
+    }
+
+    return images
   }
 
   // Clean text content (remove HTML tags)
@@ -170,15 +191,17 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
   }
 
   const renderQuestionContent = (question: Question) => {
-    const questionImages = extractImagesFromHTML(question.question || '')
+    const questionImages = extractImagesFromHTML(question.question || '', question.imageMap)
     const questionText = cleanTextContent(question.question || '')
 
     return (
       <div className="space-y-3">
         {/* Question Text */}
-        <div className="text-gray-800 leading-relaxed">
-          {questionText}
-        </div>
+        {questionText.replace(/\[IMG:[^\]]+\]/g, '').trim() && (
+          <div className="text-gray-800 leading-relaxed">
+            {questionText.replace(/\[IMG:[^\]]+\]/g, '').trim()}
+          </div>
+        )}
 
         {/* Question Images */}
         {questionImages.map((img, idx) => (
@@ -214,7 +237,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
             ? question.correctAnswer.includes(String(ansIndex)) || question.correctAnswer.includes(answer)
             : question.correctAnswer === answer || question.correctAnswer === String(ansIndex)
 
-          const answerImages = extractImagesFromHTML(answer || '')
+          const answerImages = extractImagesFromHTML(answer || '', question.imageMap)
           const answerText = cleanTextContent(answer || '')
 
           return (
@@ -231,7 +254,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                   {String.fromCharCode(65 + ansIndex)}
                 </span>
                 <div className="flex-1 space-y-2">
-                  {answerText && <div>{answerText}</div>}
+                  {answerText.replace(/\[IMG:[^\]]+\]/g, '').trim() && <div>{answerText.replace(/\[IMG:[^\]]+\]/g, '').trim()}</div>}
                   {answerImages.map((img, imgIdx) => (
                     <div key={imgIdx}>
                       {renderImage(img.src, img.alt, 'max-h-20')}
@@ -259,14 +282,19 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
           <label className="block text-sm font-medium text-gray-700 mb-2">Câu hỏi:</label>
           <textarea
             value={cleanTextContent(editForm?.question || '')}
-            onChange={(e) => setEditForm(editForm ? { ...editForm, question: e.target.value } : null)}
+            onChange={(e) => {
+              if (!editForm) return
+              const oldImages = extractImagesFromHTML(editForm.question || '', editForm.imageMap).map(i => i.rawTag)
+              const newQuestion = e.target.value + (oldImages.length > 0 ? ' ' + oldImages.join(' ') : '')
+              setEditForm({ ...editForm, question: newQuestion })
+            }}
             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
             rows={3}
           />
 
           {/* Display existing images in question */}
           {editForm?.question && (() => {
-            const questionImages = extractImagesFromHTML(editForm.question)
+            const questionImages = extractImagesFromHTML(editForm.question, editForm.imageMap)
             return questionImages.length > 0 && (
               <div className="mt-2 space-y-2">
                 <label className="block text-sm font-medium text-gray-600">Hình ảnh hiện có:</label>
@@ -278,11 +306,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                         type="button"
                         onClick={() => {
                           if (!editForm) return
-                          // Remove this image from the question HTML
-                          const updatedQuestion = editForm.question.replace(
-                            new RegExp(`<img[^>]*src="${img.src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'g'),
-                            ''
-                          )
+                            const updatedQuestion = editForm.question.replace(img.rawTag, '')
                           setEditForm({ ...editForm, question: updatedQuestion })
                         }}
                         className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
@@ -345,8 +369,9 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                   value={cleanTextContent(answer || '')}
                   onChange={(e) => {
                     if (!editForm) return
+                    const oldImages = extractImagesFromHTML(answer || '', editForm.imageMap).map(i => i.rawTag)
                     const newAnswers = [...(editForm.answer || [])]
-                    newAnswers[index] = e.target.value
+                    newAnswers[index] = e.target.value + (oldImages.length > 0 ? ' ' + oldImages.join(' ') : '')
                     setEditForm({ ...editForm, answer: newAnswers })
                   }}
                   className="w-full p-2 border border-gray-300 rounded text-sm"
@@ -355,7 +380,7 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
 
                 {/* Display existing images in answer */}
                 {answer && (() => {
-                  const answerImages = extractImagesFromHTML(answer)
+                  const answerImages = extractImagesFromHTML(answer, editForm?.imageMap)
                   return answerImages.length > 0 && (
                     <div className="mt-2 space-y-2">
                       <label className="block text-sm font-medium text-gray-600">Hình ảnh hiện có:</label>
@@ -367,12 +392,9 @@ const QuestionDisplayAccordion: React.FC<Props> = ({
                               type="button"
                               onClick={() => {
                                 if (!editForm) return
-                                // Remove this image from the answer HTML
+                                // Remove this image from the answer
                                 const newAnswers = [...(editForm.answer || [])]
-                                newAnswers[index] = answer.replace(
-                                  new RegExp(`<img[^>]*src="${img.src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'g'),
-                                  ''
-                                )
+                                newAnswers[index] = answer.replace(img.rawTag, '')
                                 setEditForm({ ...editForm, answer: newAnswers })
                               }}
                               className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"

@@ -145,25 +145,81 @@ export default function QuestionEditCard({ question, index, onEdit, onDelete, au
         {/* Edit Question Text */}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1.5">Câu hỏi:</label>
-          <MathEditor
-            value={editedQuestion.questionText || editedQuestion.question || ''}
-            onChange={(value) => autoSave({
-              questionText: value,
-              question: value
-            })}
-            placeholder="Nhập nội dung câu hỏi... (Có thể sử dụng ký hiệu toán học)"
-            autoFocus={autoFocus}
-          />
+          {(() => {
+            const rawQuestion = editedQuestion.questionText || editedQuestion.question || ''
+            const imageMarkers = rawQuestion.match(/\[IMG:[^\]]+\]/g) || []
+            const textOnlyQuestion = rawQuestion.replace(/\[IMG:[^\]]+\]/g, '').trim()
+
+            return (
+              <>
+                <MathEditor
+                  value={textOnlyQuestion}
+                  onChange={(value) => {
+                    const newQuestion = value + (imageMarkers.length > 0 ? ' ' + imageMarkers.join(' ') : '')
+                    autoSave({
+                      questionText: newQuestion,
+                      question: newQuestion
+                    })
+                  }}
+                  placeholder="Nhập nội dung câu hỏi... (Có thể sử dụng ký hiệu toán học)"
+                  autoFocus={autoFocus}
+                />
+                
+                {/* Display existing images for question text */}
+                {imageMarkers.length > 0 && editedQuestion.imageMap && (
+                  <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                    <p className="text-sm font-semibold text-gray-700 mb-2">Hình ảnh trong câu hỏi:</p>
+                    <div className="flex flex-wrap gap-3">
+                      {imageMarkers.map((marker, idx) => {
+                        const uuid = marker.match(/\[IMG:([^\]]+)\]/)?.[1]
+                        if (!uuid || !editedQuestion.imageMap?.[uuid]) return null
+                        
+                        return (
+                          <div key={idx} className="relative inline-block mt-2">
+                            <img 
+                              src={editedQuestion.imageMap[uuid]} 
+                              alt="Question Image" 
+                              className="max-h-24 rounded border border-gray-300 shadow-sm" 
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updatedQuestion = rawQuestion.replace(marker, '').trim()
+                                autoSave({
+                                  questionText: updatedQuestion,
+                                  question: updatedQuestion
+                                })
+                              }}
+                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold shadow hover:bg-red-600"
+                              title="Xóa ảnh này"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
           {/* Preview panel to show how HTML will render */}
           {(editedQuestion.questionText || editedQuestion.question) &&
             ((editedQuestion.questionText || editedQuestion.question || '').includes('<sup>') ||
               (editedQuestion.questionText || editedQuestion.question || '').includes('<sub>') ||
-              (editedQuestion.questionText || editedQuestion.question || '').includes('<img')) && (
+              (editedQuestion.questionText || editedQuestion.question || '').includes('<img') ||
+              (editedQuestion.questionText || editedQuestion.question || '').includes('[IMG:')) && (
               <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-xs font-semibold text-blue-700 mb-1">👁️ Preview:</p>
                 <div
                   className="text-sm text-gray-800"
-                  dangerouslySetInnerHTML={{ __html: editedQuestion.questionText || editedQuestion.question || '' }}
+                  dangerouslySetInnerHTML={{ 
+                    __html: convertIdFormatToImgTag(
+                      editedQuestion.questionText || editedQuestion.question || '', 
+                      editedQuestion.imageMap || {}
+                    )
+                  }}
                 />
               </div>
             )}
