@@ -270,6 +270,36 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
               }
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ metadata })}\n\n`))
               controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
+              // Đợi DB lưu thành công để tránh Vercel serverless ngắt sớm
+              const chatCollection = db.collection('chat_messages')
+              const studentMessage = {
+                classroomId,
+                lessonId: lessonId || null,
+                senderId,
+                senderName: senderName || 'Student',
+                senderRole: 'student',
+                message: query,
+                timestamp: new Date(startTime).toISOString(),
+                createdAt: new Date(startTime),
+                isAIResponse: false
+              }
+              const aiResponseDoc = {
+                classroomId,
+                lessonId: lessonId || null,
+                senderId: 'ai-assistant',
+                senderName: 'AI Assistant',
+                senderRole: 'ai',
+                originalSenderId: senderId,
+                message: fullText,
+                timestamp: new Date().toISOString(),
+                createdAt: new Date(),
+                isAIResponse: true,
+                aiMetadata: metadata
+              }
+              await chatCollection.insertMany([studentMessage, aiResponseDoc]).catch(err => {
+                console.error('[AI Chat] Error saving chat history (no material):', err)
+              })
+
               controller.close()
             } catch (streamError: any) {
               console.error('[AI Stream] Error in no-material stream:', streamError)
@@ -407,7 +437,7 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ metadata })}\n\n`))
             controller.enqueue(encoder.encode(`data: [DONE]\n\n`))
 
-            // Save chat history to DB asynchronously
+            // Save chat history to DB and AWAIT it to prevent serverless execution cut-off
             const chatCollection = db.collection('chat_messages')
             const studentMessage = {
               classroomId,
@@ -416,8 +446,8 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
               senderName: senderName || 'Student',
               senderRole: 'student',
               message: query,
-              timestamp: new Date().toISOString(),
-              createdAt: new Date(),
+              timestamp: new Date(startTime).toISOString(),
+              createdAt: new Date(startTime),
               isAIResponse: false
             }
             const aiResponseDoc = {
@@ -433,7 +463,7 @@ Bắt buộc ở phần cuối cùng của câu trả lời, hãy đưa ra 3 câ
               isAIResponse: true,
               aiMetadata: metadata
             }
-            chatCollection.insertMany([studentMessage, aiResponseDoc]).catch(err => {
+            await chatCollection.insertMany([studentMessage, aiResponseDoc]).catch(err => {
               console.error('[AI Chat] Error saving chat history:', err)
             })
 

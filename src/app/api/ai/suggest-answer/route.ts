@@ -224,29 +224,50 @@ export async function POST(request: NextRequest) {
 
       // Parse JSON từ response
       try {
+        let jsonStr = content;
         // Tìm và extract JSON từ response (có thể có markdown code block)
         const jsonMatch = content.match(/\{[\s\S]*\}/)
         if (jsonMatch) {
-          aiResponse = JSON.parse(jsonMatch[0])
-        } else {
-          aiResponse = JSON.parse(content)
+          jsonStr = jsonMatch[0]
         }
+        
+        // Làm sạch chuỗi JSON để tránh lỗi parse phổ biến (newlines, trailing commas)
+        jsonStr = jsonStr.replace(/[\n\r\t]/g, ' ')
+                         .replace(/,\s*}/g, '}');
+                         
+        aiResponse = JSON.parse(jsonStr)
       } catch (parseError) {
-        console.error('Failed to parse AI response:', content)
+        console.error('Failed to parse AI response with JSON.parse:', content)
 
-        let fallbackReason = content;
-        if (!content || content.trim() === '' || content === '{}') {
-          fallbackReason = `Sai - Sinh viên chưa nhập đáp án hợp lệ hoặc AI không thể xử lý. Đáp án mẫu là: ${answerList}`;
-        } else if (content.length > 300) {
-          fallbackReason = content.substring(0, 300) + '...';
-        }
+        // Regex fallback: Trích xuất thủ công bằng Regex (cứu các trường hợp unescaped quotes)
+        const mPercent = content.match(/"matchPercentage"\s*:\s*(\d+)/);
+        const mSugg = content.match(/"suggestion"\s*:\s*"([^"]+)"/);
+        const mScore = content.match(/"suggestedScore"\s*:\s*"([^"]+)"/);
+        const mReason = content.match(/"reason"\s*:\s*"([\s\S]*?)"\s*,\s*"suggestion"/);
 
-        // Fallback response
-        aiResponse = {
-          matchPercentage: 0,
-          reason: fallbackReason,
-          suggestion: 'none',
-          suggestedScore: '0%'
+        if (mPercent && mSugg) {
+          console.log('Successfully recovered AI response using Regex fallback');
+          aiResponse = {
+            matchPercentage: parseInt(mPercent[1]),
+            reason: mReason ? mReason[1].replace(/\\"/g, '"').trim() : "Đã phân tích xong.",
+            suggestion: mSugg[1],
+            suggestedScore: mScore ? mScore[1] : (mSugg[1] === 'full' ? '100%' : mSugg[1] === 'none' ? '0%' : '50%')
+          };
+        } else {
+          let fallbackReason = content;
+          if (!content || content.trim() === '' || content === '{}') {
+            fallbackReason = `Sai - Sinh viên chưa nhập đáp án hợp lệ hoặc AI không thể xử lý. Đáp án mẫu là: ${answerList}`;
+          } else if (content.length > 300) {
+            fallbackReason = content.substring(0, 300) + '...';
+          }
+
+          // Fallback response
+          aiResponse = {
+            matchPercentage: 0,
+            reason: fallbackReason,
+            suggestion: 'none',
+            suggestedScore: '0%'
+          }
         }
       }
 

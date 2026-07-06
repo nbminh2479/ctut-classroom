@@ -273,23 +273,18 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
         {images.length > 0 && (
           <div className="space-y-2">
             {title && <p className="text-sm font-semibold text-gray-600">{title}:</p>}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="flex flex-col gap-4">
               {images.map((imgSrc, idx) => (
-                <div key={idx} className="relative group">
+                <div key={idx} className="relative">
                   <div
                     onClick={() => setSelectedImage(imgSrc)}
-                    className="cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all duration-200"
+                    className="cursor-pointer inline-block rounded-lg overflow-hidden border border-gray-200 hover:border-blue-500 hover:shadow-md transition-all duration-200 bg-white"
                   >
                     <img
                       src={imgSrc}
                       alt={`Hình ${idx + 1}`}
-                      className="w-full h-32 object-cover"
+                      className="max-w-full h-auto max-h-[600px] object-contain"
                     />
-                    <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center">
-                      <div className="bg-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                        <MdImage className="text-blue-600" size={20} />
-                      </div>
-                    </div>
                   </div>
                 </div>
               ))}
@@ -344,23 +339,18 @@ export default function GradeStudentPage({ params }: { params: Promise<{ testId:
           {answerImages.length > 0 && (
             <div className="space-y-2">
               <p className="text-sm font-semibold text-gray-700">Hình ảnh trong câu trả lời:</p>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="flex flex-col gap-4">
                 {answerImages.map((imgSrc, idx) => (
-                  <div key={idx} className="relative group">
+                  <div key={idx} className="relative">
                     <div
                       onClick={() => setSelectedImage(imgSrc)}
-                      className="cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all duration-200"
+                      className="cursor-pointer inline-block rounded-lg overflow-hidden border border-gray-200 hover:border-blue-500 hover:shadow-md transition-all duration-200 bg-white"
                     >
                       <img
                         src={imgSrc}
                         alt={`Hình ${idx + 1}`}
-                        className="w-full h-40 object-cover"
+                        className="max-w-full h-auto max-h-[600px] object-contain"
                       />
-                      <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center">
-                        <div className="bg-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                          <MdImage className="text-blue-600" size={24} />
-                        </div>
-                      </div>
                     </div>
                   </div>
                 ))}
