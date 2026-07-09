@@ -14,10 +14,13 @@ export async function getGridFSBucket(): Promise<GridFSBucket> {
 
   if (!cachedClient) {
     cachedClient = new MongoClient(process.env.MONGODB_URI, {
-      maxPoolSize: 10,
-      minPoolSize: 5,
-      maxIdleTimeMS: 30000,
-      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 1,                  // Set to 1 connection per serverless container to support 300+ concurrent Vercel instances
+      minPoolSize: 0,                  // Do not maintain idle connections
+      connectTimeoutMS: 5000,          // Quick timeout if MongoDB Atlas is unresponsive
+      socketTimeoutMS: 30000,          // Socket inactivity timeout
+      serverSelectionTimeoutMS: 5000,   // Fail fast if server is not selected
+      maxIdleTimeMS: 10000,
+      waitQueueTimeoutMS: 5000
     })
     await cachedClient.connect()
   }
@@ -37,10 +40,13 @@ export async function getMaterialsGridFSBucket(): Promise<GridFSBucket> {
 
   if (!cachedClient) {
     cachedClient = new MongoClient(process.env.MONGODB_URI, {
-      maxPoolSize: 10,
-      minPoolSize: 5,
-      maxIdleTimeMS: 30000,
-      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 1,                  // Set to 1 connection per serverless container to support 300+ concurrent Vercel instances
+      minPoolSize: 0,                  // Do not maintain idle connections
+      connectTimeoutMS: 5000,          // Quick timeout if MongoDB Atlas is unresponsive
+      socketTimeoutMS: 30000,          // Socket inactivity timeout
+      serverSelectionTimeoutMS: 5000,   // Fail fast if server is not selected
+      maxIdleTimeMS: 10000,
+      waitQueueTimeoutMS: 5000
     })
     await cachedClient.connect()
   }
