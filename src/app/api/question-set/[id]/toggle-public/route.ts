@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 // PATCH - Toggle public/private status
 export async function PATCH(
@@ -8,19 +9,10 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Kiểm tra authentication và role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher
     if (currentUser.role !== 'teacher') {
       return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })

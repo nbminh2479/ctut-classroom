@@ -1,12 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { validateAdminAccess } from '@/lib/auth'
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authResult = validateAdminAccess(request)
+    if (!authResult.valid) {
+      return NextResponse.json(
+        { success: false, error: authResult.error },
+        { status: authResult.status || 401 }
+      )
+    }
+
     const db = await connectDB()
     const { id } = await params
     const { isActive } = await request.json()

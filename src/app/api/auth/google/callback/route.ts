@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTokensFromCode } from '@/lib/googleOAuth';
 import { setUserTokens } from '@/lib/tokenStorage';
-import { saveTokensToFile } from '@/lib/fileTokenStorage';
 
 export async function GET(request: NextRequest) {
   try {
@@ -53,7 +52,6 @@ export async function GET(request: NextRequest) {
 
     // Store tokens for this specific user
     setUserTokens(userId, tokens);
-    saveTokensToFile(userId, tokens); // Also save to file for persistence
 
     // Create success page that auto-closes popup and refreshes parent
     const successPageHtml = `
@@ -125,14 +123,6 @@ export async function GET(request: NextRequest) {
 
     // Set cookies
     response.headers.set('Set-Cookie', `google_user_id=${userId}; Path=/; HttpOnly; Max-Age=${30 * 24 * 60 * 60}; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
-
-    if (tokens.access_token) {
-      response.headers.append('Set-Cookie', `google_access_token=${tokens.access_token}; Path=/; HttpOnly; Max-Age=3600; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
-    }
-
-    if (tokens.refresh_token) {
-      response.headers.append('Set-Cookie', `google_refresh_token=${tokens.refresh_token}; Path=/; HttpOnly; Max-Age=${30 * 24 * 60 * 60}; ${process.env.NODE_ENV === 'production' ? 'Secure' : ''}`);
-    }
 
     return response;
   } catch (error: any) {

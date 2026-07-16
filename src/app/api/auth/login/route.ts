@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
+import { setAuthSessionCookie } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
-    // Debug environment variables
-    console.log('Environment check - MONGODB_URI exists:', !!process.env.MONGODB_URI);
-    console.log('Environment check - NODE_ENV:', process.env.NODE_ENV);
-    
     const { emailOrUsername, password } = await request.json();
 
     if (!emailOrUsername || !password) {
@@ -79,14 +76,16 @@ export async function POST(request: NextRequest) {
       username: user.username,
       email: user.email,
       fullName: user.fullName,
-      role: user.role,
-      createdAt: user.createdAt
+      role: user.role
     };
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       message: 'Đăng nhập thành công',
       user: userWithoutPassword
     });
+    setAuthSessionCookie(response, userWithoutPassword);
+
+    return response;
 
   } catch (error) {
     console.error('Login error:', error);

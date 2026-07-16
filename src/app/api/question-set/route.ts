@@ -4,6 +4,8 @@ import { ObjectId } from 'mongodb'
 import * as XLSX from 'xlsx'
 import { convertIdFormatToImgTag, convertAnswerToIdFormat } from '@/lib/answerImageId'
 import { uploadFileToGridFS } from '@/lib/gridfs'
+import { getUserFromCookie } from '@/lib/auth'
+import type { AuthUser } from '@/app/types'
 
 // Helper function to convert [IMG:id] markers back to img tags
 function processQuestionsForDisplay(questions: any[]): any[] {
@@ -71,6 +73,15 @@ export async function GET(request: NextRequest) {
     const includePublic = searchParams.get('includePublic') === 'true' // Thêm parameter để lấy cả public
     const isAdmin = searchParams.get('isAdmin') === 'true' // Admin có thể xem tất cả
     const metadataOnly = searchParams.get('metadata') === 'true' // Request metadata only for performance
+    const currentUser = getUserFromCookie(request)
+
+    if (isAdmin && currentUser?.role !== 'admin') {
+      return NextResponse.json({ message: 'Forbidden - Admin access only' }, { status: 403 })
+    }
+
+    if (teacherId && currentUser?.role !== 'admin' && currentUser?.id !== teacherId) {
+      return NextResponse.json({ message: 'Forbidden - Cannot access other teacher data' }, { status: 403 })
+    }
 
     const db = await connectDB()
     const questionSetsCollection = db.collection('questionSet')
@@ -87,6 +98,12 @@ export async function GET(request: NextRequest) {
           { message: 'Không tìm thấy bộ câu hỏi' },
           { status: 404 }
         )
+      }
+
+      const isOwner = currentUser?.id === questionSet.teacherId
+      const canReadPrivate = currentUser?.role === 'admin' || isOwner
+      if (!questionSet.isPublic && !canReadPrivate) {
+        return NextResponse.json({ message: 'Forbidden - Access denied' }, { status: 403 })
       }
 
       // Get teacher info
@@ -203,19 +220,10 @@ export async function GET(request: NextRequest) {
 // POST - Tạo question set mới từ file Excel hoặc dữ liệu JSON
 export async function POST(request: NextRequest) {
   try {
-    // Kiểm tra authentication và role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher hoặc admin
     if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
       return NextResponse.json({ message: 'Forbidden - Access denied' }, { status: 403 })
@@ -226,10 +234,10 @@ export async function POST(request: NextRequest) {
     // Xử lý theo loại content
     if (contentType.includes('multipart/form-data')) {
       // Xử lý FormData (từ file upload Excel)
-      return await handleFormDataUpload(request)
+      return await handleFormDataUpload(request, currentUser)
     } else if (contentType.includes('application/json')) {
       // Xử lý JSON data (từ uploadButton.tsx)
-      return await handleJsonUpload(request)
+      return await handleJsonUpload(request, currentUser)
     } else {
       return NextResponse.json(
         { message: 'Content-Type không được hỗ trợ' },
@@ -247,7 +255,7 @@ export async function POST(request: NextRequest) {
 }
 
 // Xử lý upload từ Excel file (FormData)
-async function handleFormDataUpload(request: NextRequest) {
+async function handleFormDataUpload(request: NextRequest, currentUser: AuthUser) {
   const formData = await request.formData()
   const file = formData.get('file') as File
   const title = formData.get('title') as string
@@ -263,6 +271,10 @@ async function handleFormDataUpload(request: NextRequest) {
       { message: 'Thiếu thông tin bắt buộc: file, title, subject, teacherId' },
       { status: 400 }
     )
+  }
+
+  if (currentUser.role !== 'admin' && currentUser.id !== teacherId) {
+    return NextResponse.json({ message: 'Forbidden - Cannot create question set for other teachers' }, { status: 403 })
   }
 
   // Parse Excel file
@@ -364,7 +376,7 @@ async function handleFormDataUpload(request: NextRequest) {
 }
 
 // Xử lý upload từ JSON data (từ uploadButton.tsx)
-async function handleJsonUpload(request: NextRequest) {
+async function handleJsonUpload(request: NextRequest, currentUser: AuthUser) {
   const body = await request.json()
   const {
     title,
@@ -384,6 +396,10 @@ async function handleJsonUpload(request: NextRequest) {
       { message: 'Thiếu thông tin bắt buộc: title, subject, createdBy, questions' },
       { status: 400 }
     )
+  }
+
+  if (currentUser.role !== 'admin' && currentUser.id !== createdBy) {
+    return NextResponse.json({ message: 'Forbidden - Cannot create question set for other teachers' }, { status: 403 })
   }
 
   const db = await connectDB()

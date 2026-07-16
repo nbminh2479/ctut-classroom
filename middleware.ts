@@ -41,7 +41,7 @@ export function middleware(request: NextRequest) {
 
   if (isProtectedRoute) {
     // Kiểm tra cookie hoặc header authentication
-    const authCookie = request.cookies.get('auth_user')
+    const authCookie = request.cookies.get('auth_session')
 
     // Nếu không có authentication, redirect về login
     if (!authCookie) {
@@ -52,8 +52,13 @@ export function middleware(request: NextRequest) {
 
     // Kiểm tra role-based access
     try {
-      const cookieValue = decodeURIComponent(authCookie.value)
-      const user = JSON.parse(cookieValue)
+      const sessionPayload = authCookie.value.split('.')[0]
+      const base64 = sessionPayload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(sessionPayload.length / 4) * 4, '=')
+      const user = JSON.parse(atob(base64))
+
+      if (user.exp && user.exp < Math.floor(Date.now() / 1000)) {
+        throw new Error('Session expired')
+      }
 
       // Quản lý quyền truy cập nghiêm ngặt cho Admin
       if (user.role === 'admin') {
@@ -85,11 +90,19 @@ export function middleware(request: NextRequest) {
           return NextResponse.redirect(new URL('/dashboard', request.url))
         }
       }
-    } catch (error) {
-      // Nếu không thể parse user data, redirect về login
+    } catch (error: any) {
+      // Nếu không thể parse user data, hoặc session expired, redirect về login
       const loginUrl = new URL('/login', request.url)
+      if (error?.message === 'Session expired') {
+        loginUrl.searchParams.set('reason', 'session_expired')
+      }
       loginUrl.searchParams.set('from', request.nextUrl.pathname)
-      return NextResponse.redirect(loginUrl)
+      
+      const response = NextResponse.redirect(loginUrl)
+      if (error?.message === 'Session expired') {
+        response.cookies.delete('auth_session')
+      }
+      return response
     }
   }
 

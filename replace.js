@@ -1,0 +1,10 @@
+const fs = require('fs');
+let code = fs.readFileSync('src/app/contexts/authContext.tsx', 'utf8');
+code = code.replace("localStorage.setItem('auth_user', JSON.stringify(result.user))", "");
+code = code.replace("localStorage.removeItem('auth_user')", "");
+code = code.replace("localStorage.setItem('auth_user', JSON.stringify(user))", "");
+code = code.replace("localStorage.setItem('auth_user', JSON.stringify(updatedUser))", "");
+code = code.replace("localStorage.setItem('auth_user', JSON.stringify(updatedUser))", "");
+code = code.replace("localStorage.removeItem('auth_user')", "");
+fs.writeFileSync('src/app/contexts/authContext.tsx', code);
+console.log('Replacements done');

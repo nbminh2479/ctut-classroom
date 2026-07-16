@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { connectDB } from '@/lib/mongodb'
+import { validateAuthenticatedAccess } from '@/lib/auth'
 
 /**
  * Device Session Management API
@@ -12,6 +13,11 @@ import { connectDB } from '@/lib/mongodb'
 
 export async function POST(request: NextRequest) {
   try {
+    const authResult = validateAuthenticatedAccess(request)
+    if (!authResult.valid || !authResult.user) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 })
+    }
+
     const { userId, deviceId, testId } = await request.json()
 
     if (!userId || !deviceId) {
@@ -19,6 +25,10 @@ export async function POST(request: NextRequest) {
         { error: 'Missing userId or deviceId' },
         { status: 400 }
       )
+    }
+
+    if (authResult.user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden - Cannot manage another user session' }, { status: 403 })
     }
 
     const db = await connectDB()
@@ -100,6 +110,11 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    const authResult = validateAuthenticatedAccess(request)
+    if (!authResult.valid || !authResult.user) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 })
+    }
+
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get('userId')
     const deviceId = searchParams.get('deviceId')
@@ -109,6 +124,10 @@ export async function GET(request: NextRequest) {
         { error: 'Missing userId or deviceId' },
         { status: 400 }
       )
+    }
+
+    if (authResult.user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden - Cannot access another user session' }, { status: 403 })
     }
 
     const db = await connectDB()
@@ -166,6 +185,11 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const authResult = validateAuthenticatedAccess(request)
+    if (!authResult.valid || !authResult.user) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 })
+    }
+
     const { userId, deviceId, testId, sessionId } = await request.json()
 
     if (!userId || !deviceId) {
@@ -173,6 +197,10 @@ export async function PUT(request: NextRequest) {
         { error: 'Missing userId or deviceId' },
         { status: 400 }
       )
+    }
+
+    if (authResult.user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden - Cannot manage another user session' }, { status: 403 })
     }
 
     const db = await connectDB()
@@ -212,6 +240,11 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const authResult = validateAuthenticatedAccess(request)
+    if (!authResult.valid || !authResult.user) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 })
+    }
+
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get('userId')
     const deviceId = searchParams.get('deviceId')
@@ -221,6 +254,10 @@ export async function DELETE(request: NextRequest) {
         { error: 'Missing userId or deviceId' },
         { status: 400 }
       )
+    }
+
+    if (authResult.user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden - Cannot delete another user session' }, { status: 403 })
     }
 
     const db = await connectDB()

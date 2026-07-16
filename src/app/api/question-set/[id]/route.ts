@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
 import { convertAnswerToIdFormat, convertIdFormatToImgTag } from '@/lib/answerImageId'
+import { getUserFromCookie } from '@/lib/auth'
 
 // GET - Lấy chi tiết question set
 export async function GET(
@@ -94,19 +95,10 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Kiểm tra authentication và role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher
     if (currentUser.role !== 'teacher') {
       return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })
@@ -322,19 +314,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Kiểm tra authentication và role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher hoặc admin
     if (currentUser.role !== 'teacher' && currentUser.role !== 'admin') {
       return NextResponse.json({ message: 'Forbidden - Teacher or Admin access only' }, { status: 403 })

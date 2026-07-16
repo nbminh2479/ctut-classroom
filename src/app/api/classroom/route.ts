@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 // GET - Fetch classrooms (all for students, filtered by teacherId for teachers)
 export async function GET(request: NextRequest) {
@@ -74,19 +75,10 @@ export async function GET(request: NextRequest) {
 // POST - Create new classroom
 export async function POST(request: NextRequest) {
   try {
-    // Kiểm tra authentication và role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher
     if (currentUser.role !== 'teacher') {
       return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })

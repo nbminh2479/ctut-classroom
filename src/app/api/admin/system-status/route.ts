@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient } from 'mongodb'
+import { validateAdminAccess } from '@/lib/auth'
 
 type ServiceStatus = 'healthy' | 'warning' | 'missing' | 'error'
 
@@ -9,19 +10,6 @@ type SystemStatusItem = {
   status: ServiceStatus
   detail: string
 }
-
-function getCurrentUser(request: NextRequest) {
-  const authCookie = request.cookies.get('auth_user')
-  if (!authCookie) return null
-
-  try {
-    return JSON.parse(authCookie.value)
-  } catch {
-    return null
-  }
-}
-
-
 
 async function checkMongoStatus(uri?: string): Promise<SystemStatusItem> {
   if (!uri) {
@@ -100,13 +88,12 @@ function checkSecretStatus(key: string, label: string, value?: string): SystemSt
 }
 
 export async function GET(request: NextRequest) {
-  const currentUser = getCurrentUser(request)
-  if (!currentUser) {
-    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-  }
-
-  if (currentUser.role !== 'admin') {
-    return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
+  const authResult = validateAdminAccess(request)
+  if (!authResult.valid) {
+    return NextResponse.json(
+      { message: authResult.error },
+      { status: authResult.status || 401 }
+    )
   }
 
   const [mongoStatus] = await Promise.all([

@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
+import { validateAdminAccess } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
+    const authResult = validateAdminAccess(request)
+    if (!authResult.valid) {
+      return NextResponse.json(
+        { message: authResult.error },
+        { status: authResult.status || 401 }
+      )
+    }
+
     const db = await connectDB()
     const now = new Date()
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)

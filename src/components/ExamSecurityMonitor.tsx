@@ -63,7 +63,7 @@ export default function ExamSecurityMonitor({
     if (typeof window !== 'undefined') {
       const savedCount = sessionStorage.getItem(`violations_${sessionId}`)
       if (savedCount) {
-        return parseInt(savedCount, 10)
+        return Math.max(initialViolationCount, parseInt(savedCount, 10))
       }
     }
     return initialViolationCount

@@ -112,25 +112,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    // Kiểm tra localStorage để khôi phục session
-    const savedUser = localStorage.getItem('auth_user')
-    if (savedUser) {
+    const restoreSession = async () => {
       try {
-        const user = JSON.parse(savedUser)
-        // Đảm bảo user có id (từ _id nếu cần)
-        if (user._id && !user.id) {
-          user.id = user._id.toString()
+        // Kiểm tra xem URL hiện tại có chứa reason=session_expired hoặc force_logout không
+        // Nếu có, xóa sạch localStorage/cookie cũ ngay lập tức để tránh vòng lặp redirect
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search)
+          const reason = params.get('reason')
+          if (reason === 'session_expired' || reason === 'force_logout') {
+            localStorage.removeItem('auth_user')
+            document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+            setUser(null)
+            setLoading(false)
+            return
+          }
         }
-        setUser(user)
 
-        // Đảm bảo cookie cũng được set khi reload page
-        document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
-      } catch (error) {
-        console.error('Error parsing saved user:', error)
+        // Luôn verify với server trước — đây là nguồn sự thật duy nhất
+        const response = await fetch('/api/auth/me', {
+          credentials: 'include'
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          if (result.user) {
+            setUser(result.user)
+            // Đồng bộ lại localStorage cho các lần render tiếp theo
+            localStorage.setItem('auth_user', JSON.stringify(result.user))
+            setLoading(false)
+            return
+          }
+        }
+
+        // Server nói không hợp lệ → xóa sạch dữ liệu cũ
         localStorage.removeItem('auth_user')
+        document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+        setUser(null)
+      } catch (error) {
+        console.error('Error restoring session:', error)
+        // Nếu fetch thất bại (mất mạng), fallback đọc localStorage tạm thời
+        const savedUser = localStorage.getItem('auth_user')
+        if (savedUser) {
+          try {
+            const user = JSON.parse(savedUser)
+            if (user._id && !user.id) {
+              user.id = user._id.toString()
+            }
+            setUser(user)
+          } catch {
+            localStorage.removeItem('auth_user')
+          }
+        }
+      } finally {
+        setLoading(false)
       }
     }
-    setLoading(false)
+
+    restoreSession()
   }, [])
 
 
@@ -164,7 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Lưu auth data vào localStorage và cookie TRƯỚC
-        localStorage.setItem('auth_user', JSON.stringify(user))
+        
         document.cookie = `auth_user=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=86400; SameSite=Lax`
 
         // 🔧 FIX: Gọi createDeviceSession TRƯỚC setUser() để tránh race condition
@@ -325,7 +363,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           username: userData.username
         }
         setUser(updatedUser)
-        localStorage.setItem('auth_user', JSON.stringify(updatedUser))
+        
         return { success: true }
       } else {
         const errorData = await response.json()
@@ -404,7 +442,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: userData.email || user.email
         }
         setUser(updatedUser)
-        localStorage.setItem('auth_user', JSON.stringify(updatedUser))
+        
         return { success: true }
       } else {
         const errorData = await response.json()
@@ -484,7 +522,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const logout = (redirectUrl?: string) => {
+  const logout = async (redirectUrl?: string) => {
     // 🆕 Xóa device session nếu user tồn tại
     if (user) {
       deleteDeviceSession(user.id)
@@ -492,13 +530,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Clear auth state
     setUser(null)
-    localStorage.removeItem('auth_user')
+    
     // KHÔNG xóa device_id_v1 — giữ nguyên để nhận diện lại thiết bị này sau đăng nhập
 
-    // Remove cookie
-    document.cookie = 'auth_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
-      // Chuyển hướng sau khi đăng xuất
-      ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
+    try {
+      // Đợi clear cookie trên server xong mới redirect
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (error) {
+      console.error('Logout error', error)
+    }
+
+    // Chuyển hướng sau khi đăng xuất
+    ; (window as Window & { __skipBeforeUnload?: boolean }).__skipBeforeUnload = true
     window.location.href = redirectUrl || '/'
   }
 

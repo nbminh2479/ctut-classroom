@@ -1,22 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
-    // 1. Authenticate user and verify student role
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let currentUser
-    try {
-      currentUser = JSON.parse(authCookie.value)
-    } catch (error) {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     if (currentUser.role !== 'student') {
       return NextResponse.json({ message: 'Forbidden - Student access only' }, { status: 403 })
     }

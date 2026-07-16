@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { connectDB } from '@/lib/mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   const startTime = Date.now()
@@ -15,18 +16,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Kiểm tra authentication và role từ cookie
-    const authCookie = request.cookies.get('auth_user')
-    if (!authCookie) {
-      return NextResponse.json({ message: 'Unauthorized - No authentication' }, { status: 401 })
-    }
-
-    let user
-    try {
-      user = JSON.parse(authCookie.value)
-    } catch (error) {
+    const user = getUserFromCookie(request)
+    if (!user) {
       return NextResponse.json({ message: 'Unauthorized - Invalid authentication' }, { status: 401 })
     }
-
     // Kiểm tra role phải là teacher
     if (user.role !== 'teacher') {
       return NextResponse.json({ message: 'Forbidden - Teacher access only' }, { status: 403 })

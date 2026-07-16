@@ -5,6 +5,10 @@ import path from 'path'
 const TOKENS_DIR = path.join(process.cwd(), 'temp-tokens')
 
 export const saveTokensToFile = (userId: string, tokens: any) => {
+  if (process.env.ENABLE_DEV_TOKEN_FILE_STORAGE !== 'true') {
+    return
+  }
+
   try {
     // Create directory if it doesn't exist
     if (!fs.existsSync(TOKENS_DIR)) {

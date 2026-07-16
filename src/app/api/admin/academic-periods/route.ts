@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '../../../../lib/mongodb'
+import { ObjectId } from 'mongodb'
+import { validateAdminAccess } from '@/lib/auth'
 
 // GET - Lấy danh sách tất cả năm học và học kỳ
 export async function GET() {
@@ -25,6 +27,14 @@ export async function GET() {
 // POST - Tạo năm học và học kỳ mới
 export async function POST(request: NextRequest) {
   try {
+    const authResult = validateAdminAccess(request)
+    if (!authResult.valid) {
+      return NextResponse.json(
+        { message: authResult.error },
+        { status: authResult.status || 401 }
+      )
+    }
+
     const body = await request.json()
     const { academicYear, semester, isActive = true } = body
 
@@ -78,6 +88,14 @@ export async function POST(request: NextRequest) {
 // DELETE - Xóa năm học và học kỳ
 export async function DELETE(request: NextRequest) {
   try {
+    const authResult = validateAdminAccess(request)
+    if (!authResult.valid) {
+      return NextResponse.json(
+        { message: authResult.error },
+        { status: authResult.status || 401 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
 
@@ -91,7 +109,7 @@ export async function DELETE(request: NextRequest) {
     const db = await connectDB()
     const academicPeriodsCollection = db.collection('academicPeriods')
 
-    const result = await academicPeriodsCollection.deleteOne({ _id: new (require('mongodb')).ObjectId(id) })
+    const result = await academicPeriodsCollection.deleteOne({ _id: new ObjectId(id) })
 
     if (result.deletedCount === 0) {
       return NextResponse.json(
