@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { connectDB } from '@/lib/mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,6 +13,15 @@ export async function POST(request: NextRequest) {
         error: 'Missing required fields',
         message: 'Thiếu thông tin cần thiết'
       }, { status: 400 })
+    }
+
+    // Bảo mật: Xác thực user
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden', message: 'Bạn không có quyền thao tác trên sinh viên này' }, { status: 403 })
     }
 
     const db = await connectDB()

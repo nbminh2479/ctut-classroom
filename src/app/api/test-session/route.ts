@@ -22,6 +22,8 @@ async function connectToDatabase() {
   return client.db(DB_NAME)
 }
 
+import { getUserFromCookie } from '@/lib/auth'
+
 export async function POST(request: NextRequest) {
   try {
     const sessionData = await request.json()
@@ -33,6 +35,15 @@ export async function POST(request: NextRequest) {
         error: 'Invalid student ID',
         message: 'ID sinh viên không hợp lệ'
       }, { status: 400 })
+    }
+
+    // Bảo mật: Xác thực user
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (sessionData.studentId && currentUser.id !== sessionData.studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden', message: 'Bạn không có quyền lưu session cho sinh viên này' }, { status: 403 })
     }
 
     // Upsert session (update if exists, create if not)
@@ -77,6 +88,15 @@ export async function GET(request: NextRequest) {
         { error: 'Missing studentId or testId' },
         { status: 400 }
       )
+    }
+
+    // Bảo mật: Xác thực user
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     const db = await connectToDatabase()

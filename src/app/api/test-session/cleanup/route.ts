@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient } from 'mongodb'
+import { getUserFromCookie } from '@/lib/auth'
 
 const client = new MongoClient(process.env.MONGODB_URI as string)
 
@@ -14,6 +15,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         error: 'Missing studentId or testId'
       }, { status: 400 })
+    }
+
+    // Bảo mật: Xác thực user
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden', message: 'Bạn không có quyền xóa session này' }, { status: 403 })
     }
 
     await client.connect()
@@ -76,6 +86,15 @@ export async function GET(request: NextRequest) {
     const studentId = searchParams.get('studentId')
     const testId = searchParams.get('testId')
     const status = searchParams.get('status') || 'ACTIVE'
+
+    // Bảo mật: Xác thực user
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (studentId && currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
 
     await client.connect()
     const db = client.db('CTUT-TEST')

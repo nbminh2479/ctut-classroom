@@ -4,12 +4,19 @@ import { getDb } from '@/lib/mongoClient'
 import { processAnswerImages } from '@/lib/answerImageProcessor'
 import { compareAnswers, compare2AAnswers, compareAnswersWithImageMap, convertAnswerToIdFormat } from '@/lib/answerImageId'
 import testConfigCache from '@/lib/testConfigCache'
+import { getUserFromCookie } from '@/lib/auth'
 
 // POST - Nộp bài kiểm tra và cleanup
 export async function POST(request: NextRequest) {
   const startTime = Date.now()
 
   try {
+    // Bảo mật: Xác thực user từ cookie để chống giả mạo API qua F12
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized', message: 'Bạn chưa đăng nhập' }, { status: 401 })
+    }
+
     const {
       sessionId,
       studentId,
@@ -31,6 +38,14 @@ export async function POST(request: NextRequest) {
         error: 'Missing required fields',
         message: 'Thiếu thông tin cần thiết để nộp bài'
       }, { status: 400 })
+    }
+
+    // Bảo mật: Ngăn chặn sửa đổi payload để nộp bài thay người khác
+    if (currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({
+        error: 'Forbidden',
+        message: 'Bạn không có quyền nộp bài cho sinh viên này'
+      }, { status: 403 })
     }
 
     // Validate studentId là ObjectId hợp lệ
@@ -626,6 +641,11 @@ export async function POST(request: NextRequest) {
 // GET - Kiểm tra trạng thái nộp bài
 export async function GET(request: NextRequest) {
   try {
+    const currentUser = getUserFromCookie(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized', message: 'Bạn chưa đăng nhập' }, { status: 401 })
+    }
+
     const { searchParams } = new URL(request.url)
     const studentId = searchParams.get('studentId')
     const testId = searchParams.get('testId')
@@ -634,6 +654,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         error: 'Missing parameters'
       }, { status: 400 })
+    }
+
+    if (currentUser.id !== studentId && currentUser.role !== 'admin' && currentUser.role !== 'teacher') {
+      return NextResponse.json({ error: 'Forbidden', message: 'Không có quyền truy cập' }, { status: 403 })
     }
 
     const db = await getDb('CTUT-TEST')
