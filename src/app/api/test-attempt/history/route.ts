@@ -127,8 +127,9 @@ export async function GET(request: NextRequest) {
           duration: 1,
           totalQuestions: 1,
           allowReview: 1,
-          questions: 1,
-          maxAttempts: 1
+          maxAttempts: 1,
+          "questions.type": 1,
+          "questions.questionType": 1
         }
       }
     ).toArray()

@@ -41,7 +41,7 @@ export default function DashboardPage() {
           // Load dữ liệu cho giảng viên
           const [testsResponse, questionSetsResponse] = await Promise.all([
             fetch(`/api/test?createdBy=${user.id}`),
-            fetch(`/api/question-set?teacherId=${user.id}`)
+            fetch(`/api/question-set?teacherId=${user.id}&metadata=true`)
           ])
 
           console.log('API responses:', {

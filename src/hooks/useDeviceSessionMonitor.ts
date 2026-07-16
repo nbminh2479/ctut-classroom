@@ -112,8 +112,8 @@ export function useDeviceSessionMonitor() {
     // Start polling immediately
     checkDeviceStatus()
 
-    // Set up polling interval (mỗi 5 giây)
-    pollingIntervalRef.current = setInterval(checkDeviceStatus, 5000)
+    // Set up polling interval (mỗi 30 giây thay vì 5 giây để tiết kiệm request Vercel)
+    pollingIntervalRef.current = setInterval(checkDeviceStatus, 30000)
     setIsMonitoring(true)
 
     // Cleanup
